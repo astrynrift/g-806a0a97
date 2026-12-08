@@ -1717,7 +1717,7 @@ const VEND = [
   { id: 'bite', name: 'Big Bite', icon: 'burst', price: 60, secs: 20, stat: 'dmg', mul: 0.15, desc: '+15% damage for 20 s' },
 ];
 const HATCH = { cost: 150, growth: 1.3, cd: 180, cdAdd: 60, stay: 15 };
-const PORTAL = { fee: 5, cd: 3 };
+const PORTAL = { cost: 150, growth: 1.3, cd: 180, cdAdd: 60 }; // same price and cooldown ladder as the Hatch (the chute)
 const CHEST = { every: 120, base: 50 };
 const REUP = 40;
 const SELL_BASE = 0.5;
@@ -1744,7 +1744,7 @@ const CROWD_CAP = 200;
 
 /* ---------- core state, diminishing curve, stats, saving ---------- */
 const SAVE_KEY = 'glowgame.v2';
-const SAVE = (() => { try { return Object.assign({ cores: 0, res: {}, hatchUses: 0, best: 0, pauseShop: true, sound: true, runs: 0 }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { return { cores: 0, res: {}, hatchUses: 0, best: 0, pauseShop: true, sound: true, runs: 0 }; } })();
+const SAVE = (() => { try { return Object.assign({ cores: 0, res: {}, hatchUses: 0, warpUses: 0, best: 0, pauseShop: true, sound: true, runs: 0 }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { return { cores: 0, res: {}, hatchUses: 0, warpUses: 0, best: 0, pauseShop: true, sound: true, runs: 0 }; } })();
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) { } }
 
 /* total value of `lvl` levels: full value to the milestone, then v / (1 + 0.1 x levels past it), floored */
@@ -1825,6 +1825,10 @@ function earn(n) { GS.shards += n; GS.shardsEarned += n; }
 function hatchGrowth() { const k = 1 - res('stab'); return { g: 1 + (HATCH.growth - 1) * k, add: HATCH.cdAdd * k }; }
 function hatchCost() { const gr = hatchGrowth(); return Math.round(HATCH.cost * (1 - res('liftd')) * Math.pow(gr.g, SAVE.hatchUses)); }
 function hatchCooldown() { const gr = hatchGrowth(); return Math.max(10, HATCH.cd - res('vents')) + gr.add * SAVE.hatchUses; }
+
+/* ---------- Portals (same ladder as the Hatch: price x1.3 and cooldown +60 s with every use, kept for good) ---------- */
+function portalCost() { return Math.round(PORTAL.cost * Math.pow(PORTAL.growth, SAVE.warpUses || 0)); }
+function portalCooldown() { return PORTAL.cd + PORTAL.cdAdd * (SAVE.warpUses || 0); }
 
 /* ---------- plates / scaling helpers ---------- */
 function plateTier(w) { if (w < PLATE_WAVES[0]) return 0; if (w < PLATE_WAVES[1]) return 1; if (w < PLATE_WAVES[2]) return 2; return 3 + Math.floor((w - PLATE_WAVES[2]) / 50); }
@@ -2049,7 +2053,8 @@ function updateEnemies(dt) {
     let sx = 0, sy = 0;
     if (!e.boss) SH.query(e.x, e.y, e.r * 1.1, (o) => { if (o === e || o.boss) return; const ox = e.x - o.x, oy = e.y - o.y, d = Math.hypot(ox, oy) || 0.01, want = (e.r + o.r) * 0.92; if (d < want) { const k = (want - d) / want; sx += (ox / d) * k; sy += (oy / d) * k; } });
     let nx = e.x + (mx * spd + sx * 90) * dt, ny = e.y + (my * spd + sy * 90) * dt;
-    if (walkable(nx, ny)) { e.x = nx; e.y = ny; } else if (walkable(nx, e.y)) e.x = nx; else if (walkable(e.x, ny)) e.y = ny;
+    const ok = (x, y) => walkable(x, y) && !deckBlocks(x, y, e.r); // the Upper Deck edge is solid for enemies too
+    if (ok(nx, ny)) { e.x = nx; e.y = ny; } else if (ok(nx, e.y)) e.x = nx; else if (ok(e.x, ny)) e.y = ny;
     else if (e.st === 'dash') { e.st = 'walk'; e.cd = 2.2; }
     // touching the player
     if (!onDeck && !hidden) {
@@ -2081,7 +2086,7 @@ function bossBrain(e, dt, dx, dy, dist, blind) {
   }
   if (sov && k >= 2) { e.dashT -= dt; if (e.st === 'walk' && e.dashT <= 0 && dist < 400 && !blind) { e.st = 'wind'; e.stT = 0.8; e.lockX = dx / dist; e.lockY = dy / dist; }
     if (e.st === 'wind') { e.stT -= dt; if (e.stT <= 0) { e.st = 'dash'; e.stT = 0.6; } }
-    else if (e.st === 'dash') { e.stT -= dt; e.x += e.lockX * 380 * dt; e.y += e.lockY * 380 * dt; if (!walkable(e.x, e.y)) { e.x -= e.lockX * 380 * dt; e.y -= e.lockY * 380 * dt; e.stT = 0; } if (e.stT <= 0) { e.st = 'walk'; e.dashT = 7; } } }
+    else if (e.st === 'dash') { e.stT -= dt; e.x += e.lockX * 380 * dt; e.y += e.lockY * 380 * dt; if (!walkable(e.x, e.y) || deckBlocks(e.x, e.y, e.r)) { e.x -= e.lockX * 380 * dt; e.y -= e.lockY * 380 * dt; e.stT = 0; } if (e.stT <= 0) { e.st = 'walk'; e.dashT = 7; } } }
   if (sov && k >= 3) { e.sumT -= dt; if (e.sumT <= 0 && EN.length < CROWD_CAP - 4) { e.sumT = 10; for (let i = 0; i < 4; i++) { const a = i / 4 * TAU, x = e.x + Math.cos(a) * e.r * 1.3, y = e.y + Math.sin(a) * e.r * 1.3; if (walkable(x, y)) { mkEnemy('chaser', x, y); WV.total++; } } } }
 }
 function enemyShot(x, y, a, spd, dmg, r, col, kind) { EBUL.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, dmg, r, col, kind, t: 0, a }); }
@@ -2237,7 +2242,7 @@ function updateWeapons(dt) {
     if (w.ammo <= 0) { w.ammo = 0; w.rl = reloadOf(d); }
   }
 }
-function shooterPos() { return GS.deck ? { x: GS.deck.x, y: GS.deck.y } : { x: P.x, y: P.y }; }
+function shooterPos() { return { x: P.x, y: P.y }; } // on the Upper Deck you walk around, so shots and the camera follow you there too
 function fireWeapon(w, d, a, tgt, echo) {
   const S = GS.stats, o = shooterPos(), range = d.range * S.rangeMul, spd = (d.spd || 500) * S.shotSpd;
   let scale = S.dmgMul; if (GS.overReady && !echo) { scale *= 5; GS.overReady = false; GS.stillT = 0; FX.push({ type: 'ring', x: o.x, y: o.y, r: 20, col: '#ffffff', t: 0, life: 0.3 }); }
@@ -2687,7 +2692,7 @@ function drawStationRings(ctx, t) {
   }
 }
 function drawPlayerGame(ctx, t) {
-  const pos = shooterPos(), x = sx(pos.x), y = sy(pos.y), r = P.r * V.s * (GS.deck ? 1.12 : 1), d = V.dpr;
+  const pos = shooterPos(), x = sx(pos.x), y = sy(pos.y), r = P.r * V.s * (GS.deck ? DECK_DRAW : 1), d = V.dpr;
   const R = r * 3.2, g = ctx.createRadialGradient(x, y, r * 0.6, x, y, R);
   const hurtK = clamp((GS.hurtT || 0) / 0.25, 0, 1), van = GS.vanishT > 0;
   g.addColorStop(0, hurtK > 0 ? 'rgba(255,120,140,' + (0.35 * hurtK + 0.25) + ')' : 'rgba(150,185,255,0.34)'); g.addColorStop(1, 'rgba(150,185,255,0)');
@@ -2718,7 +2723,10 @@ function buildStations() {
   for (const sh of M.shapes) {
     if (sh.kind !== 'prop' || sh.hid) continue;
     if (sh.prop === 'watchtower') TOWERS.push({ x: sh.x, y: sh.y });
-    if (sh.prop === 'wk_platform') DECK = { x: sh.x, y: sh.y, w: sh.w, h: sh.h };
+    if (sh.prop === 'wk_platform') { // the raised Upper Deck: its drawn edge (platform body + railings, 2.2..77.8 of the 80-unit design) is a barrier
+      const kx = DECK_EDGE[1] - DECK_EDGE[0], mid = (DECK_EDGE[0] + DECK_EDGE[1]) / 2 - 40;
+      DECK = { x: sh.x + mid * sh.w / 80, y: sh.y + mid * sh.h / 80, w: sh.w, h: sh.h, hw: kx * sh.w / 160, hh: kx * sh.h / 160 };
+    }
     const c = ST_CFG[sh.prop]; if (!c) continue;
     const st = { cfg: c, key: c.key, col: c.color, round: !!c.round, sh, x: sh.x, y: sh.y, w: sh.w, h: sh.h, r: sh.r, d: 1e9, blocked: false };
     GS_ST.push(st); if (c.key === 'portal') pads.push(st); if (c.key === 'hatch') HATCH_ST = st;
@@ -2782,15 +2790,41 @@ function vendVisitEnd() { if (!GS.vendVisitBuy) return; GS.vendVisitBuy = false;
 const chestReady = () => GS.t >= GS.chestAt;
 function openChest() { if (!chestReady()) return 0; const n = Math.round(GS.stats.chest); earn(n); GS.chestAt = GS.t + CHEST.every; return n; }
 function warp(st) {
-  const dest = GS_ST.find((s) => s.key === 'portal' && s !== st); if (!dest || GS.warpCd > GS.t || !canPay(PORTAL.fee)) return false;
-  pay(PORTAL.fee); GS.warpCd = GS.t + PORTAL.cd; P.x = dest.x; P.y = dest.y; camX = P.x; camY = P.y; dest.blocked = true; st.blocked = false; return true;
+  const dest = GS_ST.find((s) => s.key === 'portal' && s !== st); if (!dest || GS.warpCd > GS.t || !canPay(portalCost())) return false;
+  const c = portalCost();
+  pay(c); SAVE.warpUses = (SAVE.warpUses || 0) + 1; persist(); GS.warpCd = GS.t + portalCooldown(); P.x = dest.x; P.y = dest.y; camX = P.x; camY = P.y; dest.blocked = true; st.blocked = false; return true;
 }
 function useHatch() {
   if (GS.hatchCd > GS.t || GS.deck || !DECK) return false; const c = hatchCost(); if (!canPay(c)) return false;
   pay(c); SAVE.hatchUses++; persist(); GS.hatchCd = GS.t + hatchCooldown() + GS.stats.deckStay;
-  GS.deck = { x: DECK.x, y: DECK.y, end: GS.t + GS.stats.deckStay }; return true;
+  GS.deck = { x: DECK.x, y: DECK.y, end: GS.t + GS.stats.deckStay };
+  P.x = DECK.x; P.y = DECK.y; camX = P.x; camY = P.y; return true; // you arrive in the middle of the deck and can walk around on it
 }
-function updateDeck() { if (GS.deck && GS.t >= GS.deck.end) { GS.deck = null; if (HATCH_ST) { P.x = HATCH_ST.x + 34; P.y = HATCH_ST.y; const q = resolveCollisions(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; HATCH_ST.blocked = true; } toast('Back down from the Upper Deck'); } }
+/* ---------- Upper Deck barrier ----------
+   From the ground the deck edge is solid: you and the enemies are kept outside it.
+   Once the Hatch lifts you up, you walk freely on the deck but its edge keeps you on it. */
+const DECK_EDGE = [2.2, 77.8], DECK_DRAW = 1.12; // on the deck the bot is drawn 12% bigger, so the railing keeps that bigger circle in
+function deckOutside(x, y, r) { // push a circle of radius r out of the deck (circle vs rectangle)
+  if (!DECK) return [x, y];
+  const x0 = DECK.x - DECK.hw, x1 = DECK.x + DECK.hw, y0 = DECK.y - DECK.hh, y1 = DECK.y + DECK.hh;
+  const cx = clamp(x, x0, x1), cy = clamp(y, y0, y1), dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy);
+  if (d >= r) return [x, y];
+  if (d > 1e-6) return [cx + dx / d * r, cy + dy / d * r];
+  // centre is inside the deck: leave through the nearest edge
+  const l = x - x0 + r, rr = x1 - x + r, t = y - y0 + r, b = y1 - y + r, m = Math.min(l, rr, t, b);
+  if (m === l) return [x0 - r, y]; if (m === rr) return [x1 + r, y]; if (m === t) return [x, y0 - r]; return [x, y1 + r];
+}
+function deckInside(x, y, r) { // keep a circle of radius r on the deck
+  if (!DECK) return [x, y];
+  const ix = Math.max(0, DECK.hw - r), iy = Math.max(0, DECK.hh - r);
+  return [clamp(x, DECK.x - ix, DECK.x + ix), clamp(y, DECK.y - iy, DECK.y + iy)];
+}
+function deckBlocks(x, y, r) { const q = deckOutside(x, y, r); return Math.abs(q[0] - x) > 1e-6 || Math.abs(q[1] - y) > 1e-6; }
+function updateDeck() {
+  if (GS.deck && GS.t >= GS.deck.end) { GS.deck = null; if (HATCH_ST) { P.x = HATCH_ST.x + 34; P.y = HATCH_ST.y; const q = resolveCollisions(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; HATCH_ST.blocked = true; } toast('Back down from the Upper Deck'); }
+}
+// the deck edge: solid from below, a railing that keeps you on top
+function deckBarrier() { const q = GS.deck ? deckInside(P.x, P.y, P.r * DECK_DRAW) : deckOutside(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; }
 
 /* ---------- UI: icons (drawn in code), HUD, station menus, start and game-over screens ---------- 
 */
@@ -2969,7 +3003,8 @@ function bodyHtml(st) {
     for (const id of ['interest', 'golden']) h += upRow(id);
     return h;
   }
-  if (k === 'portal') { const cd = GS.warpCd > GS.t; return row({ id: 'warp', icon: 'warp', name: 'Warp', desc: 'Jump to the ' + (st.pad === 0 ? 'East' : 'North') + ' Portal', fx: cd ? 'Cooling down · ' + fmtTime(GS.warpCd - GS.t) : '3 s cooldown', btns: btn({ cost: PORTAL.fee, act: 'warp', ok: !cd }) }); }
+  if (k === 'portal') { const cd = GS.warpCd > GS.t; return row({ id: 'warp', icon: 'warp', name: 'Warp', desc: 'Jump to the ' + (st.pad === 0 ? 'East' : 'North') + ' Portal', fx: cd ? 'Cooling down · ' + fmtTime(GS.warpCd - GS.t) : 'Next cooldown ' + fmtTime(portalCooldown()), btns: btn({ cost: portalCost(), act: 'warp', ok: !cd }) }) +
+      '<div class="note">Used ' + (SAVE.warpUses || 0) + '× in total. Price ×' + fnum(PORTAL.growth) + ' and cooldown +' + PORTAL.cdAdd + ' s with every use, for good, just like the Hatch.</div>'; }
   if (k === 'hatch') {
     const cd = GS.hatchCd > GS.t, c = hatchCost();
     return row({ id: 'lift', icon: 'hatch', name: 'Lift to the Upper Deck', desc: 'Safe for ' + fnum(S.deckStay) + ' s: nothing can hit you, and you can still shoot. Then you drop back here.', fx: cd ? 'Cooling down · ' + fmtTime(GS.hatchCd - GS.t) : 'Next cooldown ' + fmtTime(hatchCooldown()), cls: 'running', btns: btn({ cost: c, act: 'hatch', ok: !cd && !GS.deck }) }) +
@@ -3142,7 +3177,8 @@ function tick(dt) {
   GS.vanishT -= dt; GS.vanishCd -= dt; GS.hurtT = (GS.hurtT || 0) - dt;
   updateDeck();
   // movement
-  if (!GS.deck) { const [ix, iy] = inputVec(); if ((ix || iy) && !GS.moved) { GS.moved = true; hideHint(); } movePlayer(ix * S.speed * dt, iy * S.speed * dt); }
+  { const [ix, iy] = inputVec(); if ((ix || iy) && !GS.moved) { GS.moved = true; hideHint(); } movePlayer(ix * S.speed * dt, iy * S.speed * dt); }
+  deckBarrier();
   updateEnemies(dt); updateWeapons(dt); updateMounts(dt); updateDrone(dt); updateBullets(dt); updateLobs(dt); updateZones(dt); updateTimers(dt); updateTrail(dt);
   for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life);
   for (const s of SHARDS_FX) s.t += dt; SHARDS_FX = SHARDS_FX.filter((s) => s.t < s.life);
