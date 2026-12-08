@@ -203,7 +203,7 @@ body:has(#pop.on) #ammo{opacity:0}
     <div id="hp" class="pill"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/></svg><div class="hpbar"><i id="hpFill"></i><u id="shFill"></u></div><span id="hpTxt"></span></div>
     <div id="buffs"></div>
   </div>
-  <div id="wavebox"><div id="waveTxt"></div><div class="wbar"><i id="waveFill"></i></div><div id="bossbar"><div id="bossName"></div><div class="bb"><div id="bossPl"></div><div class="bh"><i id="bossFill"></i></div></div></div></div>
+  <div id="wavebox"><div id="waveTxt"></div><div id="bossbar"><div id="bossName"></div><div class="bb"><div id="bossPl"></div><div class="bh"><i id="bossFill"></i></div></div></div></div>
   <div id="tr">
     <button class="ib" id="btnSet" aria-label="Settings" title="Settings"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
   </div>
@@ -3087,8 +3087,8 @@ function hudUpdate() {
   if (GS.deck) bh += '<div class="chip deck">' + ico('hatch') + '<b>Deck ' + Math.ceil(GS.deck.end - GS.t) + 's</b></div>';
   if (bh !== _t.bh) { _t.bh = bh; H.buffs.innerHTML = bh; }
   // wave
-  if (GS.phase === 'wave') { const left = Math.max(0, WV.total - WV.killed); setT(H.wave, 'wv', 'Wave ' + GS.wave + (isSovWave(GS.wave) ? ' · Sovereign' : isBossWave(GS.wave) ? ' · Boss' : '') + '  ·  ' + left + ' left'); setW(H.wfill, 'wf', WV.total ? clamp(WV.killed / WV.total, 0, 1) : 0); }
-  else { setT(H.wave, 'wv', (GS.wave ? 'Wave ' + GS.wave + ' cleared  ·  ' : '') + 'Wave ' + (GS.wave + 1) + (isSovWave(GS.wave + 1) ? ' (Sovereign)' : isBossWave(GS.wave + 1) ? ' (Boss)' : '') + ' in ' + Math.ceil(GS.phaseT) + 's'); setW(H.wfill, 'wf', 1 - GS.phaseT / (GS.wave ? INTERMISSION : FIRST_PREP)); }
+  if (GS.phase === 'wave') { const pct = WV.total ? Math.ceil(clamp((WV.total - WV.killed) / WV.total, 0, 1) * 100) : 100; setT(H.wave, 'wv', 'Wave ' + GS.wave + '  ·  ' + pct + '%'); }
+  else { setT(H.wave, 'wv', String(Math.max(1, Math.ceil(GS.phaseT)))); }
   const B = WV.boss && !WV.boss.dead ? WV.boss : null;
   H.bossbar.classList.toggle('on', !!B);
   if (B) {
