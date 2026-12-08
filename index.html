@@ -1741,6 +1741,11 @@ const MINI = { hpMul: 8, size: 1.6, sh: 15, cores: 1 };
 const PLATE_WAVES = [75, 125, 175];   // then one more every 50
 const PLATE_HP = 0.5;                 // each plate is +50% of base health
 const CROWD_CAP = 200;
+/* Enemy move speed grows with the wave: nothing changes through wave 8, then a smooth S-curve (slow start, steady middle, flattening late)
+   toward a cap. Each group has its own cap on the multiplier. The Charger dash and Sovereign dash bursts are not scaled. */
+const ESPD = { start: 8, tau: 30, p: 1.3,
+  cap: { normal: 3.7, fast: 2.5, heavy: 2.3, boss: 1.8 },
+  group: { chaser: 'normal', splitter: 'normal', charger: 'normal', dodger: 'fast', swarm: 'fast', bruiser: 'heavy', mender: 'heavy', spitter: 'heavy', boss: 'boss', sov: 'boss' } };
 
 /* ---------- core state, diminishing curve, stats, saving ---------- */
 const SAVE_KEY = 'glowgame.v2';
@@ -1984,6 +1989,10 @@ function pickSpawnCell() {
   }
   return best;
 }
+function enemySpeedMul(e, w = GS.wave) {
+  const g = e.mini ? 'heavy' : (ESPD.group[e.kind] || 'normal'), x = Math.max(0, w - ESPD.start) / ESPD.tau;
+  return 1 + (ESPD.cap[g] - 1) * (1 - Math.exp(-Math.pow(x, ESPD.p)));
+}
 function mkEnemy(kind, x, y, o) {
   o = o || {}; const w = GS.wave, tier = plateTier(w);
   let e;
@@ -2031,7 +2040,7 @@ function updateEnemies(dt) {
     let sm = 1; if (e.slowT > 0) { e.slowT -= dt; sm = 1 - e.slowA; } else e.slowA = 0;
     if (e.freezeT > 0) { e.freezeT -= dt; sm = e.boss ? Math.min(sm, 0.6) : 0; }
     const dx = px - e.x, dy = py - e.y, dist = Math.hypot(dx, dy) || 1;
-    let mx = 0, my = 0, spd = e.spd * sm;
+    let mx = 0, my = 0, spd = e.spd * sm * enemySpeedMul(e);
     if (hidden) { mx = Math.cos(e.ang); my = Math.sin(e.ang); spd *= 0.5; }
     else if (dist < 150) { mx = dx / dist; my = dy / dist; }
     else { flowDir(e.x, e.y, _dir); mx = _dir[0]; my = _dir[1]; if (!mx && !my) { mx = dx / dist; my = dy / dist; }
@@ -2823,6 +2832,17 @@ function deckBlocks(x, y, r) { const q = deckOutside(x, y, r); return Math.abs(q
 function updateDeck() {
   if (GS.deck && GS.t >= GS.deck.end) { GS.deck = null; if (HATCH_ST) { P.x = HATCH_ST.x + 34; P.y = HATCH_ST.y; const q = resolveCollisions(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; HATCH_ST.blocked = true; } toast('Back down from the Upper Deck'); }
 }
+// enemies path on the walk grid, so mark the deck (plus a small enemy-sized margin) as not walkable for them:
+// the flow field then routes them around the deck instead of pressing them straight into its edge. Shots use WG.pass, which is unchanged.
+function blockDeckInWalkGrid() {
+  if (!DECK) return; const m = 8;
+  for (let gy = 0; gy < WG.H; gy++) for (let gx = 0; gx < WG.W; gx++) {
+    const i = gy * WG.W + gx; if (!WG.ok[i]) continue;
+    const x = cellX(i), y = cellY(i);
+    if (x > DECK.x - DECK.hw - m && x < DECK.x + DECK.hw + m && y > DECK.y - DECK.hh - m && y < DECK.y + DECK.hh + m) { WG.ok[i] = 0; }
+  }
+  WG.cells = []; for (let i = 0; i < WG.ok.length; i++) if (WG.ok[i]) WG.cells.push(i);
+}
 // the deck edge: solid from below, a railing that keeps you on top
 function deckBarrier() { const q = GS.deck ? deckInside(P.x, P.y, P.r * DECK_DRAW) : deckOutside(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; }
 
@@ -3224,7 +3244,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && !UI
 
 function init() {
   newRun(); E.mode = 'play'; resize();
-  loadMapObject(GAME_MAP); orderMemo.ver = -1; clearCache(cacheA); buildColliders(); buildStations(); buildWalkGrid();
+  loadMapObject(GAME_MAP); orderMemo.ver = -1; clearCache(cacheA); buildColliders(); buildStations(); buildWalkGrid(); blockDeckInWalkGrid();
   P.x = M.spawn.x; P.y = M.spawn.y; camX = P.x; camY = P.y;
   showMenu('start');
   requestAnimationFrame(loop);
