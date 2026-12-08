@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
-<head><meta name="robots" content="noindex,nofollow">
+<head>
+<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1736,9 +1737,9 @@ const ETYPES = {
   mender:   { name: 'Mender', col: '#3ddc84', hp: 70, spd: 55, dmg: 6, sh: 4, r: 14, from: 35, w: 1.5 },
   spitter:  { name: 'Spitter', col: '#aab6d6', hp: 50, spd: 60, dmg: 6, sh: 3, r: 13, from: 45, w: 2 },
 };
-const BOSS = { hp: 900, dmg: 25, spd: 40, r: 44, col: '#ff4fa3', sh: 60, cores: 3, hpGrow: 0.15, dmgGrow: 0.10 };
-const SOV = { mult: 3, hpGrow: 0.5, dmgGrow: 0.25, r: 50, sh: 150, cores: 10, cols: ['#9a6bff', '#c93bff', '#ff2a4d', '#ff6b2a', '#6b8bff', '#ff3dd6', '#e0303a', '#8a3bff'] };
-const MINI = { hpMul: 8, size: 1.6, sh: 15, cores: 1 };
+const BOSS = { hp: 720, dmg: 25, spd: 46, r: 44, col: '#ff4fa3', sh: 60, cores: 3, hpGrow: 0.15, dmgGrow: 0.10 };
+const SOV = { mult: 2.45, hpGrow: 0.5, dmgGrow: 0.25, r: 50, sh: 150, cores: 10, cols: ['#9a6bff', '#c93bff', '#ff2a4d', '#ff6b2a', '#6b8bff', '#ff3dd6', '#e0303a', '#8a3bff'] };
+const MINI = { hpMul: 6.2, size: 1.6, sh: 15, cores: 1 };
 const PLATE_WAVES = [75, 125, 175];   // then one more every 50
 const PLATE_HP = 0.5;                 // each plate is +50% of base health
 const CROWD_CAP = 200;
@@ -2002,7 +2003,7 @@ function mkEnemy(kind, x, y, o) {
     e = { kind, sov: k, boss: true, r: sov ? SOV.r : BOSS.r, baseHp: hp, spd: BOSS.spd * (sov ? 1.1 : 1), dmg: sov ? sovDmg(k) : bossDmg(w), sh: sov ? SOV.sh : BOSS.sh, cores: sov ? SOV.cores : BOSS.cores, atkT: 2.5, dashT: 6, sumT: 8, spin: 0 };
   } else {
     const T = ETYPES[kind], mini = !!o.mini, sm = o.small;
-    e = { kind, mini, r: T.r * (mini ? MINI.size : sm ? 0.75 : 1), baseHp: T.hp * (mini ? MINI.hpMul : sm ? 0.4 : 1), spd: T.spd * (mini ? 0.9 : 1), dmg: T.dmg * (mini ? 2 : 1), sh: mini ? MINI.sh : T.sh * (sm ? 0.3 : 1), cores: mini ? MINI.cores : 0, small: sm };
+    e = { kind, mini, r: T.r * (mini ? MINI.size : sm ? 0.75 : 1), baseHp: T.hp * (mini ? MINI.hpMul : sm ? 0.4 : 1), spd: T.spd * (mini ? 1 : 1), dmg: T.dmg * (mini ? 2 : 1), sh: mini ? MINI.sh : T.sh * (sm ? 0.3 : 1), cores: mini ? MINI.cores : 0, small: sm };
   }
   Object.assign(e, { id: eid++, x, y, ang: Math.random() * TAU, hp: e.baseHp, plates: tier, plateMax: e.baseHp * PLATE_HP, hitCd: 0, slowT: 0, slowA: 0, freezeT: 0, burnT: 0, burnDps: 0, markT: 0, flashT: 0, crackT: 0, st: 'walk', stT: 0, cd: rnd(0.5, 2), healT: 0, phase: Math.random() * TAU, lane: (Math.random() - 0.5) * 0.9, dead: false, ttl: 0 });
   e.plateHp = e.plates ? e.plateMax : 0; e.maxTotal = e.baseHp + e.plates * e.plateMax;
@@ -2058,48 +2059,52 @@ function updateEnemies(dt) {
     } else if (e.kind === 'mender') {
       e.healT -= dt; if (e.healT <= 0) { e.healT = 0.5; SH.query(e.x, e.y, 95, (o) => { if (o !== e && !o.boss && !o.dead && o.hp < o.baseHp) o.hp = Math.min(o.baseHp, o.hp + o.baseHp * 0.02); }); }
     } else if (e.boss) bossBrain(e, dt, dx, dy, dist, hidden || onDeck);
+    if (e.boss || e.mini) spd *= moveBrain(e, dt, dist, hidden || onDeck); // attack kits (13b-bossmoves.js)
     if (e.kind !== 'charger' || e.st !== 'wind') if (spd > 0 && (mx || my)) { const ta = Math.atan2(my, mx); let da = ((ta - e.ang + Math.PI * 3) % TAU) - Math.PI; e.ang += da * Math.min(1, dt * 8); }
     // separation: keep a little space so shapes don't sit fully on top of each other
     let sx = 0, sy = 0;
     if (!e.boss) SH.query(e.x, e.y, e.r * 1.1, (o) => { if (o === e || o.boss) return; const ox = e.x - o.x, oy = e.y - o.y, d = Math.hypot(ox, oy) || 0.01, want = (e.r + o.r) * 0.92; if (d < want) { const k = (want - d) / want; sx += (ox / d) * k; sy += (oy / d) * k; } });
     let nx = e.x + (mx * spd + sx * 90) * dt, ny = e.y + (my * spd + sy * 90) * dt;
     const ok = (x, y) => walkable(x, y) && !deckBlocks(x, y, e.r); // the Upper Deck edge is solid for enemies too
-    if (ok(nx, ny)) { e.x = nx; e.y = ny; } else if (ok(nx, e.y)) e.x = nx; else if (ok(e.x, ny)) e.y = ny;
+    const wx = Math.abs(nx - e.x) > Math.abs(ny - e.y) * 0.25, wy = Math.abs(ny - e.y) > Math.abs(nx - e.x) * 0.25; // an axis slide only counts if it really moves
+    if (ok(nx, ny)) { e.x = nx; e.y = ny; } else if (wx && ok(nx, e.y)) e.x = nx; else if (wy && ok(e.x, ny)) e.y = ny;
     else if (e.st === 'dash') { e.st = 'walk'; e.cd = 2.2; }
+    else if (spd > 0 && (mx || my) && deckSlide(e, mx, my, spd * dt, ok)) { /* slid round the Upper Deck edge */ }
+    else if (spd > 0 && (mx || my)) { // wedged on a corner (big bodies on the Upper Deck edge): try turning off it so nobody sits stuck
+      for (let k = 0; k < 4; k++) { const r = k === 0 ? 0.8 : k === 1 ? -0.8 : k === 2 ? 1.6 : -1.6, c = Math.cos(r), sn = Math.sin(r), tx = e.x + (mx * c - my * sn) * spd * dt, ty = e.y + (mx * sn + my * c) * spd * dt; if (ok(tx, ty)) { e.x = tx; e.y = ty; break; } } }
     // touching the player
     if (!onDeck && !hidden) {
       const cx = P.x - e.x, cy = P.y - e.y, cd = Math.hypot(cx, cy), touch = e.r * 0.85 + P.r;
       if (cd < touch) {
         const push = (touch - cd) / (cd || 1); e.x -= cx * push * 0.6; e.y -= cy * push * 0.6;
-        if (e.hitCd <= 0) { e.hitCd = e.boss ? 1 : 0.8; playerHit(e.dmg, e); if (e.st === 'dash') { e.st = 'walk'; e.cd = 2.2; } }
+        if (e.hitCd <= 0) { e.hitCd = e.boss ? 1 : 0.8; if (e.boss || e.mini) bmLog('contact', e.dmg); playerHit(e.dmg, e); if (e.st === 'dash') { e.st = 'walk'; e.cd = 2.2; } }
       }
     }
   }
   EN = EN.filter((e) => !e.dead);
-  // enemy shots: slow, straight, dodgeable
-  for (const b of EBUL) {
-    b.x += b.vx * dt; b.y += b.vy * dt; b.t += dt;
-    if (!walkable(b.x, b.y) || b.t > 5) { b.dead = true; continue; }
-    if (!GS.deck && Math.hypot(b.x - P.x, b.y - P.y) < b.r + P.r * 0.8) { b.dead = true; playerHit(b.dmg, null); }
+  // enemy shots: straight, dodgeable; pooled and compacted in place (no per-frame garbage)
+  let j = 0;
+  for (let i = 0; i < EBUL.length; i++) {
+    const b = EBUL[i];
+    if (!b.dead) {
+      b.x += b.vx * dt; b.y += b.vy * dt; b.t += dt;
+      if (!walkable(b.x, b.y) || b.t > 5) b.dead = true;
+      else if (!GS.deck && Math.hypot(b.x - P.x, b.y - P.y) < b.r + P.r * 0.8) { b.dead = true; bmLog(b.src || b.kind, b.dmg); playerHit(b.dmg, null); }
+    }
+    if (b.dead) { if (EB_POOL.length < EB_CAP) EB_POOL.push(b); } else EBUL[j++] = b;
   }
-  EBUL = EBUL.filter((b) => !b.dead);
+  EBUL.length = j;
+  updateBossFx(dt);
   // wave end
   if (GS.phase === 'wave' && !WV.queue.length && !EN.length) endWave();
 }
 function bossBrain(e, dt, dx, dy, dist, blind) {
+  // the attack kit lives in moveBrain(); Sovereign III and up still call in Chasers
   const sov = e.kind === 'sov', k = e.sov || 0;
-  e.atkT -= dt; e.spin += dt * (sov ? 0.6 : 0.3);
-  if (e.atkT <= 0 && dist < 520 && !blind) {
-    const n = sov ? 10 + 2 * Math.min(k, 8) : 8, off = e.spin;
-    for (let i = 0; i < n; i++) enemyShot(e.x, e.y, off + (i / n) * TAU, sov ? 150 : 135, e.dmg * 0.35, sov ? 8 : 7, rgbs(colOf(e.kind, e.sov)), 'orb');
-    e.atkT = sov ? Math.max(1.8, 2.8 - k * 0.1) : 3.6; sfx('volley');
-  }
-  if (sov && k >= 2) { e.dashT -= dt; if (e.st === 'walk' && e.dashT <= 0 && dist < 400 && !blind) { e.st = 'wind'; e.stT = 0.8; e.lockX = dx / dist; e.lockY = dy / dist; }
-    if (e.st === 'wind') { e.stT -= dt; if (e.stT <= 0) { e.st = 'dash'; e.stT = 0.6; } }
-    else if (e.st === 'dash') { e.stT -= dt; e.x += e.lockX * 380 * dt; e.y += e.lockY * 380 * dt; if (!walkable(e.x, e.y) || deckBlocks(e.x, e.y, e.r)) { e.x -= e.lockX * 380 * dt; e.y -= e.lockY * 380 * dt; e.stT = 0; } if (e.stT <= 0) { e.st = 'walk'; e.dashT = 7; } } }
+  e.spin += dt * (sov ? 0.6 : 0.3);
   if (sov && k >= 3) { e.sumT -= dt; if (e.sumT <= 0 && EN.length < CROWD_CAP - 4) { e.sumT = 10; for (let i = 0; i < 4; i++) { const a = i / 4 * TAU, x = e.x + Math.cos(a) * e.r * 1.3, y = e.y + Math.sin(a) * e.r * 1.3; if (walkable(x, y)) { mkEnemy('chaser', x, y); WV.total++; } } } }
 }
-function enemyShot(x, y, a, spd, dmg, r, col, kind) { EBUL.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, dmg, r, col, kind, t: 0, a }); }
+function enemyShot(x, y, a, spd, dmg, r, col, kind) { const b = EB_POOL.pop() || {}; b.x = x; b.y = y; b.vx = Math.cos(a) * spd; b.vy = Math.sin(a) * spd; b.dmg = dmg; b.r = r; b.col = col; b.kind = kind; b.t = 0; b.a = a; b.dead = false; b.src = kind; EBUL.push(b); }
 function targetPoint() { return GS.deck ? [GS.deck.x, GS.deck.y] : [P.x, P.y]; }
 
 /* ---------- damage to enemies: plates first, each cracks off ---------- */
@@ -2140,6 +2145,235 @@ function endWave() {
   GS.phase = 'break'; GS.phaseT = INTERMISSION; SAVE.best = Math.max(SAVE.best, GS.wave); persist();
   if (GS.vendLock > 0) GS.vendLock--;
   sfx('clear');
+}
+
+/* ---------- boss, Sovereign and mini boss attack kits ----------
+   Every move: a clear telegraph first (lane, ring, cone or wind-up glow, ~0.5-0.9 s), then a dodgeable attack.
+   No homing anywhere: shots fly straight, aimed at where you are at the moment they fire, or in fixed patterns.
+   On the Upper Deck (or while Vanish is up) nothing new starts and playerHit() ignores everything, same as before. */
+let TELE = [], HAZ = [], SHOCK = [];
+const HITLOG = {}; let BM_SRC = ''; // test hook: damage taken by source
+const EB_POOL = [], EB_CAP = 700;
+const TELE_POOL = [];
+const bmEase = (w) => clamp(0.6 + w / 50, 0.6, 1);              // damage eases in: wave 5 = 0.7x, wave 10 = 0.8x, wave 20+ = 1x
+const bmCol = (e) => e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : e.kind === 'boss' ? BOSS.col : ETYPES[e.kind].col;
+const bmHalf = (e) => e.hp / e.baseHp < 0.5;                     // the boss bar shows hp / baseHp, so the phase matches the bar
+function bmTele(o) { const t = TELE_POOL.pop() || {}; for (const k in t) t[k] = undefined; Object.assign(t, o); t.t = 0; TELE.push(t); return t; }
+/* the lane a charge or lunge will follow: slides along walls and the deck edge instead of stopping dead */
+function bmLane(e, ax, ay, len) {
+  const ok = (x, y) => walkable(x, y) && !deckBlocks(x, y, e.r);
+  const pts = [e.x, e.y]; let x = e.x, y = e.y, s = 0; const step = 14;
+  for (let i = 0; i < 120 && s < len; i++) {
+    const nx = x + ax * step, ny = y + ay * step;
+    if (ok(nx, ny)) { x = nx; y = ny; }
+    else if (Math.abs(ax) > 0.2 && ok(nx, y)) { x = nx; }
+    else if (Math.abs(ay) > 0.2 && ok(x, ny)) { y = ny; }
+    else break;
+    s += step; pts.push(x, y);
+  }
+  return pts;
+}
+function bmLaneLen(p) { let s = 0; for (let i = 2; i < p.length; i += 2) s += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); return s; }
+function bmAt(p, s, out) { for (let i = 2; i < p.length; i += 2) { const l = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); if (s <= l || i === p.length - 2) { const k = l ? clamp(s / l, 0, 1) : 1; out[0] = p[i - 2] + (p[i] - p[i - 2]) * k; out[1] = p[i - 1] + (p[i + 1] - p[i - 1]) * k; return out; } s -= l; } out[0] = p[p.length - 2]; out[1] = p[p.length - 1]; return out; }
+const _bm = [0, 0];
+
+/* ---------- the moves ---------- */
+const MOVES = {
+  /* ---- mini bosses ---- */
+  lunge: { name: 'Snap Lunge', tele: 0.62, glow: true,
+    start(e, m) { const d = Math.hypot(P.x - e.x, P.y - e.y) || 1; m.ax = (P.x - e.x) / d; m.ay = (P.y - e.y) / d; m.pts = bmLane(e, m.ax, m.ay, Math.min(300, d + 90)); m.len = bmLaneLen(m.pts); m.s = 0;
+      bmTele({ type: 'lane', pts: m.pts, w: e.r * 0.9 + P.r * 0.5, col: bmCol(e), life: m.tele + m.len / 640 + 0.08, hold: m.tele, own: e }); sfx('tele'); },
+    act(e, m, dt) { if (m.s === 0) sfx('lunge'); return bmRush(e, m, dt, 640, 1.0); } },
+  fan: { name: 'Shard Fan', tele: 0.55,
+    start(e, m) { m.a = Math.atan2(P.y - e.y, P.x - e.x); m.n = bmHalf(e) ? 7 : 5; m.sp = 0.62; bmTele({ type: 'cone', x: e.x, y: e.y, a: m.a, cone: m.sp * 2, r: 230, col: bmCol(e), life: m.tele, own: e }); },
+    act(e, m) { for (let i = 0; i < m.n; i++) bmShot(e, e.x, e.y, m.a - m.sp + (2 * m.sp * i) / (m.n - 1), 185, 0.45, 5, 'dart'); sfx('dart'); return true; } },
+  halo: { name: 'Slow Halo', tele: 0.6,
+    start(e, m) { m.off = Math.random() * TAU; bmTele({ type: 'ring', x: e.x, y: e.y, r: e.r * 1.7 + 14, col: bmCol(e), life: m.tele, own: e, follow: true }); },
+    act(e, m) { const n = bmHalf(e) ? 16 : 12; for (let i = 0; i < n; i++) bmShot(e, e.x, e.y, m.off + (i / n) * TAU, 95, 0.4, 7, 'orb'); sfx('volley'); return true; } },
+  pool: { name: 'Scorch Pool', tele: 0.8,
+    start(e, m) { m.x = P.x; m.y = P.y; m.r = 58; bmTele({ type: 'pool', x: m.x, y: m.y, r: m.r, col: bmCol(e), life: m.tele, own: e }); sfx('tele'); },
+    act(e, m) { bmHaz(e, m.x, m.y, m.r, 2.2, 0.35); return true; } },
+
+  /* ---- bosses ---- */
+  spiral: { name: 'Petal Spiral', tele: 0.7, slow: 0.5,
+    start(e, m) { m.arms = bmHalf(e) ? 4 : 3; m.base = Math.random() * TAU; m.dir = (e.spDir = -(e.spDir || 1)); m.emit = 0; m.time = 0;
+      bmTele({ type: 'arms', x: e.x, y: e.y, a: m.base, n: m.arms, r: e.r + 70, col: bmCol(e), life: m.tele, own: e, follow: true }); sfx('tele'); },
+    act(e, m, dt) { m.time += dt; m.emit -= dt;
+      while (m.emit <= 0) { m.emit += 0.1; const a0 = m.base + m.dir * m.time * 2.1; for (let i = 0; i < m.arms; i++) bmShot(e, e.x, e.y, a0 + (i / m.arms) * TAU, 150, 0.22, 7, 'orb'); }
+      if (((m.time * 10) | 0) % 4 === 0) sfx('volley'); return m.time >= 1.8; } },
+  triad: { name: 'Triad Burst', tele: 0.6,
+    start(e, m) { m.k = 0; m.next = 0; m.bursts = bmHalf(e) ? 4 : 3; m.n = bmHalf(e) ? 5 : 3; m.tl = bmTele({ type: 'aim', x: e.x, y: e.y, a: Math.atan2(P.y - e.y, P.x - e.x), len: 420, col: bmCol(e), life: m.tele, own: e, track: true }); },
+    act(e, m, dt) { m.next -= dt; if (m.next > 0) return false; m.next = 0.28;
+      const a = Math.atan2(P.y - e.y, P.x - e.x); // aimed at where you are right now, then flies straight
+      for (let i = 0; i < m.n; i++) bmShot(e, e.x, e.y, a + (i - (m.n - 1) / 2) * 0.16, 215, 0.24, 5, 'dart'); sfx('dart');
+      return ++m.k >= m.bursts; } },
+  breach: { name: 'Halo Breach', tele: 0.8,
+    start(e, m) { m.rings = bmHalf(e) ? 2 : 1; m.k = 0; m.next = 0; m.gaps = []; const pa = Math.atan2(P.y - e.y, P.x - e.x);
+      for (let i = 0; i < m.rings; i++) m.gaps.push(pa + rnd(-1, 1) * (i ? 1.4 : 0.9));
+      bmTele({ type: 'gapring', x: e.x, y: e.y, r: e.r + 34, gap: m.gaps[0], gw: 0.62, col: bmCol(e), life: m.tele, own: e, follow: true }); sfx('tele'); },
+    act(e, m, dt) { m.next -= dt; if (m.next > 0) return false; m.next = 0.5;
+      const n = 40, g = m.gaps[m.k], gw = 0.62; for (let i = 0; i < n; i++) { const a = (i / n) * TAU; let d = ((a - g) % TAU + TAU * 1.5) % TAU - Math.PI; if (Math.abs(d) < gw / 2) continue; bmShot(e, e.x, e.y, a, 140, 0.25, 7, 'orb'); }
+      sfx('volley'); if (m.k + 1 < m.rings) bmTele({ type: 'gapring', x: e.x, y: e.y, r: e.r + 34, gap: m.gaps[m.k + 1], gw, col: bmCol(e), life: 0.5, own: e, follow: true });
+      return ++m.k >= m.rings; } },
+  rails: { name: 'Rail Lines', tele: 0.75,
+    start(e, m) { m.a = Math.atan2(P.y - e.y, P.x - e.x); m.sp = bmHalf(e) ? [-0.5, -0.25, 0, 0.25, 0.5] : [-0.34, 0, 0.34]; m.k = 0; m.next = 0;
+      for (const o of m.sp) bmTele({ type: 'aim', x: e.x, y: e.y, a: m.a + o, len: 640, col: bmCol(e), life: m.tele, own: e }); sfx('tele'); },
+    act(e, m, dt) { m.next -= dt; if (m.next > 0) return false; m.next = 0.07;
+      for (const o of m.sp) bmShot(e, e.x, e.y, m.a + o, 270, 0.18, 5, 'dart'); if (m.k % 2 === 0) sfx('dart'); return ++m.k >= 5; } },
+
+  /* ---- Sovereigns ---- */
+  charge: { name: 'Rift Charge', tele: 0.8, glow: true,
+    start(e, m) { const d = Math.hypot(P.x - e.x, P.y - e.y) || 1; m.ax = (P.x - e.x) / d; m.ay = (P.y - e.y) / d; m.pts = bmLane(e, m.ax, m.ay, Math.max(520, d + 160)); m.len = bmLaneLen(m.pts); m.s = 0;
+      if (m.again) m.tele = 0.6; else if (bmHalf(e)) m.tele = 0.68;
+      bmTele({ type: 'lane', pts: m.pts, w: e.r * 0.9 + P.r * 0.5, col: bmCol(e), life: m.tele + m.len / 950 + 0.08, hold: m.tele, own: e, big: true }); sfx('tele'); },
+    act(e, m, dt) { if (m.s === 0) sfx('charge'); const done = bmRush(e, m, dt, 950, 0.9);
+      if (done && !m.again && (e.sov >= 4 || (e.sov >= 2 && bmHalf(e)))) { e.mv = { id: 'charge', t: 0, tele: 0.6, again: true }; MOVES.charge.start(e, e.mv); e.mv.started = true; return false; }
+      return done; } },
+  veil: { name: 'Veil Sweep', tele: 0.85,
+    start(e, m) { m.k = 0; m.walls = (e.sov >= 3 ? 2 : 1) + (bmHalf(e) ? 1 : 0); m.next = 0; m.a = Math.atan2(P.y - e.y, P.x - e.x); m.gaps = [];
+      const lat = 0; for (let i = 0; i < m.walls; i++) m.gaps.push(clamp(lat + rnd(-200, 200), -300, 300)); bmVeilTele(e, m, 0, m.tele); sfx('tele'); },
+    act(e, m, dt) { m.next -= dt; if (m.next > 0) return false; m.next = 0.75;
+      const a = m.a, fx = Math.cos(a), fy = Math.sin(a), nx = -fy, ny = fx, cx = e.x + fx * (e.r + 20), cy = e.y + fy * (e.r + 20), g = m.gaps[m.k];
+      for (let s = -560; s <= 560; s += 26) { if (Math.abs(s - g) < 62) continue; const x = cx + nx * s, y = cy + ny * s; if (!walkable(x, y)) continue; bmShot(e, x, y, a, 165, 0.24, 7, 'orb'); }
+      sfx('volley'); if (m.k + 1 < m.walls) bmVeilTele(e, m, m.k + 1, 0.6);
+      return ++m.k >= m.walls; } },
+  corona: { name: 'Corona Burst', tele: 0.7,
+    start(e, m) { m.k = 0; m.next = 0; m.rings = bmHalf(e) ? (e.sov >= 3 ? 3 : 2) : 1; m.off = Math.random() * TAU;
+      bmTele({ type: 'ring', x: e.x, y: e.y, r: e.r * 1.5 + 16, col: bmCol(e), life: m.tele, own: e, follow: true }); sfx('tele'); },
+    act(e, m, dt) { m.next -= dt; if (m.next > 0) return false; m.next = 0.32;
+      const n = 16 + 2 * Math.min(e.sov, 6), dart = m.k % 2 === 1; for (let i = 0; i < n; i++) bmShot(e, e.x, e.y, m.off + ((i + (m.k % 2) * 0.5) / n) * TAU, dart ? 200 : 155, 0.22, dart ? 5 : 8, dart ? 'dart' : 'orb');
+      sfx('volley'); return ++m.k >= m.rings; } },
+  slam: { name: 'Quake Slam', tele: 1.0, glow: true, slow: 0,
+    start(e, m) { m.R = 280 + 15 * Math.min(e.sov, 6); const ng = 3, gw = e.sov >= 3 ? 0.8 : 0.95, g0 = Math.random() * TAU; m.gaps = []; for (let i = 0; i < ng; i++) m.gaps.push(g0 + (i / ng) * TAU); m.gw = gw;
+      bmTele({ type: 'slam', x: e.x, y: e.y, r: m.R, gaps: m.gaps, gw, col: bmCol(e), life: m.tele, own: e }); sfx('tele'); },
+    act(e, m) { SHOCK.push({ x: e.x, y: e.y, r: e.r * 0.6, R: m.R, spd: 430, dmg: e.dmg * 0.35 * bmEase(GS.wave), gaps: m.gaps, gw: m.gw, col: bmCol(e), hit: false });
+      sfx('slam'); FX.push({ type: 'blast', x: e.x, y: e.y, r: e.r * 1.6, col: bmCol(e), t: 0, life: 0.35 }); return true; } },
+  lance: { name: 'Lance Triad', tele: 0.55,
+    start(e, m) { m.k = 0; m.next = 0; m.bursts = bmHalf(e) ? 4 : 3; bmTele({ type: 'aim', x: e.x, y: e.y, a: Math.atan2(P.y - e.y, P.x - e.x), len: 480, col: bmCol(e), life: m.tele, own: e, track: true }); },
+    act(e, m, dt) { m.next -= dt; if (m.next > 0) return false; m.next = 0.24; const a = Math.atan2(P.y - e.y, P.x - e.x);
+      for (let i = -1; i <= 1; i++) bmShot(e, e.x, e.y, a + i * 0.13, 240, 0.22, 5, 'dart'); sfx('dart'); return ++m.k >= m.bursts; } },
+};
+function bmVeilTele(e, m, k, life) { bmTele({ type: 'veil', x: e.x + Math.cos(m.a) * (e.r + 20), y: e.y + Math.sin(m.a) * (e.r + 20), a: m.a, half: 560, gap: m.gaps[k], gw: 62, col: bmCol(e), life, own: e }); }
+/* charge / lunge: run the precomputed lane; one solid hit if you're in it */
+function bmRush(e, m, dt, speed, dmgK) {
+  const s0 = m.s; m.s = Math.min(m.len, m.s + speed * dt); const ox = e.x, oy = e.y; bmAt(m.pts, m.s, _bm); e.x = _bm[0]; e.y = _bm[1];
+  if (m.s - s0 > 0.01) e.ang = Math.atan2(e.y - oy, e.x - ox);
+  if (!m.hit && segDist(ox, oy, e.x, e.y, P.x, P.y) < e.r * 0.9 + P.r) { m.hit = true; e.hitCd = 1; bmLog(m.id, e.dmg * dmgK * bmEase(GS.wave)); playerHit(e.dmg * dmgK * bmEase(GS.wave), e); if (!GS.deck) FX.push({ type: 'ring', x: P.x, y: P.y, r: P.r + 8, col: bmCol(e), t: 0, life: 0.3 }); }
+  if (((m.s / 40) | 0) !== ((s0 / 40) | 0)) FX.push({ type: 'ring', x: e.x, y: e.y, r: e.r * 0.8, col: bmCol(e), t: 0, life: 0.22 });
+  return m.s >= m.len - 0.01;
+}
+function bmShot(e, x, y, a, spd, dmgK, r, kind) {
+  if (EBUL.length >= EB_CAP) return null;
+  const b = EB_POOL.pop() || {}; b.x = x; b.y = y; b.vx = Math.cos(a) * spd; b.vy = Math.sin(a) * spd; b.dmg = e.dmg * dmgK * bmEase(GS.wave); b.r = r; b.col = bmCol(e); b.kind = kind; b.t = 0; b.a = a; b.dead = false; b.src = BM_SRC;
+  EBUL.push(b); return b;
+}
+function bmHaz(e, x, y, r, life, dpsK) { let n = 0; for (const h of HAZ) if (h.own === e) n++; if (n >= 2) return; HAZ.push({ x, y, r, t: 0, life, dps: e.dmg * dpsK * bmEase(GS.wave), col: bmCol(e), own: e, tick: 0 }); }
+
+/* kits: which moves each enemy uses */
+function bmKit(e) {
+  if (e.kind === 'sov') { const k = e.sov || 1, kit = ['charge', 'veil', 'corona', 'slam']; if (k >= 2) kit.push('lance'); return kit; }
+  if (e.kind === 'boss') return GS.wave >= 10 ? ['spiral', 'triad', 'breach', 'rails'] : ['spiral', 'triad', 'breach'];
+  return MINI_KITS[e.kind] || ['fan'];
+}
+const MINI_KITS = { chaser: ['lunge', 'fan'], dodger: ['fan', 'halo'], bruiser: ['lunge', 'pool'], splitter: ['halo', 'fan'], charger: ['fan'], mender: ['pool', 'halo'], spitter: ['fan', 'pool'] };
+function bmGap(e) {
+  const h = bmHalf(e) ? 0.6 : 1;
+  if (e.kind === 'sov') return rnd(1.3, 1.7) * h * Math.max(0.75, 1 - 0.04 * (e.sov - 1));
+  if (e.kind === 'boss') return rnd(1.4, 1.9) * h;
+  return rnd(2.2, 3.0) * h;
+}
+/* returns a speed multiplier for this frame (bosses plant their feet while winding up) */
+function moveBrain(e, dt, dist, blind) {
+  if (!e.kit) { e.kit = bmKit(e); e.ki = (Math.random() * e.kit.length) | 0; e.atkT = e.boss ? 1.6 : rnd(1.2, 2.2); }
+  if (!e.half && bmHalf(e)) { e.half = true; FX.push({ type: 'pulse', x: e.x, y: e.y, r: e.r * 3, col: bmCol(e), t: 0, life: 0.6 }); if (e.boss) sfx('enrage'); e.atkT = Math.min(e.atkT, 0.4); }
+  const m = e.mv;
+  if (!m) {
+    e.atkT -= dt;
+    if (e.atkT <= 0 && !blind && dist < (e.boss ? 560 : 360)) { let id = e.forceMv || e.kit[e.ki % e.kit.length]; e.forceMv = null; e.ki++; if (id === 'lunge' && e.kind === 'charger') id = 'fan'; const D = MOVES[id]; e.mv = { id, t: 0, tele: D.tele }; BM_SRC = id; D.start(e, e.mv); }
+    return 1;
+  }
+  const D = MOVES[m.id]; m.t += dt; BM_SRC = m.id;
+  if (m.t < m.tele) return D.glow ? 0 : 0.6;
+  if (D.act(e, e.mv, dt) && e.mv === m) { e.mv = null; e.atkT = (bmHalf(e) && Math.random() < 0.5) ? 0.3 : bmGap(e); }
+  return e.mv && (m.id === 'charge' || m.id === 'lunge') ? 0 : (D.slow != null ? D.slow : 0.75);
+}
+
+/* hazards, shockwaves, telegraph timers */
+function updateBossFx(dt) {
+  for (let i = TELE.length - 1; i >= 0; i--) { const t = TELE[i]; t.t += dt;
+    if (t.own && t.follow && !t.own.dead) { t.x = t.own.x; t.y = t.own.y; }
+    if (t.track && t.own && !t.own.dead) { t.x = t.own.x; t.y = t.own.y; if (t.life - t.t > 0.15) t.a = Math.atan2(P.y - t.y, P.x - t.x); }
+    if (t.t >= t.life || (t.own && t.own.dead)) { TELE[i] = TELE[TELE.length - 1]; TELE.pop(); TELE_POOL.push(t); } }
+  for (let i = HAZ.length - 1; i >= 0; i--) { const h = HAZ[i]; h.t += dt; h.tick -= dt;
+    if (h.tick <= 0 && Math.hypot(P.x - h.x, P.y - h.y) < h.r + P.r * 0.5) { h.tick = 0.25; bmLog('pool', h.dps * 0.25); playerHit(h.dps * 0.25, null); }
+    if (h.t >= h.life) { HAZ[i] = HAZ[HAZ.length - 1]; HAZ.pop(); } }
+  for (let i = SHOCK.length - 1; i >= 0; i--) { const s = SHOCK[i]; const r0 = s.r; s.r += s.spd * dt;
+    if (!s.hit) { const d = Math.hypot(P.x - s.x, P.y - s.y);
+      if (d + P.r > r0 - 6 && d - P.r < s.r + 6) { const a = Math.atan2(P.y - s.y, P.x - s.x); let inGap = false; for (const g of s.gaps) { const dd = ((a - g) % TAU + TAU * 1.5) % TAU - Math.PI; if (Math.abs(dd) < s.gw / 2 - P.r / Math.max(60, d)) inGap = true; }
+        if (!inGap) { s.hit = true; bmLog('slam', s.dmg); playerHit(s.dmg, null); } } }
+    if (s.r >= s.R) { SHOCK[i] = SHOCK[SHOCK.length - 1]; SHOCK.pop(); } }
+}
+function bmLog(k, d) { if (GS.deck || GS.vanishT > 0) return; HITLOG[k] = (HITLOG[k] || 0) + d; }
+function resetBossFx() { TELE.length = 0; HAZ.length = 0; SHOCK.length = 0; }
+
+/* ---------- drawing (main canvas, under the bullets) ---------- */
+function drawBossFx(ctx) {
+  const d = V.dpr; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const h of HAZ) { if (!onScreen(h.x, h.y, h.r * V.s + 20)) continue; const k = h.t / h.life, a = k < 0.1 ? k / 0.1 : k > 0.8 ? (1 - k) / 0.2 : 1, X = sx(h.x), Y = sy(h.y), R = h.r * V.s;
+    ctx.globalAlpha = 0.2 * a + 0.05 * Math.sin(GS.t * 8) * a; ctx.fillStyle = h.col; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 0.75 * a; ctx.strokeStyle = h.col; ctx.lineWidth = 2 * d; ctx.stroke(); }
+  for (const s of SHOCK) { const X = sx(s.x), Y = sy(s.y), R = s.r * V.s, k = s.r / s.R; ctx.strokeStyle = s.col;
+    for (let pass = 0; pass < 2; pass++) { ctx.globalAlpha = (pass ? 0.95 : 0.25) * (1 - k * 0.5); ctx.lineWidth = (pass ? 3.2 : 11) * d; if (pass) ctx.strokeStyle = '#ffffff';
+      const gaps = s.gaps.slice().sort((p, q) => ((p % TAU) + TAU) % TAU - ((q % TAU) + TAU) % TAU);
+      for (let i = 0; i < gaps.length; i++) { const a0 = gaps[i] + s.gw / 2, a1 = gaps[(i + 1) % gaps.length] - s.gw / 2 + (i === gaps.length - 1 ? TAU : 0); ctx.beginPath(); ctx.arc(X, Y, R, a0, a1 < a0 ? a1 + TAU : a1); ctx.stroke(); } }
+  }
+  for (const t of TELE) {
+    const k = clamp(t.t / (t.hold || t.life), 0, 1), col = t.col, X = sx(t.x || 0), Y = sy(t.y || 0), blink = 0.75 + 0.25 * Math.sin(t.t * 22);
+    ctx.strokeStyle = col; ctx.fillStyle = col;
+    if (t.type === 'lane') { const w = t.w * 2 * V.s, p = t.pts; // wide translucent lane + a fill that runs down it as the charge winds up, and a bright centre line
+      ctx.globalAlpha = 0.16; ctx.lineWidth = w; tracePts(ctx, p, 1); ctx.stroke();
+      if (t.hold && t.t > t.hold) { ctx.globalAlpha = 0.32 * clamp(1 - (t.t - t.hold) / (t.life - t.hold), 0.3, 1); tracePts(ctx, p, 1); ctx.stroke(); continue; } // rush running: the lane stays lit until it's over
+      ctx.globalAlpha = 0.34 * blink; tracePts(ctx, p, k); ctx.stroke();
+      ctx.globalAlpha = 0.85; ctx.lineWidth = (t.big ? 2.4 : 1.8) * d; ctx.setLineDash([7 * d, 7 * d]); tracePts(ctx, p, 1); ctx.stroke(); ctx.setLineDash([]);
+      const n = p.length; ctx.globalAlpha = 0.9; ctx.lineWidth = 2 * d; ctx.beginPath(); ctx.arc(sx(p[n - 2]), sy(p[n - 1]), t.w * 0.55 * V.s, 0, TAU); ctx.stroke(); }
+    else if (t.type === 'cone') { ctx.globalAlpha = 0.14 + 0.16 * k; ctx.beginPath(); ctx.moveTo(X, Y); ctx.arc(X, Y, t.r * V.s, t.a - t.cone / 2, t.a + t.cone / 2); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 0.8 * blink; ctx.lineWidth = 1.8 * d; ctx.stroke(); }
+    else if (t.type === 'ring') { ctx.globalAlpha = 0.85 * blink; ctx.lineWidth = 2.4 * d; ctx.beginPath(); ctx.arc(X, Y, t.r * V.s * (1.25 - 0.25 * k), 0, TAU); ctx.stroke(); ctx.globalAlpha = 0.12 + 0.18 * k; ctx.fill(); }
+    else if (t.type === 'pool') { ctx.globalAlpha = 0.85 * blink; ctx.lineWidth = 2 * d; ctx.setLineDash([6 * d, 6 * d]); ctx.beginPath(); ctx.arc(X, Y, t.r * V.s, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.arc(X, Y, t.r * V.s * k, 0, TAU); ctx.fill(); }
+    else if (t.type === 'arms') { ctx.globalAlpha = 0.8 * blink; ctx.lineWidth = 2.4 * d; for (let i = 0; i < t.n; i++) { const a = t.a + (i / t.n) * TAU; ctx.beginPath(); ctx.moveTo(X + Math.cos(a) * 30 * V.s, Y + Math.sin(a) * 30 * V.s); ctx.lineTo(X + Math.cos(a) * t.r * V.s * (0.5 + 0.5 * k), Y + Math.sin(a) * t.r * V.s * (0.5 + 0.5 * k)); ctx.stroke(); } }
+    else if (t.type === 'aim') { const L = t.len * V.s; ctx.globalAlpha = 0.18; ctx.lineWidth = 10 * d; ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + Math.cos(t.a) * L, Y + Math.sin(t.a) * L); ctx.stroke();
+      ctx.globalAlpha = 0.85 * blink; ctx.lineWidth = 1.8 * d; ctx.setLineDash([8 * d, 6 * d]); ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + Math.cos(t.a) * L * (0.4 + 0.6 * k), Y + Math.sin(t.a) * L * (0.4 + 0.6 * k)); ctx.stroke(); ctx.setLineDash([]); }
+    else if (t.type === 'gapring') { ctx.globalAlpha = 0.85 * blink; ctx.lineWidth = 3 * d; ctx.beginPath(); ctx.arc(X, Y, t.r * V.s, t.gap + t.gw / 2, t.gap - t.gw / 2 + TAU); ctx.stroke();
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2 * d; for (const s of [-1, 1]) { const a = t.gap + s * t.gw / 2; ctx.beginPath(); ctx.moveTo(X + Math.cos(a) * (t.r - 8) * V.s, Y + Math.sin(a) * (t.r - 8) * V.s); ctx.lineTo(X + Math.cos(a) * (t.r + 26) * V.s, Y + Math.sin(a) * (t.r + 26) * V.s); ctx.stroke(); } }
+    else if (t.type === 'veil') { const fx = Math.cos(t.a), fy = Math.sin(t.a), nx = -fy, ny = fx, S = V.s;
+      const seg = (s0, s1) => { ctx.beginPath(); ctx.moveTo(X + nx * s0 * S, Y + ny * s0 * S); ctx.lineTo(X + nx * s1 * S, Y + ny * s1 * S); ctx.stroke(); };
+      ctx.globalAlpha = 0.2; ctx.lineWidth = 12 * d; seg(-t.half, t.gap - t.gw); seg(t.gap + t.gw, t.half);
+      ctx.globalAlpha = 0.85 * blink; ctx.lineWidth = 2.2 * d; seg(-t.half, t.gap - t.gw); seg(t.gap + t.gw, t.half);
+      // the gap: two bright brackets pointing the way it will travel
+      ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = 0.95; ctx.lineWidth = 2.2 * d; for (const s of [t.gap - t.gw, t.gap + t.gw]) { ctx.beginPath(); ctx.moveTo(X + nx * s * S, Y + ny * s * S); ctx.lineTo(X + (nx * s + fx * 60 * (0.3 + 0.7 * k)) * S, Y + (ny * s + fy * 60 * (0.3 + 0.7 * k)) * S); ctx.stroke(); } }
+    else if (t.type === 'slam') { const R = t.r * V.s, gs = t.gaps.slice().sort((p, q) => ((p % TAU) + TAU) % TAU - ((q % TAU) + TAU) % TAU);
+      ctx.globalAlpha = 0.1 + 0.14 * k; // the danger fills in sector by sector; the gaps stay dark = the way out
+      for (let i = 0; i < gs.length; i++) { const a0 = gs[i] + t.gw / 2, a1 = gs[(i + 1) % gs.length] - t.gw / 2 + (i === gs.length - 1 ? TAU : 0); ctx.beginPath(); ctx.moveTo(X, Y); ctx.arc(X, Y, R * (0.35 + 0.65 * k), a0, a1 < a0 ? a1 + TAU : a1); ctx.closePath(); ctx.fill(); }
+      ctx.globalAlpha = 0.5 * blink; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2 * d; for (const g of gs) { ctx.beginPath(); ctx.arc(X, Y, R + 10 * V.s, g - t.gw / 2 + 0.05, g + t.gw / 2 - 0.05); ctx.stroke(); }
+      ctx.strokeStyle = col; ctx.globalAlpha = 0.85 * blink; ctx.lineWidth = 2.4 * d;
+      ctx.setLineDash([10 * d, 7 * d]); for (let i = 0; i < gs.length; i++) { const a0 = gs[i] + t.gw / 2, a1 = gs[(i + 1) % gs.length] - t.gw / 2 + (i === gs.length - 1 ? TAU : 0); ctx.beginPath(); ctx.arc(X, Y, R, a0, a1 < a0 ? a1 + TAU : a1); ctx.stroke(); } ctx.setLineDash([]);
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2 * d; for (const g of gs) for (const s of [-1, 1]) { const a = g + s * t.gw / 2; ctx.beginPath(); ctx.moveTo(X + Math.cos(a) * (R - 14 * V.s), Y + Math.sin(a) * (R - 14 * V.s)); ctx.lineTo(X + Math.cos(a) * (R + 14 * V.s), Y + Math.sin(a) * (R + 14 * V.s)); ctx.stroke(); } }
+  }
+  ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+}
+function tracePts(ctx, p, k) { const total = bmLaneLen(p) * k; ctx.beginPath(); ctx.moveTo(sx(p[0]), sy(p[1])); let s = 0;
+  for (let i = 2; i < p.length; i += 2) { const l = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); if (s + l >= total) { const f = l ? (total - s) / l : 0; ctx.lineTo(sx(p[i - 2] + (p[i] - p[i - 2]) * f), sy(p[i - 1] + (p[i + 1] - p[i - 1]) * f)); return; } s += l; ctx.lineTo(sx(p[i]), sy(p[i + 1])); } }
+
+/* big bodies blocked by the Upper Deck walk round its edge instead of wedging on it; the way round is kept for a while so they don't dither */
+function deckSlide(e, mx, my, step, ok) {
+  if (!DECK) return false;
+  const cx = clamp(e.x, DECK.x - DECK.hw, DECK.x + DECK.hw), cy = clamp(e.y, DECK.y - DECK.hh, DECK.y + DECK.hh), nx0 = e.x - cx, ny0 = e.y - cy, d = Math.hypot(nx0, ny0);
+  if (d > e.r + 8 || d < 1e-6) return false;
+  const nx = nx0 / d, ny = ny0 / d, tx = -ny, ty = nx;
+  if (!e.slideT || GS.t > e.slideT) { const dd = tx * mx + ty * my; e.slideS = Math.abs(dd) > 0.15 ? Math.sign(dd) : ((tx * (P.x - e.x) + ty * (P.y - e.y)) >= 0 ? 1 : -1); }
+  e.slideT = GS.t + 1.5;
+  const qx = e.x + (tx * e.slideS + nx * 0.15) * step, qy = e.y + (ty * e.slideS + ny * 0.15) * step;
+  if (ok(qx, qy)) { e.x = qx; e.y = qy; return true; }
+  e.slideS = -e.slideS; return false;
 }
 
 /* ---------- combat: your weapons, Forge mounts, the Drone, Lab perks, damage to you ----------
@@ -2611,7 +2845,7 @@ function renderGame(t) {
 function sprAngle(e) { const S = e.kind === 'sov' ? null : SHAPES[e.kind]; if (e.kind === 'sov' || e.kind === 'boss') return e.spin * 0.25; if (S && S.rot) return e.ang; if (e.kind === 'dodger') return e.tilt || 0; return 0; }
 function enemySprite(e, phase) {
   const crack = e.crackT > 0, tier = crack ? Math.min(4, e.crackTier) : Math.min(4, e.plates);
-  const flash = e.flashT > 0 || (e.kind === 'charger' && e.st === 'wind' && Math.floor(GS.t * 14) % 2 === 0) || (e.boss && e.st === 'wind' && Math.floor(GS.t * 10) % 2 === 0);
+  const flash = e.flashT > 0 || (e.kind === 'charger' && e.st === 'wind' && Math.floor(GS.t * 14) % 2 === 0) || ((e.boss || e.mini) && e.mv && e.mv.t < e.mv.tele && MOVES[e.mv.id].glow && Math.floor(GS.t * 10) % 2 === 0);
   return sprite(e.kind, Math.round(e.r), { tier, crack, flash, phase: tier >= 4 ? phase : 0, sov: e.sov });
 }
 function drawMiniMarks(ctx, e) {
@@ -2639,9 +2873,11 @@ function drawShots(ctx) {
     ctx.strokeStyle = b.col; ctx.lineWidth = Math.max(1.6 * V.dpr, w); ctx.beginPath(); ctx.moveTo(X - fx * len, Y - fy * len); ctx.lineTo(X, Y); ctx.stroke();
     if (b.rocket) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X, Y, 2.2 * V.s, 0, TAU); ctx.fill(); }
   }
+  drawBossFx(ctx);
   for (const b of EBUL) {
     if (!onScreen(b.x, b.y, 40)) continue; const X = sx(b.x), Y = sy(b.y), r = b.r * V.s;
     if (b.kind === 'spit') { ctx.save(); ctx.translate(X, Y); ctx.rotate(b.t * 4); ctx.strokeStyle = b.col; ctx.lineWidth = 2 * V.dpr; ctx.fillStyle = 'rgba(170,182,214,0.25)'; ctx.fillRect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6); ctx.strokeRect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6); ctx.restore(); }
+    else if (b.kind === 'dart') { const s = Math.hypot(b.vx, b.vy) || 1, fx = b.vx / s, fy = b.vy / s, L = 11 * V.s; ctx.lineCap = 'round'; ctx.strokeStyle = b.col; ctx.lineWidth = r * 1.7; ctx.beginPath(); ctx.moveTo(X - fx * L, Y - fy * L); ctx.lineTo(X + fx * L * 0.35, Y + fy * L * 0.35); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = r * 0.7; ctx.stroke(); }
     else { ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.arc(X, Y, r * 0.55, 0, TAU); ctx.fill(); ctx.strokeStyle = b.col; ctx.lineWidth = 2.2 * V.dpr; ctx.beginPath(); ctx.arc(X, Y, r, 0, TAU); ctx.stroke(); }
   }
   ctx.lineCap = 'round';
@@ -3159,6 +3395,7 @@ function sfxApply() { if (SFXB && AC) SFXB.gain.setTargetAtTime(sfxLevel(), AC.c
 function nz(t0, dur, f, q, g, type) { const s = AC.createBufferSource(); s.buffer = NOISE; s.playbackRate.value = 0.7 + Math.random() * 0.6; const fl = AC.createBiquadFilter(); fl.type = type || 'bandpass'; fl.frequency.value = f; fl.Q.value = q; const a = AC.createGain(); a.gain.setValueAtTime(0.0001, t0); a.gain.exponentialRampToValueAtTime(g, t0 + 0.004); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); s.connect(fl); fl.connect(a); a.connect(SFXB || MASTER); s.start(t0, Math.random() * 0.5); s.stop(t0 + dur + 0.02); return fl; }
 function sweep(t0, dur, f0, f1, g, type) { const o = AC.createOscillator(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur); const a = AC.createGain(); a.gain.setValueAtTime(0.0001, t0); a.gain.exponentialRampToValueAtTime(g, t0 + 0.006); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(a); a.connect(SFXB || MASTER); o.start(t0); o.stop(t0 + dur + 0.02); }
 const SFX_GAP = { shot: 0.05, pop: 0.04, crack: 0.06, hurt: 0.12, boom: 0.07, zap: 0.08, flame: 0.12, pulse: 0.1, mount: 0.09, volley: 0.2 };
+Object.assign(SFX_GAP, { tele: 0.15, dart: 0.07, lunge: 0.2, charge: 0.3, slam: 0.3, enrage: 1 });
 function sfx(k, d) {
   if (!AC || !SAVE.sound || AC.state !== 'running') return;
   const t = AC.currentTime; if (SFX_GAP[k] && t - (SFX_LAST[k] || 0) < SFX_GAP[k]) return; SFX_LAST[k] = t;
@@ -3215,6 +3452,13 @@ function sfx(k, d) {
         o.connect(g2); g2.connect(out); o.start(t + 0.1); o.stop(t + 1.15);
       }
       break; }
+    // boss / Sovereign attack kit (noise and sweeps only, nothing tonal or ringing)
+    case 'tele': nz(t, 0.32, 900, 0.8, 0.05, 'lowpass'); { const f = nz(t, 0.4, 600, 1.4, 0.035); f.frequency.exponentialRampToValueAtTime(2200, t + 0.4); } break;
+    case 'lunge': nz(t, 0.18, 1400, 0.8, 0.09); sweep(t, 0.16, 180, 70, 0.07); break;
+    case 'charge': { const f = nz(t, 0.55, 380, 0.7, 0.2, 'lowpass'); f.frequency.exponentialRampToValueAtTime(1500, t + 0.3); sweep(t, 0.45, 95, 38, 0.18); nz(t + 0.02, 0.3, 2400, 0.9, 0.05); break; }
+    case 'dart': nz(t, 0.05, 3600, 2, 0.07); nz(t, 0.08, 1100, 1.2, 0.05); break;
+    case 'slam': nz(t, 0.5, 260, 0.6, 0.3, 'lowpass'); sweep(t, 0.4, 85, 30, 0.24); nz(t + 0.03, 0.35, 1800, 0.6, 0.06); break;
+    case 'enrage': sweep(t, 0.7, 70, 140, 0.12); nz(t, 0.7, 500, 0.7, 0.12, 'lowpass'); break;
     case 'warp': sweep(t, 0.35, 180, 900, 0.07); nz(t, 0.35, 3000, 0.5, 0.05); break;
   }
 }
@@ -3405,7 +3649,7 @@ function resize() {
 }
 addEventListener('resize', resize);
 function startRun() {
-  newRun(); EN = []; EBUL = []; BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; WV.queue = []; WV.boss = null; WV.total = 0; WV.killed = 0;
+  newRun(); EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; WV.queue = []; WV.boss = null; WV.total = 0; WV.killed = 0;
   P.x = M.spawn.x; P.y = M.spawn.y; const q = resolveCollisions(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; camX = P.x; camY = P.y;
   for (const st of GS_ST) { st.blocked = boxDist(st, P.x, P.y) <= 6; }
   SAVE.runs++; persist(); UI.menuOn = false; menuEl.classList.remove('on'); $('#hint').classList.remove('gone'); clearTimeout(hintTO); hintTO = setTimeout(hideHint, 12000);
@@ -3483,7 +3727,7 @@ window.Game = {
   get GS() { return GS; }, P, M, V, SAVE, WG, get EN() { return EN; }, get BUL() { return BUL; }, get TOWERS() { return TOWERS; }, get ST() { return GS_ST; }, joy, keysDown,
   startRun, startWave, mkEnemy, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, plateTier, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
   get cols() { return cols; }, get camX() { return camX; }, get camY() { return camY; },
-  setCam(x, y) { camX = x; camY = y; }, setSpeed(k) { SPEED = k; }, tick, inputVec, get WV() { return WV; },
+  setCam(x, y) { camX = x; camY = y; }, setSpeed(k) { SPEED = k; }, tick, inputVec, get WV() { return WV; }, get EBUL() { return EBUL; }, get TELE() { return TELE; }, get HAZ() { return HAZ; }, get SHOCK() { return SHOCK; }, MOVES, playerHit, HITLOG, deckBlocks, get DECK() { return DECK; }, flowDir,
 };
 init();
 
