@@ -117,7 +117,7 @@ svg.co{width:.95em;height:.95em;flex:none;color:#c9a6ff;filter:drop-shadow(0 0 5
 #hp .hpbar{position:relative}
 #hp .hpbar u{position:absolute;left:0;top:0;height:100%;background:rgba(150,205,255,.85);box-shadow:0 0 8px rgba(140,200,255,.8);border-radius:4px;transition:width .2s}
 .chip.deck{background:linear-gradient(rgba(200,254,190,.15),rgba(200,254,190,.15)),rgba(12,16,28,.9);border-color:rgba(200,254,190,.5);color:#c8febe}
-#wavebox{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;min-width:min(340px,40vw);padding:7px 16px 9px;border-radius:16px;background:rgba(12,15,26,.62);border:1px solid rgba(255,255,255,.06);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#wavebox{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;padding:4px 10px}
 #waveTxt{font-size:calc(var(--fs)*.88);font-weight:700;letter-spacing:.02em;color:#dfe6ff;text-shadow:0 1px 10px #000;white-space:nowrap;font-variant-numeric:tabular-nums}
 .wbar{width:100%;height:4px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden}
 .wbar i{display:block;height:100%;background:linear-gradient(90deg,#9fd0ff,#e8f2ff);box-shadow:0 0 8px rgba(160,200,255,.8);border-radius:2px}
@@ -185,11 +185,11 @@ body:has(#pop.on) #ammo{opacity:0}
 .mfoot{font-size:calc(var(--fs)*.74);color:var(--dim);max-width:460px;line-height:1.45}
 #rot{position:absolute;inset:0;display:none;place-items:center;background:#0a0c12;z-index:50;color:var(--mute);font-weight:700}
 @media (orientation:portrait) and (pointer:coarse){#rot{display:grid}}
-@media (max-height:430px){.pop{width:min(440px,50vw)}.ht p{display:none}#wavebox{min-width:min(300px,36vw)}}
+@media (max-height:430px){.pop{width:min(440px,50vw)}.ht p{display:none}}
 
 #hint .ht2{display:none}
 @media (pointer:coarse){#hint .hk{display:none}#hint .ht2{display:inline}}
-#wavebox{transition:opacity .25s,background .25s}#wavebox.under{opacity:.38;background:rgba(12,15,26,.2)}
+#wavebox{transition:opacity .25s,background .25s}#wavebox.under{opacity:.38}
 
 </style>
 </head>
@@ -3137,8 +3137,11 @@ menuEl.addEventListener('click', (e) => { const b = e.target.closest('button'); 
 /* ---------- sound: tiny synthesized effects (noise and sweeps, nothing musical), kept quiet ---------- */
 let AC = null, MASTER = null, NOISE = null; const SFX_LAST = {};
 function audioInit() {
-  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {} // iOS: play even with the silent switch on
+  if (AC) { if (AC.state !== 'running' && !document.hidden) { try { AC.resume(); } catch (e) {} } return; }
   try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  try { const b = AC.createBuffer(1, 1, 22050), src = AC.createBufferSource(); src.buffer = b; src.connect(AC.destination); src.start(0); } catch (e) {} // iOS unlock
+  if (AC.state !== 'running') { try { AC.resume(); } catch (e) {} }
   MASTER = AC.createGain(); MASTER.gain.value = 0.22; MASTER.connect(AC.destination);
   NOISE = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const d = NOISE.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   if (typeof musicInit === 'function') musicInit();
@@ -3337,7 +3340,8 @@ document.addEventListener('visibilitychange', () => {
   else if (SAVE.sound) { try { AC.resume(); } catch (e) {} }
 });
 // any first tap/key on the start screen starts audio (iOS needs a user gesture); later taps just re-resume it
-document.addEventListener('pointerdown', () => { audioInit(); }, { passive: true });
+for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(ev, () => { audioInit(); }, { passive: true, capture: true });
+window.addEventListener('pageshow', () => { if (AC && SAVE.sound && AC.state !== 'running') { try { AC.resume(); } catch (e) {} } });
 
 /* ---------- main: run flow, per-frame update, input, start ---------- */
 let orderMemo = { ver: -1, list: [], pulse: [] };
