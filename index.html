@@ -3088,7 +3088,7 @@ function hudUpdate() {
   if (bh !== _t.bh) { _t.bh = bh; H.buffs.innerHTML = bh; }
   // wave
   if (GS.phase === 'wave') { const pct = WV.total ? Math.ceil(clamp((WV.total - WV.killed) / WV.total, 0, 1) * 100) : 100; setT(H.wave, 'wv', 'Wave ' + GS.wave + '  ·  ' + pct + '%'); }
-  else { setT(H.wave, 'wv', String(Math.max(1, Math.ceil(GS.phaseT)))); }
+  else { const n = Math.max(1, Math.ceil(GS.phaseT)); if (_t.cd !== n) { _t.cd = n; if (n <= 3 && GS.running !== false) sfx('tick', { go: n === 1 }); } setT(H.wave, 'wv', String(n)); }
   const B = WV.boss && !WV.boss.dead ? WV.boss : null;
   H.bossbar.classList.toggle('on', !!B);
   if (B) {
@@ -3161,6 +3161,7 @@ function sfx(k, d) {
     case 'buy': nz(t, 0.03, 4500, 3, 0.1); break;
     case 'deny': nz(t, 0.06, 300, 2, 0.12); break;
     case 'open': nz(t, 0.08, 2200, 1, 0.05); break;
+    case 'tick': { const go = d && d.go; nz(t, go ? 0.05 : 0.03, go ? 2600 : 3800, 5, go ? 0.16 : 0.11); sweep(t, go ? 0.12 : 0.05, go ? 300 : 420, go ? 120 : 260, go ? 0.09 : 0.05); break; }
     case 'warp': sweep(t, 0.35, 180, 900, 0.07); nz(t, 0.35, 3000, 0.5, 0.05); break;
   }
 }
