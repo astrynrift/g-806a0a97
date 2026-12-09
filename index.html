@@ -2013,9 +2013,28 @@ function pickSpawnCell() {
   }
   return best;
 }
+/* Per-wave speed (Chase 2026-12-09): the early S-curve stays, the late creep is gone, and speed climbs forever.
+   Each enemy type follows its early curve until its speed reaches the threshold T = 95% of the player's maxed move speed
+   (P = 240 with Light Step Lv 10), or until the curve has flattened (wave 60) if the curve never gets there.
+   From that wave on it gains +0.5% per wave, compounding. The within-wave ramp still multiplies on top. */
+const PLAYER_MAX_SPEED = 291.2;
+const SPEED_THRESHOLD = 0.95 * PLAYER_MAX_SPEED;
+const SPEED_SOFT = { perWave: 0.005, flat: 60 };
+function earlySpeedMul(g, w) { const x = Math.max(0, w - ESPD.start) / ESPD.tau; return 1 + (ESPD.cap[g] - 1) * (1 - Math.exp(-Math.pow(x, ESPD.p))); }
+const _softCache = {};
+function softSwitch(g, base) {
+  const key = g + '|' + base; if (_softCache[key]) return _softCache[key];
+  let r;
+  if (base >= SPEED_THRESHOLD) r = { w: 1, v: base };
+  else { r = null; for (let k = 1; k <= SPEED_SOFT.flat; k++) if (base * earlySpeedMul(g, k) >= SPEED_THRESHOLD) { r = { w: k, v: SPEED_THRESHOLD }; break; }
+    if (!r) r = { w: SPEED_SOFT.flat, v: base * earlySpeedMul(g, SPEED_SOFT.flat) }; }
+  return (_softCache[key] = r);
+}
 function enemySpeedMul(e, w = GS.wave) {
-  const g = e.mini ? 'heavy' : (ESPD.group[e.kind] || 'normal'), x = Math.max(0, w - ESPD.start) / ESPD.tau;
-  return (1 + (ESPD.cap[g] - 1) * (1 - Math.exp(-Math.pow(x, ESPD.p)))) * lateCreep(w);
+  const g = e.mini ? 'heavy' : (ESPD.group[e.kind] || 'normal');
+  const sw = softSwitch(g, e.spd);
+  if (w <= sw.w) return e.spd >= SPEED_THRESHOLD ? 1 : earlySpeedMul(g, w);
+  return sw.v * Math.pow(1 + SPEED_SOFT.perWave, w - sw.w) / e.spd;
 }
 /* base move speed +15% for the heavy "tank" types (Bruiser, Mender, Spitter), every mini boss, bosses and Sovereigns; wave speed scaling and charge/lunge speeds unchanged */
 const SPD_BOOST = 1.15;
@@ -2035,7 +2054,6 @@ function spdRampOf(e) { const el = Math.max(0, GS.t - (e && e.boss ? (e.born ===
 function waveFireMul(w = GS.wave) { return 1 + (1 - Math.exp(-Math.max(0, w) / 43)); }
 function projMul(e) { return (1 + 0.4 * (1 - Math.exp(-Math.max(0, GS.wave) / 43.3))) * (1 + rampOf(e)); } // enemy shot flight speed: +20% by wave 30 (cap +40%), plus the within-wave ramp
 function fireMul(e) { return waveFireMul() * (1 + rampOf(e)); }
-function lateCreep(w) { return Math.min(1.38, 1 + 0.00285 * Math.max(0, w - 25)); }   // 5% gentler than +40% cap / 0.003 per wave
 function mkEnemy(kind, x, y, o) {
   o = o || {}; const w = GS.wave, tier = plateTier(w);
   let e;
