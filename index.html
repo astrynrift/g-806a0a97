@@ -191,6 +191,12 @@ body:has(#pop.on) #ammo{opacity:0}
 #hint .ht2{display:none}
 @media (pointer:coarse){#hint .hk{display:none}#hint .ht2{display:inline}}
 #wavebox{transition:opacity .25s,background .25s}#wavebox.under{opacity:.38}
+.go.alt{background:rgba(238,243,255,.12);color:#eef3ff;box-shadow:none;border:1px solid rgba(238,243,255,.35);font-size:calc(var(--fs)*.95)}
+.rsconfirm{display:flex;flex-direction:column;align-items:center;gap:calc(var(--fs)*.6)}
+.rsbtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#settings .wide.sq{color:#cfe0ff;border-color:rgba(160,190,255,.4)}
+#settings{max-height:calc(100% - max(12px,env(safe-area-inset-top)) - var(--fs)*2.3 - 10px - max(10px,env(safe-area-inset-bottom)));overflow-y:auto;-webkit-overflow-scrolling:touch}
+#settings .sbtns{display:flex;gap:8px}#settings .sbtns .wide{flex:1;margin-top:6px;padding:8px 4px;white-space:nowrap}
 
 </style>
 </head>
@@ -1992,6 +1998,7 @@ function startWave(w) {
   const dur = Math.min(45, 14 + 0.3 * w); WV.gap = dur / list.length; WV.spawnT = 0.4; WV.groupLeft = 0;
   if (isSovWave(w)) { toastBig('Sovereign approaching', SOV.cols[(w / 20 - 1) % SOV.cols.length]); sfx('boss'); }
   else if (isBossWave(w)) { toastBig('Boss wave', BOSS.col); sfx('boss'); }
+  rsCapture();   // Save & Quit snapshot: the run as this wave begins
   if (w === PLATE_WAVES[0] || w === PLATE_WAVES[1] || w === PLATE_WAVES[2] || (w > PLATE_WAVES[2] && (w - PLATE_WAVES[2]) % 50 === 0)) toast('Enemies now wear ' + plateTier(w) + (plateTier(w) === 1 ? ' plate' : ' plates') + ' of armour');
 }
 function pickSpawnCell() {
@@ -3485,11 +3492,11 @@ function renderSettings() {
   setEl.innerHTML = '<h3>Settings</h3>' + tgl('pauseShop', 'Pause while shopping', 'Opening a station freezes the game') + tgl('sound', 'Sound', 'Quiet, synthesized effects') + tgl('music', 'Music', 'Calm synth that follows the waves') +
     '<div class="srow vol"><span>Effects volume</span><input type="range" id="sfxVol" min="0" max="100" step="1" value="' + Math.round((SAVE.sfxVol == null ? 0.6 : SAVE.sfxVol) * 100) + '"></div>' +
     '<div class="srow vol"><span>Music volume</span><input type="range" id="musVol" min="0" max="100" step="1" value="' + Math.round(SAVE.musicVol * 100) + '"></div>' +
-    '<div class="srow"><span>Best wave</span><b>' + SAVE.best + '</b></div><button class="wide" data-s="quit">End run</button>';
+    '<div class="srow"><span>Best wave</span><b>' + SAVE.best + '</b></div>' + '<div class="sbtns">' + (UI.menuOn || GS.over ? '' : '<button class="wide sq" data-s="savequit">Save &amp; Quit</button>') + '<button class="wide" data-s="quit">End run</button></div>';
 }
 const tgl = (k, n, d) => '<button class="tg' + (SAVE[k] ? ' on' : '') + '" data-s="' + k + '"><span><b>' + n + '</b><em>' + d + '</em></span><i></i></button>';
 $('#btnSet').addEventListener('click', () => { const on = !setEl.classList.contains('on'); setEl.classList.toggle('on', on); $('#btnSet').classList.toggle('active', on); if (on) renderSettings(); });
-setEl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.s; if (k === 'quit') { setEl.classList.remove('on'); if (!GS.over) gameOver(true); return; } SAVE[k] = !SAVE[k]; persist(); if (k === 'sound' || k === 'music') { audioInit(); musicApply(); sfxApply(); } renderSettings(); });
+setEl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.s; if (k === 'quit') { setEl.classList.remove('on'); if (!GS.over) gameOver(true); return; } if (k === 'savequit') { saveAndQuit(); return; } SAVE[k] = !SAVE[k]; persist(); if (k === 'sound' || k === 'music') { audioInit(); musicApply(); sfxApply(); } renderSettings(); });
 setEl.addEventListener('input', (e) => { if (e.target.id !== 'musVol') return; SAVE.musicVol = e.target.value / 100; audioInit(); musicApply(); });
 setEl.addEventListener('input', (e) => { if (e.target.id !== 'sfxVol') return; SAVE.sfxVol = e.target.value / 100; audioInit(); sfxApply(); });
 setEl.addEventListener('change', (e) => { if (e.target.id === 'musVol' || e.target.id === 'sfxVol') persist(); });
@@ -3503,11 +3510,23 @@ function showMenu(kind) {
     menuEl.innerHTML = '<div class="mcard"><div class="mt sm">Run over</div><div class="msub">You reached wave ' + GS.wave + '</div><div class="mstats">' + stat(GS.wave, 'wave') + stat(fmtN(GS.kills), 'kills') + stat(fmtN(GS.shardsEarned), 'Shards earned') + stat('+' + GS.coresRun, 'Cores kept') + '</div>' +
       '<button class="go" data-m="play">Play again</button><div class="mfoot">Cores and Research carry over to every run.</div></div>';
   } else {
+    const rs = rsRead();
     menuEl.innerHTML = '<div class="mcard"><div class="orb"></div><div class="mt">GLOW</div><div class="msub">Hold the station. Waves get heavier, then armoured.</div><div class="mstats">' + stat(SAVE.best, 'best wave') + stat(fmtN(SAVE.cores), 'Cores') + '</div>' +
-      '<button class="go" data-m="play">Play</button><div class="mfoot">WASD or arrows to move · drag with your left thumb on a phone · weapons fire on their own · walk onto a station to shop</div></div>';
+      (rs ? '<button class="go" data-m="continue">Continue · Wave ' + Math.max(1, rs.gs.wave) + '</button><button class="go alt" data-m="new">New Run</button>' : '<button class="go" data-m="play">Play</button>') +
+      '<div class="mfoot">WASD or arrows to move · drag with your left thumb on a phone · weapons fire on their own · walk onto a station to shop</div></div>';
   }
 }
-menuEl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.m === 'play') { audioInit(); startRun(); } });
+menuEl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const m = b.dataset.m; audioInit();
+  if (m === 'continue') { continueRun(); return; }
+  if (m === 'play' || m === 'new') { if (rsRead()) { rsConfirm(b); return; } rsClear(); startRun(); return; }
+  if (m === 'yes') { rsClear(); startRun(); return; }
+  if (m === 'no') { showMenu('start'); return; } });
+function rsConfirm(b) {
+  const card = b.closest('.mcard'), box = document.createElement('div'); box.className = 'rsconfirm';
+  box.innerHTML = '<div class="msub">Start new run? Your saved run will be lost.</div><div class="rsbtns"><button class="go" data-m="yes">Start new run</button><button class="go alt" data-m="no">Cancel</button></div>';
+  const gos = [...card.querySelectorAll('.go')]; gos.forEach((x) => { x.style.display = 'none'; });
+  const foot = card.querySelector('.mfoot'); if (gos.length) gos[0].before(box); else if (foot) foot.before(box); else card.appendChild(box);
+}
 
 /* ---------- sound: tiny synthesized effects (noise and sweeps, nothing musical), kept quiet ---------- */
 let AC = null, MASTER = null, NOISE = null, SFXB = null, LIMITER = null; const SFX_LAST = {};
@@ -3772,13 +3791,20 @@ function startRun() {
   for (const st of GS_ST) { st.blocked = boxDist(st, P.x, P.y) <= 6; }
   SAVE.runs++; persist(); UI.menuOn = false; menuEl.classList.remove('on'); $('#hint').classList.remove('gone'); clearTimeout(hintTO); hintTO = setTimeout(hideHint, 12000);
   WG.tx = -1; refreshStats(); GS.hp = GS.stats.maxHp;
+  rsCapture();   // snapshot for the prep before wave 1
 }
 let hintTO = 0; function hideHint() { clearTimeout(hintTO); $('#hint').classList.add('gone'); }
-function gameOver(quit) { if (GS.over) return; GS.over = true; if (UI.st) closeStation('away'); SAVE.best = Math.max(SAVE.best, GS.wave); persist(); setTimeout(() => showMenu('over'), quit ? 0 : 900); }
+function resumeWave() {
+  const q = GS.resumeQueue; GS.resumeQueue = null;
+  startWave(GS.wave);
+  if (q) { WV.queue = q; WV.total = q.reduce((s, x) => s + (x.kind === 'swarm' ? ETYPES.swarm.pack : 1), 0); }
+  rsCapture();
+}
+function gameOver(quit) { if (GS.over) return; GS.over = true; rsClear(); if (UI.st) closeStation('away'); SAVE.best = Math.max(SAVE.best, GS.wave); persist(); setTimeout(() => showMenu('over'), quit ? 0 : 900); }
 function tick(dt) {
   GS.t += dt;
   // run timers
-  if (GS.phase !== 'wave') { GS.phaseT -= dt; if (GS.phaseT <= 0) { if (UI.st && UI.st.key === 'vending') { /* vending closes with the break */ closeStation('away'); } startWave(GS.wave + 1); } }
+  if (GS.phase !== 'wave') { GS.phaseT -= dt; if (GS.phaseT <= 0) { if (UI.st && UI.st.key === 'vending') { /* vending closes with the break */ closeStation('away'); } if (GS.phase === 'resume') resumeWave(); else startWave(GS.wave + 1); } }
   const nb = GS.buffs.length; GS.buffs = GS.buffs.filter((b) => b.end > GS.t); if (GS.buffs.length !== nb) refreshStats();
   const S = GS.stats;
   GS.hp = Math.min(S.maxHp, GS.hp + S.regen * dt);
@@ -3819,7 +3845,7 @@ function loop(ms) {
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { if (GS.active) closeStation('manual'); else if (setEl.classList.contains('on')) { setEl.classList.remove('on'); $('#btnSet').classList.remove('active'); } return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (UI.menuOn && (e.key === 'Enter' || e.key === ' ')) { audioInit(); if (!GS.over || menuEl.classList.contains('on')) startRun(); return; }
+  if (UI.menuOn && (e.key === 'Enter' || e.key === ' ')) { audioInit(); if (!GS.over || menuEl.classList.contains('on')) { if (rsRead()) { const b = menuEl.querySelector('[data-m="continue"]') || menuEl.querySelector('[data-m="play"]'); if (b && b.dataset.m === 'continue') continueRun(); else if (b) rsConfirm(b); else startRun(); } else startRun(); } return; }
   // with pause-while-shopping on, a fresh move key closes the menu and you walk off
   const mv = KEYMAP[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (mv && GS.active && SAVE.pauseShop && !e.repeat) closeStation('manual');
@@ -3830,6 +3856,8 @@ addEventListener('blur', () => { keysDown.clear(); });
 cv.addEventListener('pointerdown', (e) => { audioInit(); if (GS.active && SAVE.pauseShop && e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.55) closeStation('manual'); if (setEl.classList.contains('on')) { setEl.classList.remove('on'); $('#btnSet').classList.remove('active'); } playPointer(e, 'down'); });
 cv.addEventListener('pointermove', (e) => playPointer(e, 'move'));
 cv.addEventListener('pointerup', (e) => playPointer(e, 'up')); cv.addEventListener('pointercancel', (e) => playPointer(e, 'up'));
+document.addEventListener('visibilitychange', () => { if (document.hidden && !UI.menuOn && !GS.over) rsWrite(); });
+addEventListener('pagehide', () => { if (!UI.menuOn && !GS.over) rsWrite(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && !UI.menuOn && !GS.over && !GS.active && SAVE.pauseShop) { /* nothing runs while hidden: rAF stops */ } });
 
 function init() {
@@ -3846,6 +3874,55 @@ window.Game = {
   get cols() { return cols; }, get camX() { return camX; }, get camY() { return camY; },
   setCam(x, y) { camX = x; camY = y; }, setSpeed(k) { SPEED = k; }, tick, inputVec, get WV() { return WV; }, get EBUL() { return EBUL; }, get TELE() { return TELE; }, get HAZ() { return HAZ; }, get SHOCK() { return SHOCK; }, MOVES, playerHit, HITLOG, deckBlocks, get DECK() { return DECK; }, flowDir,
 };
+
+/* ---------- Save & Quit: one snapshot per run, taken at the start of each wave ----------
+   The snapshot is the run as it was when the current wave began. Save & Quit, and closing the tab, write that
+   snapshot, so resuming always restarts the current wave from its beginning. Format is versioned; a bad save is dropped quietly. */
+const RUN_KEY = 'glowgame.run.v1', RUN_VER = 1;
+let RUN_SNAP = null;
+const RS_SKIP = { stats: 1, active: 1, cpu: 1, over: 1, dead: 1, under: 1, panelPx: 1, leadX: 1, leadY: 1, camOff: 1, hurtT: 1 };
+const rsClone = (o) => JSON.parse(JSON.stringify(o));
+function rsCapture() {
+  if (UI.menuOn || GS.over) return;
+  const g = {}; for (const k in GS) if (!RS_SKIP[k]) g[k] = GS[k];
+  RUN_SNAP = rsClone({ v: RUN_VER, gs: g, px: P.x, py: P.y, queue: WV.queue, total: WV.total, gap: WV.gap,
+    save: { cores: SAVE.cores }, coresRun: GS.coresRun });
+}
+function rsWrite() { if (!RUN_SNAP) return; try { localStorage.setItem(RUN_KEY, JSON.stringify(RUN_SNAP)); } catch (e) { } }
+function rsClear() { RUN_SNAP = null; try { localStorage.removeItem(RUN_KEY); } catch (e) { } }
+function rsRead() {
+  try {
+    const s = JSON.parse(localStorage.getItem(RUN_KEY) || 'null');
+    if (!s || s.v !== RUN_VER || !s.gs || typeof s.gs.wave !== 'number' || !Array.isArray(s.gs.weapons) || !Array.isArray(s.queue)) { if (s) localStorage.removeItem(RUN_KEY); return null; }
+    return s;
+  } catch (e) { try { localStorage.removeItem(RUN_KEY); } catch (e2) { } return null; }
+}
+function saveAndQuit() {
+  if (!RUN_SNAP) rsCapture();
+  rsWrite();
+  if (UI.st) closeStation('away');
+  setEl.classList.remove('on'); $('#btnSet').classList.remove('active');
+  EN = []; EBUL = []; BUL = []; FX = [];
+  showMenu('start');
+}
+function continueRun() {
+  const s = rsRead(); if (!s) { showMenu('start'); return; }
+  newRun();
+  for (const k in s.gs) GS[k] = rsClone(s.gs[k]);
+  // permanent progression (Cores, Research, Hatch/Portal use counts) is left as saved; only Cores earned during the abandoned wave are removed
+  EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = [];
+  P.x = s.px; P.y = s.py; const q = resolveCollisions(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; camX = P.x; camY = P.y;
+  if (typeof s.coresRun === 'number' && GS.coresRun > s.coresRun) { const d = GS.coresRun - s.coresRun; SAVE.cores = Math.max(0, SAVE.cores - d); GS.coresRun = s.coresRun; persist(); }
+  refreshStats();
+  WV.queue = rsClone(s.queue); WV.total = s.total; WV.gap = s.gap; WV.killed = 0; WV.boss = null; WV.spawnT = 0.4; WV.groupLeft = 0; WV.t0 = GS.t;
+  // countdown into the saved wave; when it ends the saved wave starts from its beginning with the saved spawn list
+  if (GS.phase === 'wave' || GS.phase === 'resume') { GS.phase = 'resume'; GS.phaseT = INTERMISSION; GS.resumeQueue = rsClone(s.queue); }
+  GS.over = false;
+  RUN_SNAP = s;
+  for (const st of GS_ST) st.blocked = boxDist(st, P.x, P.y) <= 6;
+  UI.menuOn = false; menuEl.classList.remove('on'); WG.tx = -1;
+}
+
 init();
 
 })();
