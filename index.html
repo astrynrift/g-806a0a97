@@ -2803,8 +2803,8 @@ function glowDot(col, r) { // soft glow dot on black, for the max-blend glow lay
   dotCache.set(k, c); return c;
 }
 // enemy bullets only: own cached glow sprite, narrower and with an eased falloff (smoothstep curve, flat at 0 and at the edge so no ring)
-const EB_GLOW_K = 0.65; // halo radius vs the old glowDot halo (35% narrower)
-const EB_GLOW_PEAK = 0.75;
+const EB_GLOW_K = 0.55; // halo radius vs the original glowDot halo (v8: 0.65)
+const EB_GLOW_PEAK = 0.5; // v8: 0.75
 function enemyGlowDot(col, r) {
   const k = 'eb|' + col + '|' + r; let c = dotCache.get(k); if (c) return c;
   c = document.createElement('canvas'); const s = Math.ceil(r * 2); c.width = c.height = s; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, s, s);
