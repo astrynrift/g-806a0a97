@@ -2855,6 +2855,7 @@ function renderGame(t) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
   drawShots(ctx); drawFx(ctx); drawLobs(ctx); drawMounts(ctx, t); drawDrone(ctx);
   drawPlayerGame(ctx, t);
+  drawGroupArrow(ctx, GARR.lastT == null ? 0 : Math.min(0.1, Math.max(0, t - GARR.lastT))); GARR.lastT = t;
 }
 function sprAngle(e) { const S = e.kind === 'sov' ? null : SHAPES[e.kind]; if (e.kind === 'sov' || e.kind === 'boss') return e.spin * 0.25; if (S && S.rot) return e.ang; if (e.kind === 'dodger') return e.tilt || 0; return 0; }
 function enemySprite(e, phase) {
@@ -2961,6 +2962,78 @@ function drawPlayerGame(ctx, t) {
   if (GS.shield > 0.5 && GS.stats.shieldMax > 0) { ctx.strokeStyle = 'rgba(140,200,255,' + (0.35 + 0.5 * GS.shield / GS.stats.shieldMax) + ')'; ctx.lineWidth = 2 * d; ctx.beginPath(); ctx.arc(x, y, r + 7 * V.s, 0, TAU); ctx.stroke(); }
   if (GS.overReady) { ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.5 * d; ctx.setLineDash([3 * d, 4 * d]); ctx.beginPath(); ctx.arc(x, y, r + 12 * V.s, t * 2, t * 2 + TAU); ctx.stroke(); ctx.setLineDash([]); }
   ctx.globalAlpha = 1;
+}
+
+/* ---------- enemy-group arrow (UI): a small thick arrow on a ring around the bot, pointing to the nearest big group of enemies ---------- */
+const GARR = { t: 0, key: null, pendKey: null, pendN: 0, tx: 0, ty: 0, n: 0, vis: 0, ang: 0, hasAng: false, alpha: 0, lastT: null, cells: new Map(), pool: [] };
+const GARR_CELL = 140; // world units per cluster cell (spawn groups are a few cells wide, so neighbouring cells are merged)
+function garrScan() { // bucket alive enemies into a coarse grid, merge 3x3 neighbourhoods into groups, score = weight / (1 + distance / 400)
+  const C = GARR.cells; C.clear(); let pi = 0, alive = 0;
+  for (let i = 0; i < EN.length; i++) {
+    const e = EN[i]; if (e.dead) continue; alive++;
+    const gx = Math.floor(e.x / GARR_CELL), gy = Math.floor(e.y / GARR_CELL), k = gx + ',' + gy;
+    let c = C.get(k); if (!c) { c = GARR.pool[pi] || (GARR.pool[pi] = { gx: 0, gy: 0, n: 0, w: 0, sx: 0, sy: 0, vis: 0 }); pi++; c.gx = gx; c.gy = gy; c.n = 0; c.w = 0; c.sx = 0; c.sy = 0; c.vis = 0; C.set(k, c); }
+    const w = (e.boss || e.mini) ? 4 : e.small ? 0.5 : 1; // a boss / mini boss counts as a small group on its own
+    c.n++; c.w += w; c.sx += e.x * w; c.sy += e.y * w;
+    const X = sx(e.x), Y = sy(e.y), m = 10 * V.dpr; if (X > m && Y > m && X < V.W - m && Y < V.H - m) c.vis++;
+  }
+  if (!alive) { GARR.key = null; return; }
+  let best = null, bestS = -1, cur = null, curS = -1;
+  for (const c of C.values()) {
+    let n = 0, w = 0, ax = 0, ay = 0, vis = 0;
+    for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) { const o = C.get((c.gx + ox) + ',' + (c.gy + oy)); if (o) { n += o.n; w += o.w; ax += o.sx; ay += o.sy; vis += o.vis; } }
+    const x = ax / w, y = ay / w, d = Math.hypot(x - P.x, y - P.y), s = w / (1 + d / 400);
+    c._n = n; c._x = x; c._y = y; c._vis = vis; c._s = s;
+    if (s > bestS) { bestS = s; best = c; }
+  }
+  let kx = 0, ky = 0; if (GARR.key != null) { const q = GARR.key.split(','); kx = +q[0]; ky = +q[1]; }
+  if (GARR.key != null) { for (const c of C.values()) { // the group we're pointing at may have drifted into a neighbouring cell
+      if (Math.abs(c.gx - kx) <= 1 && Math.abs(c.gy - ky) <= 1 && c._s > curS) { curS = c._s; cur = c; } } }
+  let pick = best;
+  if (cur && cur !== best) { // hysteresis: switch only if another group is clearly better (>= 1.35x) on two scans in a row (~0.5 s)
+    const bk = best.gx + ',' + best.gy;
+    if (bestS >= curS * 1.35) { if (GARR.pendKey === bk) GARR.pendN++; else { GARR.pendKey = bk; GARR.pendN = 1; } if (GARR.pendN < 2) pick = cur; }
+    else { pick = cur; GARR.pendKey = null; GARR.pendN = 0; }
+  } else { GARR.pendKey = null; GARR.pendN = 0; }
+  GARR.key = pick.gx + ',' + pick.gy; GARR.tx = pick._x; GARR.ty = pick._y; GARR.n = pick._n; GARR.vis = pick._vis;
+}
+function garrUpdate(dt) {
+  let show = false;
+  if (GS.phase === 'wave' && !GS.over && !UI.menuOn) {
+    GARR.t -= dt;
+    if (GARR.t <= 0) { GARR.t = 0.25; garrScan(); }
+    if (GARR.key != null) {
+      const want = Math.atan2(GARR.ty - P.y, GARR.tx - P.x);
+      if (!GARR.hasAng) { GARR.ang = want; GARR.hasAng = true; } else { let da = ((want - GARR.ang + Math.PI * 3) % TAU) - Math.PI; GARR.ang += da * (1 - Math.exp(-dt * 7)); }
+      show = GARR.vis < GARR.n * 0.5; // hide once most of that group is on screen
+    }
+  } else { GARR.t = 0; GARR.key = null; }
+  GARR.alpha += ((show ? 1 : 0) - GARR.alpha) * (1 - Math.exp(-dt * 6));
+  if (!show && GARR.alpha < 0.01) { GARR.alpha = 0; if (GS.phase !== 'wave') GARR.hasAng = false; }
+}
+function drawGroupArrow(ctx, dt) {
+  garrUpdate(dt);
+  if (GARR.alpha <= 0) return;
+  const d = V.dpr, px = sx(P.x), py = sy(P.y), a = GARR.ang, ca = Math.cos(a), sa = Math.sin(a);
+  const R = 64 * d, L = 22 * d, pad = 18 * d + L * 0.6;
+  let cx = px + ca * R, cy = py + sa * R; // sit on a ring around the bot, pulled inside if the bot is near a screen edge
+  cx = clamp(cx, pad, V.W - pad); cy = clamp(cy, pad, V.H - pad);
+  ctx.save(); ctx.setTransform(ca, sa, -sa, ca, cx, cy); ctx.globalAlpha = GARR.alpha; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  // chunky arrow: wide triangular head + thick short shaft, one symmetric outline with softly rounded corners
+  const u = L / 22, pts = [[12, 0], [1.5, -9], [1.5, -4.4], [-10, -4.4], [-10, 4.4], [1.5, 4.4], [1.5, 9]].map(([x, y]) => [x * u, y * u]);
+  const rc = 1.6 * u, n = pts.length; ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i + n - 1) % n], p1 = pts[i], p2 = pts[(i + 1) % n];
+    const l1 = Math.hypot(p0[0] - p1[0], p0[1] - p1[1]), l2 = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]), r1 = Math.min(rc, l1 * 0.45), r2 = Math.min(rc, l2 * 0.45);
+    const ax = p1[0] + (p0[0] - p1[0]) / l1 * r1, ay = p1[1] + (p0[1] - p1[1]) / l1 * r1, bx = p1[0] + (p2[0] - p1[0]) / l2 * r2, by = p1[1] + (p2[1] - p1[1]) / l2 * r2;
+    if (i === 0) ctx.moveTo(ax, ay); else ctx.lineTo(ax, ay);
+    ctx.quadraticCurveTo(p1[0], p1[1], bx, by);
+  }
+  ctx.closePath();
+  ctx.shadowColor = 'rgba(170,200,255,0.5)'; ctx.shadowBlur = 8 * d;
+  ctx.fillStyle = 'rgba(228,236,255,0.95)'; ctx.fill();
+  ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(110,140,215,0.6)'; ctx.lineWidth = 1.3 * d; ctx.stroke();
+  ctx.restore(); ctx.globalAlpha = 1;
 }
 
 /* ---------- stations: found on Chase's map by prop id ---------- */
@@ -3430,40 +3503,21 @@ function sfx(k, d) {
     case 'buy': nz(t, 0.03, 4500, 3, 0.1); break;
     case 'deny': nz(t, 0.06, 300, 2, 0.12); break;
     case 'open': nz(t, 0.08, 2200, 1, 0.05); break;
-    case 'tick': { // cinematic sci-fi countdown, chilled: soft rounded sub thump + dark airy tail; on 1 a slightly bigger hit with a gentle riser into the wave start
-      const go = !!(d && d.go), out = SFXB || MASTER, K = 0.64; // K = overall level, about -5 dB vs before
-      const thump = (t0, f0, f1, g, dur) => { // soft attack, low round sub
-        const o = AC.createOscillator(), e = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + 0.3);
-        e.gain.setValueAtTime(0.0001, t0); e.gain.exponentialRampToValueAtTime(g * K, t0 + 0.035); e.gain.exponentialRampToValueAtTime(g * K * 0.3, t0 + 0.45); e.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-        o.connect(e); e.connect(out); o.start(t0); o.stop(t0 + dur + 0.05); };
-      const air = (t0, dur, fA, fB, q, g) => { // smooth airy tail, darkened
-        const n = AC.createBufferSource(); n.buffer = NOISE; const f = AC.createBiquadFilter(), e = AC.createGain(); f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(fA, t0); f.frequency.exponentialRampToValueAtTime(fB, t0 + dur);
-        e.gain.setValueAtTime(0.0001, t0); e.gain.exponentialRampToValueAtTime(g * K, t0 + 0.1); e.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-        n.connect(f); f.connect(e); e.connect(out); n.start(t0, Math.random() * 0.5); n.stop(t0 + dur + 0.05); };
-      const metal = (t0, fr, g, dur) => { // darker, softer metallic colour
-        const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(1300, t0); f.frequency.exponentialRampToValueAtTime(450, t0 + dur);
-        const e = AC.createGain(); e.gain.setValueAtTime(0.0001, t0); e.gain.exponentialRampToValueAtTime(g * K, t0 + 0.04); e.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); f.connect(e); e.connect(out);
-        for (const r of [1, 1.483, 2.311]) { const o = AC.createOscillator(); o.type = 'triangle'; o.frequency.value = fr * r; o.connect(f); o.start(t0); o.stop(t0 + dur + 0.05); }
-      };
-      const echo = (t0, gap, n, make) => { for (let i = 1; i <= n; i++) make(t0 + gap * i, Math.pow(0.42, i)); }; // short reverb-like reflections
+    case 'tick': { // gentle countdown: a soft, rounded, muted tap (low-mid sine with a slow attack, low-passed); on 1 a slightly fuller soft tone, still calm
+      const go = !!(d && d.go), out = SFXB || MASTER;
+      const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; lp.Q.value = 0.5; lp.connect(out);
+      const tone = (t0, f0, f1, g, atk, dur) => {
+        const o = AC.createOscillator(), e = AC.createGain(); o.type = 'sine';
+        o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur * 0.6);
+        e.gain.setValueAtTime(0.0001, t0); e.gain.exponentialRampToValueAtTime(g, t0 + atk);
+        e.gain.exponentialRampToValueAtTime(g * 0.25, t0 + atk + (dur - atk) * 0.45); e.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        o.connect(e); e.connect(lp); o.start(t0); o.stop(t0 + dur + 0.03); };
       if (!go) {
-        thump(t, 100, 38, 0.45, 1.0);
-        metal(t + 0.005, 280, 0.07, 0.9);
-        air(t, 0.95, 1700, 500, 1.1, 0.5);
-        echo(t + 0.01, 0.14, 3, (tt, k) => air(tt, 0.65, 1400, 450, 1.0, 0.3 * k));
+        tone(t, 330, 290, 0.16, 0.022, 0.28);          // soft muted tap
+        tone(t, 660, 600, 0.018, 0.02, 0.14);          // faint glassy overtone, well under the fundamental
       } else {
-        thump(t, 120, 32, 0.5, 1.1);
-        metal(t + 0.005, 220, 0.07, 0.9);
-        air(t, 1.0, 1900, 450, 1.0, 0.5);
-        echo(t + 0.01, 0.14, 4, (tt, k) => air(tt, 0.6, 1300, 400, 1.0, 0.2 * k));
-        // gentle riser: softer, darker, quieter swell peaking at the wave start (~1 s later)
-        const n = AC.createBufferSource(); n.buffer = NOISE; n.loop = true; const f = AC.createBiquadFilter(), e = AC.createGain();
-        f.type = 'bandpass'; f.Q.value = 1.0; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(1500, t + 1.0);
-        e.gain.setValueAtTime(0.0001, t + 0.05); e.gain.exponentialRampToValueAtTime(0.3 * K * 0.7, t + 0.95); e.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
-        n.connect(f); f.connect(e); e.connect(out); n.start(t + 0.05); n.stop(t + 1.18);
-        const o = AC.createOscillator(), g2 = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(60, t + 0.1); o.frequency.exponentialRampToValueAtTime(120, t + 1.0);
-        g2.gain.setValueAtTime(0.0001, t + 0.1); g2.gain.exponentialRampToValueAtTime(0.12 * K * 0.7, t + 0.95); g2.gain.exponentialRampToValueAtTime(0.0001, t + 1.12);
-        o.connect(g2); g2.connect(out); o.start(t + 0.1); o.stop(t + 1.15);
+        tone(t, 262, 246, 0.19, 0.025, 0.5);           // 'go': fuller, a touch lower, longer, still soft
+        tone(t, 393, 370, 0.05, 0.03, 0.42);           // quiet fifth for a rounder body
       }
       break; }
     // boss / Sovereign attack kit (noise and sweeps only, nothing tonal or ringing)
