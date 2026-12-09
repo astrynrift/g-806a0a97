@@ -1746,7 +1746,7 @@ const PLATE_HP = 0.5;                 // each plate is +50% of base health
 const CROWD_CAP = 200;
 /* Enemy move speed grows with the wave: nothing changes through wave 8, then a smooth S-curve (slow start, steady middle, flattening late)
    toward a cap. Each group has its own cap on the multiplier. The Charger dash and Sovereign dash bursts are not scaled. */
-const ESPD = { start: 8, tau: 30, p: 1.3,
+const ESPD = { start: 4, tau: 18, p: 1.3,   // ramp starts at wave 4 (was 8) with scale 18 (was 30): climbs sooner and faster, same caps
   cap: { normal: 3.7, fast: 2.5, heavy: 2.3, boss: 1.8 },
   group: { chaser: 'normal', splitter: 'normal', charger: 'normal', dodger: 'fast', swarm: 'fast', bruiser: 'heavy', mender: 'heavy', spitter: 'heavy', boss: 'boss', sov: 'boss' } };
 
@@ -1948,7 +1948,16 @@ let eid = 1;
 const WV = { queue: [], spawnT: 0, gap: 0.5, groupCell: -1, groupLeft: 0, total: 0, killed: 0, boss: null };
 const _dir = [0, 0];
 
-function waveCount(w) { return Math.round(8 + 2.6 * w + 0.012 * w * w); }
+function waveCountBase(w) { return Math.round(8 + 2.6 * w + 0.012 * w * w); }
+/* spawn volume ramp (more enemies per wave, nothing else changes): ~1x waves 1-2, ~1.5x wave 5, ~2x wave 15, ~2.7x wave 30+ */
+const SPAWN_MUL = [[1, 1], [2, 1.06], [5, 1.5], [10, 1.8], [15, 2], [20, 2.3], [30, 2.7], [40, 2.85]];
+function spawnMul(w) {
+  if (w <= SPAWN_MUL[0][0]) return SPAWN_MUL[0][1];
+  for (let i = 1; i < SPAWN_MUL.length; i++) { const [a, x] = SPAWN_MUL[i - 1], [b, y] = SPAWN_MUL[i];
+    if (w <= b) { let t = (w - a) / (b - a); t = t * t * (3 - 2 * t); return x + (y - x) * t; } }
+  return SPAWN_MUL[SPAWN_MUL.length - 1][1];
+}
+function waveCount(w) { return Math.round(waveCountBase(w) * spawnMul(w)); }
 function typeWeights(w) {
   const out = [];
   for (const k in ETYPES) {
@@ -1998,15 +2007,17 @@ function enemySpeedMul(e, w = GS.wave) {
 }
 /* base move speed +15% for the heavy "tank" types (Bruiser, Mender, Spitter), every mini boss, bosses and Sovereigns; wave speed scaling and charge/lunge speeds unchanged */
 const SPD_BOOST = 1.15;
+const BRUISER_SPD = 1.15;  // extra +15% for the Bruiser kind only (regular and mini boss Bruiser)
+const ALL_ENEMY_SPD = 1.2; // flat +20% base move speed for every enemy; fixed charge/lunge/dash speeds are not touched
 function mkEnemy(kind, x, y, o) {
   o = o || {}; const w = GS.wave, tier = plateTier(w);
   let e;
   if (kind === 'boss' || kind === 'sov') {
     const sov = kind === 'sov', k = o.sov || 0, hp = sov ? sovHp(k) : bossHp(w);
-    e = { kind, sov: k, boss: true, r: sov ? SOV.r : BOSS.r, baseHp: hp, spd: BOSS.spd * (sov ? 1.1 : 1) * SPD_BOOST, dmg: sov ? sovDmg(k) : bossDmg(w), sh: sov ? SOV.sh : BOSS.sh, cores: sov ? SOV.cores : BOSS.cores, atkT: 2.5, dashT: 6, sumT: 8, spin: 0 };
+    e = { kind, sov: k, boss: true, r: sov ? SOV.r : BOSS.r, baseHp: hp, spd: BOSS.spd * (sov ? 1.1 : 1) * SPD_BOOST * ALL_ENEMY_SPD, dmg: sov ? sovDmg(k) : bossDmg(w), sh: sov ? SOV.sh : BOSS.sh, cores: sov ? SOV.cores : BOSS.cores, atkT: 2.5, dashT: 6, sumT: 8, spin: 0 };
   } else {
     const T = ETYPES[kind], mini = !!o.mini, sm = o.small;
-    e = { kind, mini, r: T.r * (mini ? MINI.size : sm ? 0.75 : 1), baseHp: T.hp * (mini ? MINI.hpMul * (kind === 'bruiser' ? MINI_BRUISER_K : 1) : sm ? 0.4 : 1), spd: T.spd * ((mini || ESPD.group[kind] === 'heavy') ? SPD_BOOST : 1), dmg: T.dmg * (mini ? 2 : 1), sh: mini ? MINI.sh : T.sh * (sm ? 0.3 : 1), cores: mini ? MINI.cores : 0, small: sm };
+    e = { kind, mini, r: T.r * (mini ? MINI.size : sm ? 0.75 : 1), baseHp: T.hp * (mini ? MINI.hpMul * (kind === 'bruiser' ? MINI_BRUISER_K : 1) : sm ? 0.4 : 1), spd: T.spd * ((mini || ESPD.group[kind] === 'heavy') ? SPD_BOOST : 1) * (kind === 'bruiser' ? BRUISER_SPD : 1) * ALL_ENEMY_SPD, dmg: T.dmg * (mini ? 2 : 1), sh: mini ? MINI.sh : T.sh * (sm ? 0.3 : 1), cores: mini ? MINI.cores : 0, small: sm };
   }
   Object.assign(e, { id: eid++, x, y, ang: Math.random() * TAU, hp: e.baseHp, plates: tier, plateMax: e.baseHp * PLATE_HP, hitCd: 0, slowT: 0, slowA: 0, freezeT: 0, burnT: 0, burnDps: 0, markT: 0, flashT: 0, crackT: 0, st: 'walk', stT: 0, cd: rnd(0.5, 2), healT: 0, phase: Math.random() * TAU, lane: (Math.random() - 0.5) * 0.9, dead: false, ttl: 0 });
   e.plateHp = e.plates ? e.plateMax : 0; e.maxTotal = e.baseHp + e.plates * e.plateMax;
