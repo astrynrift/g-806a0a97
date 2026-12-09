@@ -122,9 +122,9 @@ svg.co{width:.95em;height:.95em;flex:none;color:#c9a6ff;filter:drop-shadow(0 0 5
 #waveTxt{font-size:calc(var(--fs)*.88);font-weight:700;letter-spacing:.02em;color:#dfe6ff;text-shadow:0 1px 10px #000;white-space:nowrap;font-variant-numeric:tabular-nums}
 .wbar{width:100%;height:4px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden}
 .wbar i{display:block;height:100%;background:linear-gradient(90deg,#9fd0ff,#e8f2ff);box-shadow:0 0 8px rgba(160,200,255,.8);border-radius:2px}
-#bossbar{--c:#ff4fa3;width:min(420px,46vw);display:none;flex-direction:column;align-items:center;gap:4px;margin-top:2px}
+#bossbar{--c:#ff4fa3;width:min(168px,18.4vw);display:none;flex-direction:column;align-items:center;gap:4px;margin-top:2px}
 #bossbar.on{display:flex}
-#bossName{font-size:calc(var(--fs)*.78);font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--c);text-shadow:0 0 12px color-mix(in srgb,var(--c) 70%,transparent)}
+#bossName{white-space:nowrap;font-size:calc(var(--fs)*.78);font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--c);text-shadow:0 0 12px color-mix(in srgb,var(--c) 70%,transparent)}
 .bb{width:100%;display:flex;flex-direction:column;gap:3px}
 #bossPl{display:flex;gap:3px}
 #bossPl i{flex:1;height:5px;border-radius:2px;background:rgba(255,255,255,.08);position:relative;overflow:hidden}
@@ -1564,7 +1564,10 @@ function drawPlayer(ctx) {
    never below `floor` (0.1% for percentages, 1 for whole numbers, 0.1 for fractional units).
    World units: the player circle has radius 14.
    ===================================================================================== */
-const START_SHARDS = 600, BASE_INCOME = 1, INTERMISSION = 3, FIRST_PREP = 20;
+const START_SHARDS = 600, INTERMISSION = 3, FIRST_PREP = 20;
+/* Interest: no passive income. Every kill pays reward x (1 + rate x min(held, cap) / 100), rate = base + Interest upgrade; the bonus never goes past max. */
+const KILL_SH_MUL = 1.5; // kill rewards x1.5 to make up for the removed passive Shard trickle
+const INTEREST = { base: 0, cap: 1500, max: 1.0 };
 const RANGE = { short: 130, shortmed: 165, med: 200, medlong: 240, long: 280, vlong: 360, extreme: 440 };
 
 /* ---------- personal weapons (Weapon Bench). type = how it fires ---------- */
@@ -1594,56 +1597,56 @@ const WEAPONS = {
 /* crafts: `from` is the weapon/mount/drone it comes from; fields override the base */
 const CRAFTS = {
   hammer: { from: 'blaster', name: 'Hammer Slug', price: 400, desc: 'A slow, heavy slug that hits hard', dmg: 28, rate: 0.8, mag: 12, reload: 2, spd: 460, size: 1.6 },
-  twinbolt: { from: 'blaster', name: 'Twin Bolt', price: 350, desc: 'Two shots side by side', dmg: 6, rate: 2, twin: true },
-  zigzag: { from: 'blaster', name: 'Zigzag Bolt', price: 400, desc: 'Shots zigzag as they fly', dmg: 11, rate: 2, zig: true },
+  twinbolt: { from: 'blaster', name: 'Twin Bolt', price: 350, desc: 'Two shots side by side, 8 damage each', dmg: 8, rate: 2, twin: true },
+  zigzag: { from: 'blaster', name: 'Zigzag Bolt', price: 400, desc: 'Shots weave a little as they fly, 13 damage', dmg: 13, rate: 2, zig: true, size: 1.25 },
   prism: { from: 'spread', name: 'Prism Splitter', price: 450, desc: 'Splits into 3 on its first hit', type: 'bolt', dmg: 6, rate: 1.2, range: RANGE.long, split: 4 },
-  widefan: { from: 'spread', name: 'Wide Fan', price: 350, desc: '5 shots in a wider fan', n: 5, arc: 0.8, dmg: 3.5 },
-  twinfan: { from: 'spread', name: 'Twin Fan', price: 400, desc: 'A fan in front and one behind', dmg: 4, back: true },
-  sweep: { from: 'rapid', name: 'Sweep Stream', price: 350, desc: 'Sweeps side to side across a wide arc', rate: 9, sweep: 0.55 },
+  widefan: { from: 'spread', name: 'Wide Fan', price: 350, desc: '5 shots in a wider fan, 7 damage each', n: 5, arc: 0.5, dmg: 7, rate: 1.5 },
+  twinfan: { from: 'spread', name: 'Twin Fan', price: 400, desc: 'A fan in front and one behind, 7 damage each', dmg: 7, rate: 1.5, back: true },
+  sweep: { from: 'rapid', name: 'Sweep Stream', price: 350, desc: 'A faster stream that sweeps a narrow arc, 4 damage at 9/s', dmg: 4, rate: 9, sweep: 0.08 },
   spinup: { from: 'rapid', name: 'Spin-Up', price: 400, desc: 'Fires faster the longer it shoots, up to +50%', reload: 2, spin: true },
-  burstfire: { from: 'rapid', name: 'Burst Fire', price: 380, desc: 'Bursts of 5 with a short pause', dmg: 4, rate: 1.3, burst: 5 },
-  finisher: { from: 'sniper', name: 'Finisher', price: 500, desc: 'Takes out a normal enemy under 10% health', dmg: 42, finisher: true },
-  marker: { from: 'sniper', name: 'Marker Shot', price: 450, desc: 'Marked enemy takes 10% more damage for 2 s', marker: true },
-  longsight: { from: 'sniper', name: 'Long Sight', price: 450, desc: 'Reaches farther, up to +50% damage at range', range: RANGE.extreme, farBonus: 0.5 },
-  cluster: { from: 'rocket', name: 'Cluster Rocket', price: 500, desc: 'The blast splits into 3 small blasts', dmg: 13, cluster: 3 },
-  drill: { from: 'rocket', name: 'Drill Rocket', price: 450, desc: 'Punches through one, explodes on the next', dmg: 25, drill: 15 },
-  warhead: { from: 'rocket', name: 'Heavy Warhead', price: 500, desc: 'Slower rocket, 1.5x bigger blast', dmg: 32, rate: 0.5, mag: 6, reload: 2.5, spd: 340, blast: 82 },
+  burstfire: { from: 'rapid', name: 'Burst Fire', price: 380, desc: 'Bursts of 5 with a short pause, 5 damage a shot', dmg: 5, rate: 1.3, burst: 5 },
+  finisher: { from: 'sniper', name: 'Finisher', price: 500, desc: 'Hits harder, and takes out a normal enemy under 10% health', dmg: 52, finisher: true },
+  marker: { from: 'sniper', name: 'Marker Shot', price: 450, desc: 'Marked enemy takes 10% more damage for 2 s', dmg: 48, marker: true },
+  longsight: { from: 'sniper', name: 'Long Sight', price: 450, desc: 'Reaches farther, up to +50% damage at range', dmg: 46, range: RANGE.extreme, farBonus: 0.5 },
+  cluster: { from: 'rocket', name: 'Cluster Rocket', price: 500, desc: 'The blast splits into 3 bigger blasts of 22', dmg: 22, cluster: 3 },
+  drill: { from: 'rocket', name: 'Drill Rocket', price: 450, desc: 'Punches through one for 35, explodes on the next', dmg: 25, drill: 35 },
+  warhead: { from: 'rocket', name: 'Heavy Warhead', price: 500, desc: 'A heavier rocket, 48 damage and a 1.5x bigger blast', dmg: 48, rate: 0.55, mag: 8, reload: 2, spd: 400, blast: 82 },
   heavywave: { from: 'wave', name: 'Heavy Wave', price: 450, desc: 'A slower, thicker wave', dmg: 26, rate: 0.8, mag: 8, spd: 300, w0: 40, w1: 110 },
-  focuswave: { from: 'wave', name: 'Focused Wave', price: 450, desc: 'Stays thin, hits harder, reaches farther', dmg: 18, rate: 1.2, mag: 12, range: RANGE.long, w0: 24, w1: 24 },
+  focuswave: { from: 'wave', name: 'Focused Wave', price: 450, desc: 'Stays thin, hits harder (26), reaches farther', dmg: 26, rate: 1.2, mag: 12, range: RANGE.long, w0: 24, w1: 24 },
   gatherwave: { from: 'wave', name: 'Gathering Wave', price: 420, desc: '+10% per enemy it passes, up to +50%', gather: true },
-  wideflame: { from: 'flame', name: 'Wide Flames', price: 400, desc: 'A wider cone that burns longer', cone: 0.8, burn: 3 },
+  wideflame: { from: 'flame', name: 'Wide Flames', price: 400, desc: 'A wider cone that burns longer and hotter', dmg: 5, cone: 0.8, burn: 3 },
   blueflame: { from: 'flame', name: 'Blue Flame', price: 450, desc: 'A narrow, hotter jet that reaches farther', dmg: 5, cone: 0.25, range: RANGE.med, col: '#7fb6ff' },
-  puddles: { from: 'flame', name: 'Flame Puddles', price: 420, desc: 'Short bursts that leave burning puddles', puddle: true },
+  puddles: { from: 'flame', name: 'Flame Puddles', price: 420, desc: 'Short bursts that leave burning puddles', dmg: 5, puddle: true },
   firepulse: { from: 'pellet', name: 'Fire Pulse', price: 500, desc: 'A soft ring of fire that burns', type: 'pulse', dmg: 50, rate: 0.5, mag: 8, burnDps: 8, burn: 2, col: '#ff9a5a' },
-  heavypellets: { from: 'pellet', name: 'Heavy Pellets', price: 400, desc: 'Fewer, bigger pellets', n: 5, dmg: 7, size: 1.5 },
-  spiral: { from: 'pellet', name: 'Spiral Burst', price: 450, desc: 'Pellets spin out in a spiral', n: 9, spiral: true },
+  heavypellets: { from: 'pellet', name: 'Heavy Pellets', price: 400, desc: '6 bigger pellets of 10', n: 6, dmg: 10, size: 1.5 },
+  spiral: { from: 'pellet', name: 'Spiral Burst', price: 450, desc: '10 pellets of 6 spin out in a spiral', n: 10, dmg: 6, spiral: true },
   deepfreeze: { from: 'frost', name: 'Deep Freeze', price: 500, desc: 'Every 4th pulse freezes for 0.75 s', dmg: 4, freeze: 4 },
-  widechill: { from: 'frost', name: 'Wide Chill', price: 420, desc: '1.5x reach, 20% slow', range: RANGE.short * 1.5, slow: 0.2 },
-  hail: { from: 'frost', name: 'Hail Ring', price: 400, desc: '3x damage, 15% slow', dmg: 9, slow: 0.15 },
+  widechill: { from: 'frost', name: 'Wide Chill', price: 420, desc: '1.5x reach, 4 damage, same 30% slow', dmg: 4, range: RANGE.short * 1.5 },
+  hail: { from: 'frost', name: 'Hail Ring', price: 400, desc: '3x damage, same 30% slow', dmg: 9 },
   storm: { from: 'arc', name: 'Storm Coil', price: 500, desc: 'Jumps to up to 5 enemies', jumps: 5 },
   overload: { from: 'arc', name: 'Overload Coil', price: 450, desc: 'The last link zaps 2 more for 5', endZap: 5 },
-  static: { from: 'arc', name: 'Static Field', price: 420, desc: 'Zaps 3 enemies close around you', type: 'static', dmg: 9, range: RANGE.short },
+  static: { from: 'arc', name: 'Static Field', price: 420, desc: 'Zaps 3 enemies close around you for 14', type: 'static', dmg: 14, rate: 1.5, range: RANGE.shortmed },
   // Forge mounts
-  splitrod: { from: 'lightrod', name: 'Split Rod', price: 450, desc: 'Beam splits onto 2 enemies, 12/s each', dps: 12, beams: 2 },
+  splitrod: { from: 'lightrod', name: 'Split Rod', price: 450, desc: 'Beam splits onto 2 enemies, 22/s each', dps: 22, beams: 2 },
   heatrod: { from: 'lightrod', name: 'Heat Rod', price: 450, desc: 'Climbs from 20 to 40/s on one target', heat: true },
-  widerod: { from: 'lightrod', name: 'Wide Rod', price: 480, desc: 'Thick beam hits everything on its line, 10/s', dps: 10, wide: true },
-  longbarrel: { from: 'rattle', name: 'Long Barrel', price: 400, desc: 'Tighter spray that reaches farther', dmg: 4, rate: 7, reach: 1.5, spread: 0.06 },
-  heavyrattle: { from: 'rattle', name: 'Heavy Rattle', price: 420, desc: 'Half the rate, 8 damage a shot', dmg: 8, rate: 4 },
-  overheat: { from: 'rattle', name: 'Overheat Rattle', price: 420, desc: '12 shots/s for 5 s, then cools 3 s', rate: 12, overheat: true },
+  widerod: { from: 'lightrod', name: 'Wide Rod', price: 480, desc: 'Thick beam hits everything on its line, 24/s', dps: 24, wide: true },
+  longbarrel: { from: 'rattle', name: 'Long Barrel', price: 400, desc: 'Tighter spray that reaches farther, 5 damage at 8/s', dmg: 5, rate: 8, reach: 1.5, spread: 0.06 },
+  heavyrattle: { from: 'rattle', name: 'Heavy Rattle', price: 420, desc: 'Half the rate, 9 damage a shot', dmg: 9, rate: 4 },
+  overheat: { from: 'rattle', name: 'Overheat Rattle', price: 420, desc: '12 shots/s of 4.5 for 5 s, then cools 3 s', dmg: 4.5, rate: 12, overheat: true },
   slugblaster: { from: 'scatter', name: 'Slug Blaster', price: 420, desc: 'One heavy slug, 30 damage', n: 1, dmg: 30, reach: 1.3, spread: 0 },
-  doubleblast: { from: 'scatter', name: 'Double Blast', price: 420, desc: 'Two blasts back to back, 2.5 a pellet', dmg: 2.5, double: true },
-  shockscatter: { from: 'scatter', name: 'Shock Scatter', price: 400, desc: 'Pellets slow by 20% for 1 s', slow: 0.2 },
-  bigshell: { from: 'burstl', name: 'Big Shell', price: 480, desc: '2x blast, every 3 s, 45 damage', dmg: 45, rate: 1 / 3, blast: 120 },
-  rapidshells: { from: 'burstl', name: 'Rapid Shells', price: 450, desc: '3 shells of 12 in quick succession', dmg: 12, volley: 3 },
-  lingershell: { from: 'burstl', name: 'Lingering Shell', price: 450, desc: 'Leaves a glowing patch, 5/s for 2 s', patch: 5 },
+  doubleblast: { from: 'scatter', name: 'Double Blast', price: 420, desc: 'Two blasts back to back, 3 a pellet', dmg: 3, double: true },
+  shockscatter: { from: 'scatter', name: 'Shock Scatter', price: 400, desc: 'Pellets of 5 that slow by 20% for 1 s', dmg: 5, slow: 0.2 },
+  bigshell: { from: 'burstl', name: 'Big Shell', price: 480, desc: '2x blast, every 3 s, 60 damage', dmg: 60, rate: 1 / 3, blast: 120 },
+  rapidshells: { from: 'burstl', name: 'Rapid Shells', price: 450, desc: '3 shells of 16 in quick succession', dmg: 16, volley: 3 },
+  lingershell: { from: 'burstl', name: 'Lingering Shell', price: 450, desc: 'Leaves a glowing patch, 9/s for 2 s', patch: 9 },
   longcinder: { from: 'cinder', name: 'Long Cinder', price: 420, desc: 'Narrower stream that reaches farther', dmg: 5, reach: 1.3, cone: 0.16 },
-  hotcinder: { from: 'cinder', name: 'Hot Cinder', price: 430, desc: 'Burns last twice as long', burn: 4 },
-  cindercloud: { from: 'cinder', name: 'Cinder Cloud', price: 430, desc: 'A smoky cloud that slows by 20%', cloud: true },
-  splitthud: { from: 'thud', name: 'Split Thud', price: 500, desc: 'Breaks into 3 on impact, 40 each', dmg: 40, splitThud: 3 },
-  quickthud: { from: 'thud', name: 'Quick Thud', price: 480, desc: 'Every 2 s for 50 damage', dmg: 50, rate: 0.5 },
-  craterthud: { from: 'thud', name: 'Crater Thud', price: 480, desc: '125 damage and a slowing crater', dmg: 125, crater: true },
-  twindrone: { from: 'drone', name: 'Twin Drone', price: 450, desc: 'Two drones, 2.2 damage each', dmg: 2.2, twin: true },
-  guarddrone: { from: 'drone', name: 'Guard Drone', price: 450, desc: 'Stays close, only guards you, 6 damage', dmg: 6, guard: true, range: RANGE.short },
+  hotcinder: { from: 'cinder', name: 'Hot Cinder', price: 430, desc: 'Burns last twice as long, 5 damage', dmg: 5, burn: 4 },
+  cindercloud: { from: 'cinder', name: 'Cinder Cloud', price: 430, desc: 'A smoky cloud that slows by 20%, 5 damage', dmg: 5, cloud: true },
+  splitthud: { from: 'thud', name: 'Split Thud', price: 500, desc: 'Breaks into 3 on impact, 52 each', dmg: 52, splitThud: 3 },
+  quickthud: { from: 'thud', name: 'Quick Thud', price: 480, desc: 'Every 2.5 s for 120 damage', dmg: 120, rate: 0.4 },
+  craterthud: { from: 'thud', name: 'Crater Thud', price: 480, desc: '200 damage and a slowing crater', dmg: 200, crater: true },
+  twindrone: { from: 'drone', name: 'Twin Drone', price: 450, desc: 'Two drones, 3 damage each', dmg: 3, twin: true },
+  guarddrone: { from: 'drone', name: 'Guard Drone', price: 450, desc: 'Stays close, only guards you, 9 damage', dmg: 9, guard: true, range: RANGE.shortmed },
   heavydrone: { from: 'drone', name: 'Heavy Drone', price: 450, desc: 'Slower shots, 10 damage', dmg: 10, rate: 1.5, size: 1.5 },
 };
 /* Forge mounts: reach is in "tower reach" (watchtower to map centre) */
@@ -1678,7 +1681,7 @@ const UPG = {
   reload: { st: 'ammo', name: 'Reload Speed', icon: 'reload', desc: 'reload time', v: 0.12, mile: 5, fl: 0.1, u: 'sec', neg: true, c: 40, g: 1.18 },
   regammo: { st: 'ammo', name: 'Regenerated Ammo', icon: 'refill', desc: 'rounds refilled every 2 s', v: 1, mile: 3, fl: 0.1, u: 'frac', c: 80, g: 1.2 },
   // Treasury
-  interest: { st: 'treasury', name: 'Interest', icon: 'income', desc: 'Shards per second', v: 0.1, mile: 20, fl: 0.1, u: 'frac', c: 50, g: 1.13, suf: '/s' },
+  interest: { st: 'treasury', name: 'Interest', icon: 'income', desc: 'more Shards per kill for every 100 Shards you hold (counts up to 1,500 held, max +100%)', v: 0.004, mile: 10, fl: 0.0005, u: 'pct', c: 50, g: 1.13 },
   golden: { st: 'treasury', name: 'Golden Touch', icon: 'sun', desc: 'Shards from kills', v: 0.05, mile: 10, fl: 0.001, u: 'pct', c: 80, g: 1.15 },
 };
 /* ---------- Research: Cores only, kept forever. Each branch unlocks top to bottom. ---------- */
@@ -1805,7 +1808,7 @@ function computeStats() {
   s.def = Math.min(0.9, up('def')); s.regen = PLAYER_BASE.regen + up('regen');
   s.shieldMax = s.maxHp * up('shield'); s.thorns = up('thorns');
   s.magMul = 1 + up('mag'); s.reloadCut = up('reload'); s.regAmmo = up('regammo');
-  s.income = BASE_INCOME + up('interest'); s.golden = 1 + up('golden');
+  s.interestRate = INTEREST.base + up('interest'); s.golden = 1 + up('golden');
   s.shotSpd = 1 + res('quick'); s.rangeMul = 1 + res('reach');
   s.speed = PLAYER_BASE.speed * (1 + res('step')) * buffMul('speed');
   s.discount = res('eff'); s.chest = CHEST.base + res('chest'); s.refund = Math.min(0.7, SELL_BASE + res('fair'));
@@ -1828,6 +1831,8 @@ const resCost = (it) => it.once ? it.once : it.c + 2 * Math.floor((SAVE.res[it.i
 const canPay = (n) => GS.shards + 1e-9 >= n;
 function pay(n, key) { GS.shards -= n; if (key) GS.spent[key] = (GS.spent[key] || 0) + n; }
 function earn(n) { GS.shards += n; GS.shardsEarned += n; }
+/* kill-reward multiplier from the Shards you are holding right now */
+function interestBonus() { return Math.min(INTEREST.max, GS.stats.interestRate * Math.min(GS.shards, INTEREST.cap) / 100); }
 
 /* ---------- Hatch (growth never resets) ---------- */
 function hatchGrowth() { const k = 1 - res('stab'); return { g: 1 + (HATCH.growth - 1) * k, add: HATCH.cdAdd * k }; }
@@ -1974,7 +1979,7 @@ function sovHp(k) { return SOV.mult * bossHp(20) * (1 + SOV.hpGrow * (k - 1)); }
 function sovDmg(k) { return bossDmg(20) * 1.5 * (1 + SOV.dmgGrow * (k - 1)); }
 
 function startWave(w) {
-  GS.wave = w; GS.phase = 'wave'; if (w > 1) hideHint(); WV.queue = []; WV.killed = 0; WV.boss = null;
+  GS.wave = w; GS.phase = 'wave'; WV.t0 = GS.t; if (w > 1) hideHint(); WV.queue = []; WV.killed = 0; WV.boss = null;
   const n = waveCount(w), ws = typeWeights(w);
   let slots = 0; const list = [];
   while (slots < n) { const k = pickType(ws); list.push({ kind: k }); slots += k === 'swarm' ? 5 : 1; }
@@ -2003,12 +2008,21 @@ function pickSpawnCell() {
 }
 function enemySpeedMul(e, w = GS.wave) {
   const g = e.mini ? 'heavy' : (ESPD.group[e.kind] || 'normal'), x = Math.max(0, w - ESPD.start) / ESPD.tau;
-  return 1 + (ESPD.cap[g] - 1) * (1 - Math.exp(-Math.pow(x, ESPD.p)));
+  return (1 + (ESPD.cap[g] - 1) * (1 - Math.exp(-Math.pow(x, ESPD.p)))) * lateCreep(w);
 }
 /* base move speed +15% for the heavy "tank" types (Bruiser, Mender, Spitter), every mini boss, bosses and Sovereigns; wave speed scaling and charge/lunge speeds unchanged */
 const SPD_BOOST = 1.15;
 const BRUISER_SPD = 1.15;  // extra +15% for the Bruiser kind only (regular and mini boss Bruiser)
-const ALL_ENEMY_SPD = 1.2; // flat +20% base move speed for every enemy; fixed charge/lunge/dash speeds are not touched
+const ALL_ENEMY_SPD = 1.2 * 0.95; // flat +20% then -5% base move speed for every enemy; fixed charge/lunge/dash speeds are not touched
+/* ramps: late waves keep creeping faster; shooters fire more per wave (+50% by wave 30, towards +100%); and inside each wave everyone speeds up and shoots more the longer it runs (reset every wave) */
+const WAVE_RAMP = { per10: 0.015, max: 0.25 };
+const BOSS_RAMP = { per10: 0.03, max: 0.5 };
+function rampOf(e) { return e && e.boss ? Math.min(BOSS_RAMP.max, BOSS_RAMP.per10 * Math.max(0, GS.t - (e.born === undefined ? GS.t : e.born)) / 10) : waveRamp(); }
+function waveRamp() { return GS.phase === 'wave' ? Math.min(WAVE_RAMP.max, WAVE_RAMP.per10 * Math.max(0, GS.t - (WV.t0 || 0)) / 10) : 0; }
+function waveFireMul(w = GS.wave) { return 1 + (1 - Math.exp(-Math.max(0, w) / 43)); }
+function projMul(e) { return (1 + 0.4 * (1 - Math.exp(-Math.max(0, GS.wave) / 43.3))) * (1 + rampOf(e)); } // enemy shot flight speed: +20% by wave 30 (cap +40%), plus the within-wave ramp
+function fireMul(e) { return waveFireMul() * (1 + rampOf(e)); }
+function lateCreep(w) { return Math.min(1.4, 1 + 0.003 * Math.max(0, w - 25)); }
 function mkEnemy(kind, x, y, o) {
   o = o || {}; const w = GS.wave, tier = plateTier(w);
   let e;
@@ -2021,7 +2035,7 @@ function mkEnemy(kind, x, y, o) {
   }
   Object.assign(e, { id: eid++, x, y, ang: Math.random() * TAU, hp: e.baseHp, plates: tier, plateMax: e.baseHp * PLATE_HP, hitCd: 0, slowT: 0, slowA: 0, freezeT: 0, burnT: 0, burnDps: 0, markT: 0, flashT: 0, crackT: 0, st: 'walk', stT: 0, cd: rnd(0.5, 2), healT: 0, phase: Math.random() * TAU, lane: (Math.random() - 0.5) * 0.9, dead: false, ttl: 0 });
   e.plateHp = e.plates ? e.plateMax : 0; e.maxTotal = e.baseHp + e.plates * e.plateMax;
-  if (e.boss) WV.boss = e;
+  if (e.boss) { WV.boss = e; e.born = GS.t; }
   EN.push(e); return e;
 }
 function spawnFromQueue() {
@@ -2056,7 +2070,7 @@ function updateEnemies(dt) {
     let sm = 1; if (e.slowT > 0) { e.slowT -= dt; sm = 1 - e.slowA; } else e.slowA = 0;
     if (e.freezeT > 0) { e.freezeT -= dt; sm = e.boss ? Math.min(sm, 0.6) : 0; }
     const dx = px - e.x, dy = py - e.y, dist = Math.hypot(dx, dy) || 1;
-    let mx = 0, my = 0, spd = e.spd * sm * enemySpeedMul(e);
+    let mx = 0, my = 0, spd = e.spd * sm * enemySpeedMul(e) * (1 + rampOf(e));
     if (hidden) { mx = Math.cos(e.ang); my = Math.sin(e.ang); spd *= 0.5; }
     else if (dist < 150) { mx = dx / dist; my = dy / dist; }
     else { flowDir(e.x, e.y, _dir); mx = _dir[0]; my = _dir[1]; if (!mx && !my) { mx = dx / dist; my = dy / dist; }
@@ -2069,7 +2083,7 @@ function updateEnemies(dt) {
       else if (e.st === 'wind') { spd = 0; e.ang = Math.atan2(e.lockY, e.lockX); if (e.stT <= 0) { e.st = 'dash'; e.stT = 0.45; } }
       else if (e.st === 'dash') { mx = e.lockX; my = e.lockY; spd = 540 * sm; if (e.stT <= 0) { e.st = 'walk'; e.cd = 2.2; } }
     } else if (e.kind === 'spitter') {
-      e.cd -= dt; if (dist < 230 && !hidden) { spd = 0; e.ang = Math.atan2(dy, dx); if (e.cd <= 0 && !onDeck) { e.cd = 2.2; enemyShot(e.x, e.y, Math.atan2(dy, dx), 165, e.dmg, 7, '#cfd8f0', 'spit'); } }
+      e.cd -= dt * fireMul(e); if (dist < 230 && !hidden) { spd = 0; e.ang = Math.atan2(dy, dx); if (e.cd <= 0 && !onDeck) { e.cd = 2.2; enemyShot(e.x, e.y, Math.atan2(dy, dx), 165, e.dmg, 7, '#cfd8f0', 'spit', e); } }
     } else if (e.kind === 'mender') {
       e.healT -= dt; if (e.healT <= 0) { e.healT = 0.5; SH.query(e.x, e.y, 95, (o) => { if (o !== e && !o.boss && !o.dead && o.hp < o.baseHp) o.hp = Math.min(o.baseHp, o.hp + o.baseHp * 0.02); }); }
     } else if (e.boss) bossBrain(e, dt, dx, dy, dist, hidden || onDeck);
@@ -2090,7 +2104,7 @@ function updateEnemies(dt) {
     if (!onDeck && !hidden) {
       const cx = P.x - e.x, cy = P.y - e.y, cd = Math.hypot(cx, cy), touch = e.r * 0.85 + P.r;
       if (cd < touch) {
-        const push = (touch - cd) / (cd || 1); e.x -= cx * push * 0.6; e.y -= cy * push * 0.6;
+        const push = (touch - cd) / (cd || 1); { const qx = e.x - cx * push * 0.6, qy = e.y - cy * push * 0.6; if (walkable(qx, qy) && !deckBlocks(qx, qy, e.r)) { e.x = qx; e.y = qy; } } // never shove an enemy into a wall
         if (e.hitCd <= 0) { e.hitCd = e.boss ? 1 : 0.8; if (e.boss || e.mini) bmLog('contact', e.dmg); playerHit(e.dmg, e); if (e.st === 'dash') { e.st = 'walk'; e.cd = 2.2; } }
       }
     }
@@ -2118,7 +2132,7 @@ function bossBrain(e, dt, dx, dy, dist, blind) {
   e.spin += dt * (sov ? 0.6 : 0.3);
   if (sov && k >= 3) { e.sumT -= dt; if (e.sumT <= 0 && EN.length < CROWD_CAP - 4) { e.sumT = 10; for (let i = 0; i < 4; i++) { const a = i / 4 * TAU, x = e.x + Math.cos(a) * e.r * 1.3, y = e.y + Math.sin(a) * e.r * 1.3; if (walkable(x, y)) { mkEnemy('chaser', x, y); WV.total++; } } } }
 }
-function enemyShot(x, y, a, spd, dmg, r, col, kind) { const b = EB_POOL.pop() || {}; b.x = x; b.y = y; b.vx = Math.cos(a) * spd; b.vy = Math.sin(a) * spd; b.dmg = dmg; b.r = r; b.col = col; b.kind = kind; b.t = 0; b.a = a; b.dead = false; b.src = kind; EBUL.push(b); }
+function enemyShot(x, y, a, spd, dmg, r, col, kind, owner) { spd *= projMul(owner); const b = EB_POOL.pop() || {}; b.x = x; b.y = y; b.vx = Math.cos(a) * spd; b.vy = Math.sin(a) * spd; b.dmg = dmg; b.r = r; b.col = col; b.kind = kind; b.t = 0; b.a = a; b.dead = false; b.src = kind; EBUL.push(b); }
 function targetPoint() { return GS.deck ? [GS.deck.x, GS.deck.y] : [P.x, P.y]; }
 
 /* ---------- damage to enemies: plates first, each cracks off ---------- */
@@ -2144,7 +2158,7 @@ function breakPlate(e) {
 }
 function killEnemy(e, src) {
   if (e.dead) return; e.dead = true; e.hp = 0; GS.kills++; WV.killed += 1;
-  earn(e.sh * GS.stats.golden);
+  earn(e.sh * KILL_SH_MUL * GS.stats.golden * (1 + interestBonus()));
   if (e.cores) { GS.coresRun += e.cores; SAVE.cores += e.cores; persist(); toast('+' + e.cores + (e.cores > 1 ? ' Cores' : ' Core')); }
   FX.push({ type: 'ring', x: e.x, y: e.y, r: e.r, col: e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : e.kind === 'boss' ? BOSS.col : ETYPES[e.kind].col, t: 0, life: e.boss ? 0.8 : 0.32 });
   if (e.boss) { WV.boss = null; sfx('bossdown'); toastBig(e.kind === 'sov' ? 'Sovereign defeated' : 'Boss defeated', e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : BOSS.col); }
@@ -2243,6 +2257,24 @@ const MOVES = {
     act(e, m, dt) { if (m.s === 0) sfx('charge'); const done = bmRush(e, m, dt, 950, 0.9);
       if (done && !m.again && (e.sov >= 4 || (e.sov >= 2 && bmHalf(e)))) { e.mv = { id: 'charge', t: 0, tele: 0.6, again: true }; MOVES.charge.start(e, e.mv); e.mv.started = true; return false; }
       return done; } },
+  /* ---- extra charges: every one is telegraphed with a lane first, aimed once at the telegraph (never homing) ---- */
+  bcharge: { name: 'Boss Charge', tele: 0.9, glow: true,
+    start(e, m) { const d = Math.hypot(P.x - e.x, P.y - e.y) || 1; m.ax = (P.x - e.x) / d; m.ay = (P.y - e.y) / d; m.pts = bmLane(e, m.ax, m.ay, Math.max(400, Math.min(520, d + 120))); m.len = bmLaneLen(m.pts); m.s = 0;
+      bmTele({ type: 'lane', pts: m.pts, w: e.r * 0.9 + P.r * 0.5, col: bmCol(e), life: m.tele + m.len / 760 + 0.08, hold: m.tele, own: e, big: true }); sfx('tele'); },
+    act(e, m, dt) { if (m.s === 0) sfx('charge'); return bmRush(e, m, dt, 760, 0.7); } },
+  zigcharge: { name: 'Zig-Zag Charge', tele: 0.7, glow: true,
+    start(e, m) { m.leg = m.leg || 0; const base = Math.atan2(P.y - e.y, P.x - e.x), a = base + (m.leg === 1 ? 0.65 : m.leg === 2 ? -0.65 : (Math.random() < 0.5 ? -0.4 : 0.4)); m.ax = Math.cos(a); m.ay = Math.sin(a);
+      m.pts = bmLane(e, m.ax, m.ay, 330); m.len = bmLaneLen(m.pts); m.s = 0;
+      bmTele({ type: 'lane', pts: m.pts, w: e.r * 0.9 + P.r * 0.5, col: bmCol(e), life: m.tele + m.len / 820 + 0.08, hold: m.tele, own: e, big: true }); sfx('tele'); },
+    act(e, m, dt) { if (m.s === 0) sfx('charge'); const done = bmRush(e, m, dt, 820, 0.7);
+      if (done && m.leg < 2) { e.mv = { id: 'zigcharge', t: 0, tele: 0.5, leg: m.leg + 1 }; MOVES.zigcharge.start(e, e.mv); return false; }
+      return done; } },
+  trailcharge: { name: 'Ember Charge', tele: 0.85, glow: true,
+    start(e, m) { const d = Math.hypot(P.x - e.x, P.y - e.y) || 1; m.ax = (P.x - e.x) / d; m.ay = (P.y - e.y) / d; m.pts = bmLane(e, m.ax, m.ay, Math.max(480, d + 100)); m.len = bmLaneLen(m.pts); m.s = 0; m.lx = e.x; m.ly = e.y;
+      bmTele({ type: 'lane', pts: m.pts, w: e.r * 0.9 + P.r * 0.5, col: bmCol(e), life: m.tele + m.len / 900 + 0.08, hold: m.tele, own: e, big: true }); sfx('tele'); },
+    act(e, m, dt) { if (m.s === 0) sfx('charge'); const done = bmRush(e, m, dt, 900, 0.8);
+      if (Math.hypot(e.x - m.lx, e.y - m.ly) > 70) { m.lx = e.x; m.ly = e.y; let n = 0; for (const h of HAZ) if (h.own === e) n++; if (n < 8) HAZ.push({ x: e.x, y: e.y, r: 24, t: 0, life: 2.4, dps: e.dmg * 0.3 * bmEase(GS.wave), col: bmCol(e), own: e, tick: 0 }); }
+      return done; } },
   veil: { name: 'Veil Sweep', tele: 0.85,
     start(e, m) { m.k = 0; m.walls = (e.sov >= 3 ? 2 : 1) + (bmHalf(e) ? 1 : 0); m.next = 0; m.a = Math.atan2(P.y - e.y, P.x - e.x); m.gaps = [];
       const lat = 0; for (let i = 0; i < m.walls; i++) m.gaps.push(clamp(lat + rnd(-200, 200), -300, 300)); bmVeilTele(e, m, 0, m.tele); sfx('tele'); },
@@ -2278,15 +2310,15 @@ function bmRush(e, m, dt, speed, dmgK) {
 }
 function bmShot(e, x, y, a, spd, dmgK, r, kind) {
   if (EBUL.length >= EB_CAP) return null;
-  const b = EB_POOL.pop() || {}; b.x = x; b.y = y; b.vx = Math.cos(a) * spd; b.vy = Math.sin(a) * spd; b.dmg = e.dmg * dmgK * bmEase(GS.wave); b.r = r; b.col = bmCol(e); b.kind = kind; b.t = 0; b.a = a; b.dead = false; b.src = BM_SRC;
+  const b = EB_POOL.pop() || {}; b.x = x; b.y = y; spd *= projMul(e); b.vx = Math.cos(a) * spd; b.vy = Math.sin(a) * spd; b.dmg = e.dmg * dmgK * bmEase(GS.wave); b.r = r; b.col = bmCol(e); b.kind = kind; b.t = 0; b.a = a; b.dead = false; b.src = BM_SRC;
   EBUL.push(b); return b;
 }
 function bmHaz(e, x, y, r, life, dpsK) { let n = 0; for (const h of HAZ) if (h.own === e) n++; if (n >= 2) return; HAZ.push({ x, y, r, t: 0, life, dps: e.dmg * dpsK * bmEase(GS.wave), col: bmCol(e), own: e, tick: 0 }); }
 
 /* kits: which moves each enemy uses */
 function bmKit(e) {
-  if (e.kind === 'sov') { const k = e.sov || 1, kit = ['charge', 'veil', 'corona', 'slam']; if (k >= 2) kit.push('lance'); return kit; }
-  if (e.kind === 'boss') return GS.wave >= 10 ? ['spiral', 'triad', 'breach', 'rails'] : ['spiral', 'triad', 'breach'];
+  if (e.kind === 'sov') { const k = e.sov || 1, kit = ['charge', 'zigcharge', 'veil', 'charge', 'corona', 'trailcharge', 'slam']; if (k >= 2) kit.push('lance'); return kit; }
+  if (e.kind === 'boss') return GS.wave >= 10 ? ['spiral', 'bcharge', 'triad', 'breach', 'rails', 'bcharge'] : ['spiral', 'bcharge', 'triad', 'breach'];
   return MINI_KITS[e.kind] || ['fan'];
 }
 const MINI_KITS = { chaser: ['lunge', 'fan'], dodger: ['fan', 'halo'], bruiser: ['lunge', 'pool'], splitter: ['halo', 'fan'], charger: ['fan'], mender: ['pool', 'halo'], spitter: ['fan', 'pool'] };
@@ -2302,14 +2334,14 @@ function moveBrain(e, dt, dist, blind) {
   if (!e.half && bmHalf(e)) { e.half = true; FX.push({ type: 'pulse', x: e.x, y: e.y, r: e.r * 3, col: bmCol(e), t: 0, life: 0.6 }); if (e.boss) sfx('enrage'); e.atkT = Math.min(e.atkT, 0.4); }
   const m = e.mv;
   if (!m) {
-    e.atkT -= dt;
+    e.atkT -= dt * fireMul(e);
     if (e.atkT <= 0 && !blind && dist < (e.boss ? 560 : 360)) { let id = e.forceMv || e.kit[e.ki % e.kit.length]; e.forceMv = null; e.ki++; if (id === 'lunge' && e.kind === 'charger') id = 'fan'; const D = MOVES[id]; e.mv = { id, t: 0, tele: D.tele }; BM_SRC = id; D.start(e, e.mv); }
     return 1;
   }
   const D = MOVES[m.id]; m.t += dt; BM_SRC = m.id;
   if (m.t < m.tele) return D.glow ? 0 : 0.6;
   if (D.act(e, e.mv, dt) && e.mv === m) { e.mv = null; e.atkT = (bmHalf(e) && Math.random() < 0.5) ? 0.3 : bmGap(e); }
-  return e.mv && (m.id === 'charge' || m.id === 'lunge') ? 0 : (D.slow != null ? D.slow : 0.75);
+  return e.mv && (m.id === 'charge' || m.id === 'lunge' || m.id === 'bcharge' || m.id === 'zigcharge' || m.id === 'trailcharge') ? 0 : (D.slow != null ? D.slow : 0.75);
 }
 
 /* hazards, shockwaves, telegraph timers */
@@ -2420,7 +2452,7 @@ function updateBullets(dt) {
     if (b.dead) continue;
     if (b.spiral) { const a = Math.atan2(b.vy, b.vx) + b.spiral * dt, s = Math.hypot(b.vx, b.vy); b.vx = Math.cos(a) * s; b.vy = Math.sin(a) * s; }
     const ox = b.x, oy = b.y; let mx = b.vx * dt, my = b.vy * dt;
-    if (b.zig) { b.zt = (b.zt || 0) + dt; const s = Math.hypot(b.vx, b.vy), nx = -b.vy / s, ny = b.vx / s, z = Math.cos(b.zt * 16) * 16 * 16 * 0.55 * dt; mx += nx * z; my += ny * z; }
+    if (b.zig) { b.zt = (b.zt || 0) + dt; const s = Math.hypot(b.vx, b.vy), nx = -b.vy / s, ny = b.vx / s, z = Math.cos(b.zt * 16) * 16 * 16 * 0.3 * dt; mx += nx * z; my += ny * z; }
     b.x += mx; b.y += my; const step = Math.hypot(mx, my); b.trav += step; b.t += dt;
     if (b.wave) { b.w = b.w0 + (b.w1 - b.w0) * Math.min(1, b.trav / b.range); }
     if (b.trav >= b.range) { b.dead = true; if (b.blast) explode(b, b.x, b.y); continue; }
@@ -2458,7 +2490,7 @@ function onBoltHit(b, e) {
 }
 function explode(b, x, y) {
   const r = b.blast;
-  if (b.cluster) { for (let i = 0; i < b.cluster; i++) { const a = i / b.cluster * TAU + Math.random(), px = x + Math.cos(a) * r * 0.6, py = y + Math.sin(a) * r * 0.6; areaHit(px, py, r * 0.55, b.dmg, b); FX.push({ type: 'blast', x: px, y: py, r: r * 0.55, col: b.col, t: 0, life: 0.3 }); } }
+  if (b.cluster) { for (let i = 0; i < b.cluster; i++) { const a = i / b.cluster * TAU + Math.random(), px = x + Math.cos(a) * r * 0.6, py = y + Math.sin(a) * r * 0.6; areaHit(px, py, r * 0.7, b.dmg, b); FX.push({ type: 'blast', x: px, y: py, r: r * 0.7, col: b.col, t: 0, life: 0.3 }); } }
   else { areaHit(x, y, r, b.dmg, b); FX.push({ type: 'blast', x, y, r, col: b.col, t: 0, life: 0.32 }); }
   if (b.patch) addZone(x, y, r * 0.8, 2, b.patch * b.scale, 0, 'rgba(255,170,110,0.16)');
   if (b.crater) addZone(x, y, r, 3, 0, 0.3, 'rgba(190,170,255,0.14)');
@@ -2522,7 +2554,7 @@ function fireWeapon(w, d, a, tgt, echo) {
     case 'flame': {
       const cone = d.cone, r = range; FX.push({ type: 'cone', x: o.x, y: o.y, a, cone, r, col, t: 0, life: 0.22 });
       SH.query(o.x, o.y, r, (e) => { const da = Math.abs(((Math.atan2(e.y - o.y, e.x - o.x) - a + Math.PI * 3) % TAU) - Math.PI); if (da > cone / 2 + e.r / Math.max(20, Math.hypot(e.x - o.x, e.y - o.y))) return; const [dm] = rollDmg(d.dmg, scale); hurt(e, dm, {}); e.burnT = Math.max(e.burnT, d.burn); e.burnDps = Math.max(e.burnDps, d.dmg * scale); });
-      if (d.puddle && tgt) { const mine = ZONES.filter((z) => z.puddle); if (mine.length >= 2) mine[0].dead = true; ZONES = ZONES.filter((z) => !z.dead); const z = { x: tgt.x, y: tgt.y, r: 34, t: 0, life: 2, dps: 6 * scale, slow: 0, col: 'rgba(255,140,70,0.2)', puddle: true }; ZONES.push(z); }
+      if (d.puddle && tgt) { const mine = ZONES.filter((z) => z.puddle); if (mine.length >= 2) mine[0].dead = true; ZONES = ZONES.filter((z) => !z.dead); const z = { x: tgt.x, y: tgt.y, r: 42, t: 0, life: 2, dps: 14 * scale, slow: 0, col: 'rgba(255,140,70,0.2)', puddle: true }; ZONES.push(z); }
       break;
     }
     case 'pulse': {
@@ -3417,18 +3449,18 @@ const setT = (el, k, v) => { if (_t[k] !== v) { _t[k] = v; el.textContent = v; }
 const setW = (el, k, v) => { v = Math.round(v * 1000) / 10; if (_t[k] !== v) { _t[k] = v; el.style.width = v + '%'; } };
 function hudUpdate() {
   const S = GS.stats;
-  setT(H.bal, 'bal', fmtN(GS.shards)); setT(H.rate, 'rate', '+' + fnum(S.income) + '/s'); setT(H.core, 'core', fmtN(SAVE.cores));
+  setT(H.bal, 'bal', fmtN(GS.shards)); { const ib = interestBonus(); setT(H.rate, 'rate', ib >= 0.005 ? '+' + Math.round(ib * 100) + '% per kill' : ''); } setT(H.core, 'core', fmtN(SAVE.cores));
   setW(H.hp, 'hp', clamp(GS.hp / S.maxHp, 0, 1)); setW(H.sh, 'sh', S.shieldMax > 0 ? clamp(GS.shield / S.maxHp, 0, 1) : 0); setT(H.hpT, 'hpT', Math.min(Math.ceil(GS.hp), Math.round(S.maxHp)) + ' / ' + Math.round(S.maxHp));
   let bh = ''; for (const b of GS.buffs) bh += '<div class="chip">' + ico(b.icon) + '<b>' + Math.ceil(b.end - GS.t) + 's</b></div>';
   if (GS.deck) bh += '<div class="chip deck">' + ico('hatch') + '<b>Deck ' + Math.ceil(GS.deck.end - GS.t) + 's</b></div>';
   if (bh !== _t.bh) { _t.bh = bh; H.buffs.innerHTML = bh; }
   // wave
-  if (GS.phase === 'wave') { const pct = WV.total ? Math.ceil(clamp((WV.total - WV.killed) / WV.total, 0, 1) * 100) : 100; setT(H.wave, 'wv', 'Wave ' + GS.wave + '  ·  ' + pct + '%'); }
-  else { const n = Math.max(1, Math.ceil(GS.phaseT)); if (_t.cd !== n) { _t.cd = n; if (n <= 3 && GS.running !== false) sfx('tick', { go: n === 1 }); } setT(H.wave, 'wv', String(n)); }
+  if (GS.phase === 'wave') { const pct = WV.total ? Math.ceil(clamp((WV.total - WV.killed) / WV.total, 0, 1) * 100) : 100; setT(H.wave, 'wv', 'Wave ' + GS.wave + '  ·  ' + pct + '%  ·  Ramp +' + Math.round(waveRamp() * 100) + '%'); const wr = Math.round(waveRamp() / WAVE_RAMP.max * 10); if (_t.wr !== wr) { _t.wr = wr; H.wave.style.color = wr ? 'rgb(' + Math.round(255) + ',' + Math.round(255 - wr * 6.5) + ',' + Math.round(255 - wr * 14) + ')' : ''; } }
+  else { if (_t.wr) { _t.wr = 0; H.wave.style.color = ''; } const n = Math.max(1, Math.ceil(GS.phaseT)); if (_t.cd !== n) { _t.cd = n; if (n <= 3 && GS.running !== false) sfx('tick', { go: n === 1 }); } setT(H.wave, 'wv', String(n)); }
   const B = WV.boss && !WV.boss.dead ? WV.boss : null;
   H.bossbar.classList.toggle('on', !!B);
   if (B) {
-    setT(H.bossName, 'bn', B.kind === 'sov' ? 'Sovereign ' + ROMAN(B.sov) : 'Boss · appearance ' + (GS.wave / 5));
+    setT(H.bossName, 'bn', (B.kind === 'sov' ? 'Sovereign ' + ROMAN(B.sov) : 'Boss · appearance ' + (GS.wave / 5)) + '  ·  Ramp +' + Math.round(rampOf(B) * 100) + '%');
     setW(H.bossFill, 'bf', clamp(B.hp / B.baseHp, 0, 1)); H.bossbar.style.setProperty('--c', B.kind === 'sov' ? rgbs(colOf('sov', B.sov)) : BOSS.col);
     const pk = B.plates + ':' + Math.round(B.plateHp / B.plateMax * 20); if (_t.pl !== pk) { _t.pl = pk; let s = ''; for (let i = 0; i < B.plates; i++) s += '<i class="t' + Math.min(4, i + 1) + '" style="--f:' + (i === B.plates - 1 ? B.plateHp / B.plateMax : 1) + '"></i>'; H.bossPl.innerHTML = s; }
   }
@@ -3743,7 +3775,6 @@ function tick(dt) {
   if (GS.phase !== 'wave') { GS.phaseT -= dt; if (GS.phaseT <= 0) { if (UI.st && UI.st.key === 'vending') { /* vending closes with the break */ closeStation('away'); } startWave(GS.wave + 1); } }
   const nb = GS.buffs.length; GS.buffs = GS.buffs.filter((b) => b.end > GS.t); if (GS.buffs.length !== nb) refreshStats();
   const S = GS.stats;
-  earn(S.income * dt);
   GS.hp = Math.min(S.maxHp, GS.hp + S.regen * dt);
   GS.shieldT -= dt; if (GS.shieldT <= 0 && GS.shield < S.shieldMax) GS.shield = Math.min(S.shieldMax, GS.shield + S.shieldMax * dt / 2);
   GS.vanishT -= dt; GS.vanishCd -= dt; GS.hurtT = (GS.hurtT || 0) - dt;
