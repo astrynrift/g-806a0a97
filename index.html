@@ -1577,7 +1577,7 @@ const WEAPONS = {
     crafts: ['hammer', 'twinbolt', 'zigzag'] },
   spread: { name: 'Spread Shot', icon: 'fan', price: 150, desc: '3 shots in a fan', type: 'fan', n: 3, arc: 0.42, dmg: 5, rate: 1.2, mag: 16, reload: 1.5, range: RANGE.short, spd: 560, col: '#ffd9a0',
     crafts: ['prism', 'widefan', 'twinfan'] },
-  rapid: { name: 'Rapid Fire', icon: 'rate', price: 180, desc: 'Lots of fast, small shots', type: 'bolt', dmg: 3, rate: 8, mag: 80, reload: 1.5, range: RANGE.med, spd: 700, size: 0.7, col: '#a8f0ff',
+  rapid: { name: 'Rapid Fire', icon: 'rate', price: 180, desc: 'Lots of fast, small shots', type: 'bolt', dmg: 3, rate: 6, mag: 80, reload: 1.5, range: RANGE.med, spd: 700, size: 0.7, col: '#a8f0ff',
     crafts: ['sweep', 'spinup', 'burstfire'] },
   sniper: { name: 'Sniper', icon: 'sight', price: 200, desc: 'Slow, very hard-hitting shots', type: 'bolt', dmg: 40, rate: 0.5, mag: 6, reload: 2.5, range: RANGE.vlong, spd: 1100, size: 1.2, long: true, col: '#ffffff',
     crafts: ['finisher', 'marker', 'longsight'] },
@@ -1602,9 +1602,9 @@ const CRAFTS = {
   prism: { from: 'spread', name: 'Prism Splitter', price: 450, desc: 'Splits into 3 on its first hit', type: 'bolt', dmg: 6, rate: 1.2, range: RANGE.long, split: 4 },
   widefan: { from: 'spread', name: 'Wide Fan', price: 350, desc: '5 shots in a wider fan, 7 damage each', n: 5, arc: 0.5, dmg: 7, rate: 1.5 },
   twinfan: { from: 'spread', name: 'Twin Fan', price: 400, desc: 'A fan in front and one behind, 7 damage each', dmg: 7, rate: 1.5, back: true },
-  sweep: { from: 'rapid', name: 'Sweep Stream', price: 350, desc: 'A faster stream that sweeps a narrow arc, 4 damage at 9/s', dmg: 4, rate: 9, sweep: 0.08 },
+  sweep: { from: 'rapid', name: 'Sweep Stream', price: 350, desc: 'A faster stream that sweeps a narrow arc, 4 damage at 6.75/s', dmg: 4, rate: 6.75, sweep: 0.08 },
   spinup: { from: 'rapid', name: 'Spin-Up', price: 400, desc: 'Fires faster the longer it shoots, up to +50%', reload: 2, spin: true },
-  burstfire: { from: 'rapid', name: 'Burst Fire', price: 380, desc: 'Bursts of 5 with a short pause, 5 damage a shot', dmg: 5, rate: 1.3, burst: 5 },
+  burstfire: { from: 'rapid', name: 'Burst Fire', price: 380, desc: 'Bursts of 5 with a short pause, 5 damage a shot', dmg: 5, rate: 0.975, burst: 5 },
   finisher: { from: 'sniper', name: 'Finisher', price: 500, desc: 'Hits harder, and takes out a normal enemy under 10% health', dmg: 52, finisher: true },
   marker: { from: 'sniper', name: 'Marker Shot', price: 450, desc: 'Marked enemy takes 10% more damage for 2 s', dmg: 48, marker: true },
   longsight: { from: 'sniper', name: 'Long Sight', price: 450, desc: 'Reaches farther, up to +50% damage at range', dmg: 46, range: RANGE.extreme, farBonus: 0.5 },
@@ -1693,7 +1693,7 @@ const RESEARCH = [
     { id: 'quick', name: 'Quick Hands', icon: 'rate', desc: 'shot speed', v: 0.03, mile: 10, fl: 0.001, u: 'pct', c: 4 },
     { id: 'reach', name: 'Long Reach', icon: 'range', desc: 'range on your own weapons', v: 0.02, mile: 10, fl: 0.001, u: 'pct', c: 4 } ] },
   { branch: 'Survival', items: [
-    { id: 'step', name: 'Light Step', icon: 'step', desc: 'move speed', v: 0.03, mile: 5, fl: 0.001, u: 'pct', c: 4 } ] },
+    { id: 'step', name: 'Light Step', icon: 'step', desc: 'move speed', v: 0.024, mile: 5, fl: 0.001, u: 'pct', c: 4 } ] },
   { branch: 'Utility', items: [
     { id: 'eff', name: 'Efficiency Study', icon: 'tag', desc: 'off station upgrades (not the Hatch)', v: 0.03, mile: 10, fl: 0.001, u: 'pct', c: 3, cap: 0.9 },
     { id: 'deck', name: 'Deck Endurance', icon: 'clock', desc: 'on the Upper Deck', v: 1, mile: 5, fl: 0.1, u: 'frac', c: 3, suf: ' s' },
@@ -1750,7 +1750,7 @@ const CROWD_CAP = 200;
 /* Enemy move speed grows with the wave: nothing changes through wave 8, then a smooth S-curve (slow start, steady middle, flattening late)
    toward a cap. Each group has its own cap on the multiplier. The Charger dash and Sovereign dash bursts are not scaled. */
 const ESPD = { start: 4, tau: 18, p: 1.3,   // ramp starts at wave 4 (was 8) with scale 18 (was 30): climbs sooner and faster, same caps
-  cap: { normal: 3.7, fast: 2.5, heavy: 2.3, boss: 1.8 },
+  cap: { normal: 3.565, fast: 2.425, heavy: 2.235, boss: 1.76 },   // 5% gentler than 3.7 / 2.5 / 2.3 / 1.8 (extra above 1 x 0.95)
   group: { chaser: 'normal', splitter: 'normal', charger: 'normal', dodger: 'fast', swarm: 'fast', bruiser: 'heavy', mender: 'heavy', spitter: 'heavy', boss: 'boss', sov: 'boss' } };
 
 /* ---------- core state, diminishing curve, stats, saving ---------- */
@@ -2019,10 +2019,16 @@ const WAVE_RAMP = { per10: 0.015, max: 0.25 };
 const BOSS_RAMP = { per10: 0.03, max: 0.5 };
 function rampOf(e) { return e && e.boss ? Math.min(BOSS_RAMP.max, BOSS_RAMP.per10 * Math.max(0, GS.t - (e.born === undefined ? GS.t : e.born)) / 10) : waveRamp(); }
 function waveRamp() { return GS.phase === 'wave' ? Math.min(WAVE_RAMP.max, WAVE_RAMP.per10 * Math.max(0, GS.t - (WV.t0 || 0)) / 10) : 0; }
+/* move-speed share of the within-wave ramp: 5% gentler than the fire-rate / shot-speed ramp above */
+const WAVE_SPD_RAMP = { per10: 0.01425, max: 0.2375 };
+const BOSS_SPD_RAMP = { per10: 0.0285, max: 0.475 };
+function spdRampOf(e) { const el = Math.max(0, GS.t - (e && e.boss ? (e.born === undefined ? GS.t : e.born) : (WV.t0 || 0)));
+  if (e && e.boss) return Math.min(BOSS_SPD_RAMP.max, BOSS_SPD_RAMP.per10 * el / 10);
+  return GS.phase === 'wave' ? Math.min(WAVE_SPD_RAMP.max, WAVE_SPD_RAMP.per10 * el / 10) : 0; }
 function waveFireMul(w = GS.wave) { return 1 + (1 - Math.exp(-Math.max(0, w) / 43)); }
 function projMul(e) { return (1 + 0.4 * (1 - Math.exp(-Math.max(0, GS.wave) / 43.3))) * (1 + rampOf(e)); } // enemy shot flight speed: +20% by wave 30 (cap +40%), plus the within-wave ramp
 function fireMul(e) { return waveFireMul() * (1 + rampOf(e)); }
-function lateCreep(w) { return Math.min(1.4, 1 + 0.003 * Math.max(0, w - 25)); }
+function lateCreep(w) { return Math.min(1.38, 1 + 0.00285 * Math.max(0, w - 25)); }   // 5% gentler than +40% cap / 0.003 per wave
 function mkEnemy(kind, x, y, o) {
   o = o || {}; const w = GS.wave, tier = plateTier(w);
   let e;
@@ -2070,7 +2076,7 @@ function updateEnemies(dt) {
     let sm = 1; if (e.slowT > 0) { e.slowT -= dt; sm = 1 - e.slowA; } else e.slowA = 0;
     if (e.freezeT > 0) { e.freezeT -= dt; sm = e.boss ? Math.min(sm, 0.6) : 0; }
     const dx = px - e.x, dy = py - e.y, dist = Math.hypot(dx, dy) || 1;
-    let mx = 0, my = 0, spd = e.spd * sm * enemySpeedMul(e) * (1 + rampOf(e));
+    let mx = 0, my = 0, spd = e.spd * sm * enemySpeedMul(e) * (1 + spdRampOf(e));
     if (hidden) { mx = Math.cos(e.ang); my = Math.sin(e.ang); spd *= 0.5; }
     else if (dist < 150) { mx = dx / dist; my = dy / dist; }
     else { flowDir(e.x, e.y, _dir); mx = _dir[0]; my = _dir[1]; if (!mx && !my) { mx = dx / dist; my = dy / dist; }
@@ -2534,7 +2540,7 @@ function updateWeapons(dt) {
 }
 function shooterPos() { return { x: P.x, y: P.y }; } // on the Upper Deck you walk around, so shots and the camera follow you there too
 function fireWeapon(w, d, a, tgt, echo) {
-  const S = GS.stats, o = shooterPos(), range = d.range * S.rangeMul, spd = (d.spd || 500) * S.shotSpd;
+  const S = GS.stats, o = shooterPos(), range = d.range * S.rangeMul, spd = (d.spd || 500) * S.shotSpd * 0.95;   // player projectile travel speed -5%
   let scale = S.dmgMul; if (GS.overReady && !echo) { scale *= 5; GS.overReady = false; GS.stillT = 0; FX.push({ type: 'ring', x: o.x, y: o.y, r: 20, col: '#ffffff', t: 0, life: 0.3 }); }
   const pierce = S.pierce, col = d.col;
   const B = (ang, extra) => { const [dm, crit] = rollDmg(d.dmg, scale); return bolt(Object.assign({ x: o.x + Math.cos(ang) * 16, y: o.y + Math.sin(ang) * 16, a: ang, spd, dmg: dm, crit, range, r: 4 * (d.size || 1), col, pierce, scale }, extra)); };
@@ -2603,10 +2609,10 @@ function updateMounts(dt) {
     const e = nearestTo(T.x, T.y, range); if (!e) { m.cd = 0; return; }
     m.cd += 1 / rate; if (m.cd < 0) m.cd = 0;
     const a = Math.atan2(e.y - T.y, e.x - T.x); m.aim = a;
-    const shot = (ang, dmg, extra) => bolt(Object.assign({ x: T.x, y: T.y, a: ang, spd: 760, dmg: dmg * sc, range, r: 3.5, col: d.col, ghost: true, pierce: 0, scale: sc }, extra));
+    const shot = (ang, dmg, extra) => bolt(Object.assign({ x: T.x, y: T.y, a: ang, spd: 722, dmg: dmg * sc, range, r: 3.5, col: d.col, ghost: true, pierce: 0, scale: sc }, extra));
     if (d.type === 'spray') shot(a + (Math.random() - 0.5) * 2 * d.spread, d.dmg);
     else if (d.type === 'scatter') { const blast = () => { for (let k = 0; k < d.n; k++) shot(a + (d.n > 1 ? (k / (d.n - 1) - 0.5) * 2 * d.spread : 0), d.dmg, { slow: d.slow, slowT: 1, r: d.n === 1 ? 7 : 3.5 }); }; blast(); if (d.double) setTimeoutGame(blast, 0.15); }
-    else if (d.type === 'cinder') { shot(a + (Math.random() - 0.5) * 2 * (d.cone || 0.3) * 0.5, d.dmg, { burn: d.burn, burnDps: d.dmg * sc, cloud: d.cloud, r: 5, spd: 600 }); }
+    else if (d.type === 'cinder') { shot(a + (Math.random() - 0.5) * 2 * (d.cone || 0.3) * 0.5, d.dmg, { burn: d.burn, burnDps: d.dmg * sc, cloud: d.cloud, r: 5, spd: 570 }); }
     else if (d.type === 'shell' || d.type === 'thud') {
       const v = d.volley || 1;
       for (let k = 0; k < v; k++) setTimeoutGame(() => lob(T, e, d, sc), k * 0.18);
@@ -2620,7 +2626,7 @@ function nearestTo(x, y, range, excl, prefer) {
   let best = null, bd = 1e18; SH.query(x, y, range, (e) => { if (e.dead || (excl && excl.has(e))) return; const d = (e.x - P.x) ** 2 + (e.y - P.y) ** 2; if (d < bd) { bd = d; best = e; } }); return best;
 }
 function lob(T, e, d, sc) {
-  const tx = e.dead ? e.x : e.x, ty = e.y, dist = Math.hypot(tx - T.x, ty - T.y), dur = clamp(dist / 520, 0.45, 1.4);
+  const tx = e.dead ? e.x : e.x, ty = e.y, dist = Math.hypot(tx - T.x, ty - T.y), dur = clamp(dist / 494, 0.45, 1.4);
   LOBS.push({ x0: T.x, y0: T.y, x1: tx, y1: ty, t: 0, dur, d, sc, col: d.col });
 }
 function updateLobs(dt) {
@@ -2648,7 +2654,7 @@ function updateDrone(dt) {
     let tgt = findTarget(P.x, P.y, d.guard ? range : range, 'closest', false), goal = home;
     if (!tgt && !d.guard) { const far = findTarget(P.x, P.y, leash, 'closest', false); if (far) { tgt = Math.hypot(far.x - b.x, far.y - b.y) < range ? far : null; const a = Math.atan2(far.y - P.y, far.x - P.x); goal = { x: far.x - Math.cos(a) * range * 0.6, y: far.y - Math.sin(a) * range * 0.6 }; if (Math.hypot(goal.x - P.x, goal.y - P.y) > leash) goal = home; } }
     const k = 1 - Math.exp(-dt * 5); b.x += (goal.x - b.x) * k; b.y += (goal.y - b.y) * k;
-    b.cd -= dt; if (tgt && b.cd <= 0 && Math.hypot(tgt.x - b.x, tgt.y - b.y) <= range * 1.05) { b.cd = 1 / d.rate; const a = Math.atan2(tgt.y - b.y, tgt.x - b.x); bolt({ x: b.x, y: b.y, a, spd: 640, dmg: d.dmg * sc, range: range * 1.1, r: 2.6 * (d.size || 1), col: '#d9f2ff', ghost: true, scale: sc }); }
+    b.cd -= dt; if (tgt && b.cd <= 0 && Math.hypot(tgt.x - b.x, tgt.y - b.y) <= range * 1.05) { b.cd = 1 / d.rate; const a = Math.atan2(tgt.y - b.y, tgt.x - b.x); bolt({ x: b.x, y: b.y, a, spd: 608, dmg: d.dmg * sc, range: range * 1.1, r: 2.6 * (d.size || 1), col: '#d9f2ff', ghost: true, scale: sc }); }
     if (b.cd < 0) b.cd = 0;
   });
 }
