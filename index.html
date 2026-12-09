@@ -1755,7 +1755,7 @@ const PLATE_HP = 0.5;                 // each plate is +50% of base health
 const CROWD_CAP = 200;
 /* Enemy move speed grows with the wave: nothing changes through wave 8, then a smooth S-curve (slow start, steady middle, flattening late)
    toward a cap. Each group has its own cap on the multiplier. The Charger dash and Sovereign dash bursts are not scaled. */
-const ESPD = { start: 4, tau: 18, p: 1.3,   // ramp starts at wave 4 (was 8) with scale 18 (was 30): climbs sooner and faster, same caps
+const ESPD = { start: 4, tau: 58.14724465101704, p: 1.3,   // stretched from 18 (Chase 2026-12-09) so the fastest type (mini boss Dodger) reaches T at wave 60; same caps
   cap: { normal: 3.565, fast: 2.425, heavy: 2.235, boss: 1.76 },   // 5% gentler than 3.7 / 2.5 / 2.3 / 1.8 (extra above 1 x 0.95)
   group: { chaser: 'normal', splitter: 'normal', charger: 'normal', dodger: 'fast', swarm: 'fast', bruiser: 'heavy', mender: 'heavy', spitter: 'heavy', boss: 'boss', sov: 'boss' } };
 
@@ -2013,28 +2013,20 @@ function pickSpawnCell() {
   }
   return best;
 }
-/* Per-wave speed (Chase 2026-12-09): the early S-curve stays, the late creep is gone, and speed climbs forever.
-   Each enemy type follows its early curve until its speed reaches the threshold T = 95% of the player's maxed move speed
-   (P = 240 with Light Step Lv 10), or until the curve has flattened (wave 60) if the curve never gets there.
-   From that wave on it gains +0.5% per wave, compounding. The within-wave ramp still multiplies on top. */
+/* Per-wave speed (Chase 2026-12-09): the early S-curve stays (stretched, tau 58.15), the late creep is gone, and speed climbs forever.
+   There is ONE global switch wave W* = 60: the wave where the FASTEST enemy type (mini boss Dodger, actual units, after the curve,
+   before the within-wave ramp) reaches T = 95% of the player's maxed move speed (P = 291.2, Light Step Lv 10).
+   Before W* every type follows its curve; from W* on every type (mini bosses, bosses, Sovereigns included) uses
+   its speed at W* x 1.005^(wave - W*), so all types switch together and keep their speed ratios. The within-wave ramp still multiplies on top. */
 const PLAYER_MAX_SPEED = 291.2;
 const SPEED_THRESHOLD = 0.95 * PLAYER_MAX_SPEED;
-const SPEED_SOFT = { perWave: 0.005, flat: 60 };
+const SPEED_SWITCH_WAVE = 60;
+const SPEED_SOFT_PER_WAVE = 0.005;
 function earlySpeedMul(g, w) { const x = Math.max(0, w - ESPD.start) / ESPD.tau; return 1 + (ESPD.cap[g] - 1) * (1 - Math.exp(-Math.pow(x, ESPD.p))); }
-const _softCache = {};
-function softSwitch(g, base) {
-  const key = g + '|' + base; if (_softCache[key]) return _softCache[key];
-  let r;
-  if (base >= SPEED_THRESHOLD) r = { w: 1, v: base };
-  else { r = null; for (let k = 1; k <= SPEED_SOFT.flat; k++) if (base * earlySpeedMul(g, k) >= SPEED_THRESHOLD) { r = { w: k, v: SPEED_THRESHOLD }; break; }
-    if (!r) r = { w: SPEED_SOFT.flat, v: base * earlySpeedMul(g, SPEED_SOFT.flat) }; }
-  return (_softCache[key] = r);
-}
 function enemySpeedMul(e, w = GS.wave) {
   const g = e.mini ? 'heavy' : (ESPD.group[e.kind] || 'normal');
-  const sw = softSwitch(g, e.spd);
-  if (w <= sw.w) return e.spd >= SPEED_THRESHOLD ? 1 : earlySpeedMul(g, w);
-  return sw.v * Math.pow(1 + SPEED_SOFT.perWave, w - sw.w) / e.spd;
+  if (w <= SPEED_SWITCH_WAVE) return earlySpeedMul(g, w);
+  return earlySpeedMul(g, SPEED_SWITCH_WAVE) * Math.pow(1 + SPEED_SOFT_PER_WAVE, w - SPEED_SWITCH_WAVE);
 }
 /* base move speed +15% for the heavy "tank" types (Bruiser, Mender, Spitter), every mini boss, bosses and Sovereigns; wave speed scaling and charge/lunge speeds unchanged */
 const SPD_BOOST = 1.15;
