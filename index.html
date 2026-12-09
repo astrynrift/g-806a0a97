@@ -1571,9 +1571,16 @@ function drawPlayer(ctx) {
    World units: the player circle has radius 14.
    ===================================================================================== */
 const START_SHARDS = 600, INTERMISSION = 3, FIRST_PREP = 20;
-/* Interest: no passive income. Every kill pays reward x (1 + rate x min(held, cap) / 100), rate = base + Interest upgrade; the bonus never goes past max. */
+/* Interest (Chase 2026-12-09): paid once when a wave is cleared, as rate x min(held Shards, heldCap(wave)).
+   rate = the Interest upgrade total (+1% of held per level to Lv 10, diminishing after). Kills are not affected (Golden Touch covers per-kill Shards).
+   heldCap grows with the wave (~2.5 waves' worth of kill income), so Lv 10 Interest adds about 20-30% on top of a wave's kill income when holding a lot. */
 const KILL_SH_MUL = 1.5; // kill rewards x1.5 to make up for the removed passive Shard trickle
-const INTEREST = { base: 0, cap: 1500, max: 1.0 };
+const INTEREST = { base: 0, capA: 50, capB: 45, capC: 0.325 };   // heldCap(w) = round(50 + 45w + 0.325w^2)
+function interestCap(w) { return Math.round(INTEREST.capA + INTEREST.capB * w + INTEREST.capC * w * w); }
+/* Wave-clear bonus (Chase 2026-12-09): flat Shards paid once when a wave is cleared, growing with the wave with diminishing growth.
+   Worth about 15-25% of that wave's typical kill income from wave 20 on (a bit more on early non-boss waves). */
+const WAVE_CLEAR = { base: 3, per: 6.5, scale: 1000 };   // bonus(w) = round(3 + 6.5w / (1 + w/1000))
+function waveClearBonus(w) { return Math.round(WAVE_CLEAR.base + WAVE_CLEAR.per * w / (1 + w / WAVE_CLEAR.scale)); }
 const RANGE = { short: 130, shortmed: 165, med: 200, medlong: 240, long: 280, vlong: 360, extreme: 440 };
 
 /* ---------- personal weapons (Weapon Bench). type = how it fires ---------- */
@@ -1687,7 +1694,7 @@ const UPG = {
   reload: { st: 'ammo', name: 'Reload Speed', icon: 'reload', desc: 'reload time', v: 0.12, mile: 5, fl: 0.1, u: 'sec', neg: true, c: 40, g: 1.18 },
   regammo: { st: 'ammo', name: 'Regenerated Ammo', icon: 'refill', desc: 'rounds refilled every 2 s', v: 1, mile: 3, fl: 0.1, u: 'frac', c: 80, g: 1.2 },
   // Treasury
-  interest: { st: 'treasury', name: 'Interest', icon: 'income', desc: 'more Shards per kill for every 100 Shards you hold (counts up to 1,500 held, max +100%)', v: 0.004, mile: 10, fl: 0.0005, u: 'pct', c: 50, g: 1.13 },
+  interest: { st: 'treasury', name: 'Interest', icon: 'income', desc: 'of the Shards you hold, paid at the end of each wave (held Shards count up to ' + interestCap(1).toLocaleString('en-US') + ' on wave 1, more each wave)', v: 0.01, mile: 10, fl: 0.001, u: 'pct', c: 50, g: 1.13 },
   golden: { st: 'treasury', name: 'Golden Touch', icon: 'sun', desc: 'Shards from kills', v: 0.05, mile: 10, fl: 0.001, u: 'pct', c: 80, g: 1.15 },
 };
 /* ---------- Research: Cores only, kept forever. Each branch unlocks top to bottom. ---------- */
@@ -1837,8 +1844,15 @@ const resCost = (it) => it.once ? it.once : it.c + 2 * Math.floor((SAVE.res[it.i
 const canPay = (n) => GS.shards + 1e-9 >= n;
 function pay(n, key) { GS.shards -= n; if (key) GS.spent[key] = (GS.spent[key] || 0) + n; }
 function earn(n) { GS.shards += n; GS.shardsEarned += n; }
-/* kill-reward multiplier from the Shards you are holding right now */
-function interestBonus() { return Math.min(INTEREST.max, GS.stats.interestRate * Math.min(GS.shards, INTEREST.cap) / 100); }
+/* Interest payout at the end of a wave: rate (Interest upgrade) x held Shards, held counted up to a cap that grows with the wave */
+function interestPayout(w = GS.wave) { return Math.round(GS.stats.interestRate * Math.min(GS.shards, interestCap(w))); }
+/* end of a cleared wave: Interest (on the Shards held before the bonus) and the wave-clear bonus, one popup */
+function payWaveEnd() {
+  const it = interestPayout(), wc = waveClearBonus(GS.wave);
+  if (it > 0) earn(it);
+  if (wc > 0) earn(wc);
+  toast('Wave clear +' + fmtN(wc) + (it > 0 ? ' \u00b7 Interest +' + fmtN(it) : ''));
+}
 
 /* ---------- Hatch (growth never resets) ---------- */
 function hatchGrowth() { const k = 1 - res('stab'); return { g: 1 + (HATCH.growth - 1) * k, add: HATCH.cdAdd * k }; }
@@ -2181,7 +2195,7 @@ function breakPlate(e) {
 }
 function killEnemy(e, src) {
   if (e.dead) return; e.dead = true; e.hp = 0; GS.kills++; WV.killed += 1;
-  earn(e.sh * KILL_SH_MUL * GS.stats.golden * (1 + interestBonus()));
+  earn(e.sh * KILL_SH_MUL * GS.stats.golden);
   if (e.cores) { GS.coresRun += e.cores; SAVE.cores += e.cores; persist(); toast('+' + e.cores + (e.cores > 1 ? ' Cores' : ' Core')); }
   FX.push({ type: 'ring', x: e.x, y: e.y, r: e.r, col: e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : e.kind === 'boss' ? BOSS.col : ETYPES[e.kind].col, t: 0, life: e.boss ? 0.8 : 0.32 });
   if (e.boss) { WV.boss = null; sfx('bossdown'); toastBig(e.kind === 'sov' ? 'Sovereign defeated' : 'Boss defeated', e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : BOSS.col); }
@@ -2193,6 +2207,7 @@ function killEnemy(e, src) {
   }
 }
 function endWave() {
+  payWaveEnd();   // wave-clear bonus + Interest, once per wave clear, at the moment the intermission starts
   GS.phase = 'break'; GS.phaseT = INTERMISSION; SAVE.best = Math.max(SAVE.best, GS.wave); persist();
   if (GS.vendLock > 0) GS.vendLock--;
   sfx('clear');
@@ -3472,7 +3487,7 @@ const setT = (el, k, v) => { if (_t[k] !== v) { _t[k] = v; el.textContent = v; }
 const setW = (el, k, v) => { v = Math.round(v * 1000) / 10; if (_t[k] !== v) { _t[k] = v; el.style.width = v + '%'; } };
 function hudUpdate() {
   const S = GS.stats;
-  setT(H.bal, 'bal', fmtN(GS.shards)); { const ib = interestBonus(); setT(H.rate, 'rate', ib >= 0.005 ? '+' + Math.round(ib * 100) + '% per kill' : ''); } setT(H.core, 'core', fmtN(SAVE.cores));
+  setT(H.bal, 'bal', fmtN(GS.shards)); { const ip = interestPayout(); setT(H.rate, 'rate', ip > 0 ? '+' + fmtN(ip) + ' Interest at wave end' : ''); } setT(H.core, 'core', fmtN(SAVE.cores));
   setW(H.hp, 'hp', clamp(GS.hp / S.maxHp, 0, 1)); setW(H.sh, 'sh', S.shieldMax > 0 ? clamp(GS.shield / S.maxHp, 0, 1) : 0); setT(H.hpT, 'hpT', Math.min(Math.ceil(GS.hp), Math.round(S.maxHp)) + ' / ' + Math.round(S.maxHp));
   let bh = ''; for (const b of GS.buffs) bh += '<div class="chip">' + ico(b.icon) + '<b>' + Math.ceil(b.end - GS.t) + 's</b></div>';
   if (GS.deck) bh += '<div class="chip deck">' + ico('hatch') + '<b>Deck ' + Math.ceil(GS.deck.end - GS.t) + 's</b></div>';
