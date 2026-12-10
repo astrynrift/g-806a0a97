@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head>
+<head><meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2101,7 +2101,7 @@ function enemySpeedMul(e, w = GS.wave) {
 /* base move speed +15% for the heavy "tank" types (Bruiser, Mender, Spitter), every mini boss, bosses and Sovereigns; wave speed scaling and charge/lunge speeds unchanged */
 const SPD_BOOST = 1.15;
 const BRUISER_SPD = 1.15;  // extra +15% for the Bruiser kind only (regular and mini boss Bruiser)
-const ALL_ENEMY_SPD = 1.2 * 0.95; // flat +20% then -5% base move speed for every enemy; fixed charge/lunge/dash speeds are not touched
+const ALL_ENEMY_SPD = 1.2 * 0.95 * 1.05; // flat +20%, -5%, then +5% (2026-12-10) base move speed for every enemy; fixed charge/lunge/dash speeds are not touched
 /* ramps: late waves keep creeping faster; shooters fire more per wave (+50% by wave 30, towards +100%); and inside each wave everyone speeds up and shoots more the longer it runs (reset every wave) */
 const WAVE_RAMP = { per10: 0.018, max: 0.3 }; // +20% (Chase 2026-12-10)
 const BOSS_RAMP = { per10: 0.036, max: 0.6 }; // +20%
