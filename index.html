@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta name="robots" content="noindex,nofollow">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1628,7 +1628,7 @@ const CRAFTS = {
   gatherwave: { from: 'wave', name: 'Gathering Wave', price: 420, desc: '+20% per enemy it passes, up to double, glowing as it grows', dmg: 14, gather: 0.2, gatherMax: 1 },
   wideflame: { from: 'flame', name: 'Wide Flames', price: 400, desc: 'A wider cone that burns longer and hotter', dmg: 5, cone: 0.8, burn: 3 },
   blueflame: { from: 'flame', name: 'Blue Flame', price: 450, desc: 'A hotter blue flame whose burns ignore toughness', dmg: 5, cone: 0.25, range: RANGE.med, col: '#7fb6ff', ignoreArmour: true },
-  puddles: { from: 'flame', name: 'Fire Trail', price: 420, desc: 'You leave burning ground behind you while firing', dmg: 5, trail: { r: 22, life: 2, dps: 10, slow: 0 } },
+  puddles: { from: 'flame', name: 'Fire Trail', price: 420, desc: 'You leave burning ground behind you while firing', dmg: 5, trail: { r: 28, life: 2, dps: 32, slow: 0 } }   /* Chase 2026-12-10: ~4.5x fewer patches (spaced 2.85 r by distance, was 0.8 r), each hits 3.2x harder; stacked burn per enemy ~22/s vs ~25/s before: a small nerf, much lighter */,
   firepulse: { from: 'pellet', name: 'Fire Pulse', price: 500, desc: 'A ring of fire that burns everything it touches', type: 'pulse', dmg: 50, rate: 0.5, mag: 8, burnDps: 8, burn: 2, col: '#ff9a5a' },
   heavypellets: { from: 'pellet', name: 'Heavy Pellets', price: 400, desc: '6 bigger pellets of 10', n: 6, dmg: 10, size: 1.5 },
   spiral: { from: 'pellet', name: 'Spiral Burst', price: 450, desc: '10 pellets of 6 spin out in a spiral', n: 10, dmg: 6, spiral: true },
@@ -1714,7 +1714,7 @@ const CRAFT_TIERS = {
 const UPG = {
   // Weapon Bench
   dmg: { st: 'weapons', name: 'Damage', icon: 'burst', desc: "of each weapon's base damage", v: 0.04, mile: 25, fl: 0.001, u: 'pct', c: 30, g: 1.13 },
-  rate: { st: 'weapons', name: 'Fire Rate', icon: 'rate', desc: "of each weapon's base fire rate", v: 0.03, mile: 20, fl: 0.001, u: 'pct', c: 45, g: 1.14 },
+  rate: { st: 'weapons', name: 'Fire Rate', icon: 'rate', desc: "of each weapon's base fire rate", v: 0.024, mile: 20, fl: 0.0008, u: 'pct', c: 45, g: 1.14 },
   crit: { st: 'weapons', name: 'Crit Chance', icon: 'crit', desc: 'chance to crit', v: 0.02, mile: 15, fl: 0.001, u: 'pct', c: 90, g: 1.16 },
   critd: { st: 'weapons', name: 'Crit Damage', icon: 'critd', desc: 'crit damage (crits start at 2x)', v: 0.10, mile: 10, fl: 0.001, u: 'pct', c: 100, g: 1.16 },
   pierce: { st: 'weapons', name: 'Piercing', icon: 'pierce', desc: 'enemy each projectile passes through (and +1 Arc Coil jump)', v: 1, mile: 3, fl: 1, u: 'int', c: 150, g: 1.6 },
@@ -2064,7 +2064,7 @@ function startWave(w) {
   spots.forEach((pos, j) => list.splice(pos, 0, { kind: regular[(j + Math.floor(Math.random() * regular.length)) % regular.length], mini: true }));
   if (isSovWave(w)) list.splice(Math.floor(list.length * 0.3), 0, { kind: 'sov', sov: w / 20 });
   else if (isBossWave(w)) list.splice(Math.floor(list.length * 0.3), 0, { kind: 'boss' });
-  WV.queue = list; WV.total = list.reduce((s, q) => s + (q.kind === 'swarm' ? ETYPES.swarm.pack : 1), 0);
+  WV.queue = list; WV.full = rsSlimQ(list); WV.total = list.reduce((s, q) => s + (q.kind === 'swarm' ? ETYPES.swarm.pack : 1), 0);
   const dur = Math.min(45, 14 + 0.3 * w); WV.gap = dur / list.length; WV.spawnT = 0.4; WV.groupLeft = 0;
   if (isSovWave(w)) { toastBig('Sovereign approaching', SOV.cols[(w / 20 - 1) % SOV.cols.length]); sfx('boss'); }
   else if (isBossWave(w)) { toastBig('Boss wave', BOSS.col); sfx('boss'); }
@@ -2222,6 +2222,7 @@ function updateEnemies(dt) {
   SH.build(EN);
   const px = tgt[0], py = tgt[1], hidden = GS.vanishT > 0, onDeck = !!GS.deck;
   for (const e of EN) {
+    try {
     if (e.dead) continue;
     e.hitCd -= dt; e.flashT -= dt; e.crackT -= dt; e.markT -= dt;
     if (e.burnT > 0) { e.burnT -= dt; hurt(e, e.burnDps * dt, { dot: true, burn: true }); if (e.dead) continue; }
@@ -2273,6 +2274,7 @@ function updateEnemies(dt) {
         if (e.hitCd <= 0) { e.hitCd = e.boss ? 1 : 0.8; if (e.boss || e.mini) bmLog('contact', e.dmg); playerHit(e.dmg, e); if (e.st === 'dash') { e.st = 'walk'; e.cd = 2.2; } }
       }
     }
+    } catch (err) { guardLog('enemy ' + e.kind, err); e.dead = true; WV.killed++; }   // one bad enemy must not stop the frame loop
   }
   EN = EN.filter((e) => !e.dead);
   // enemy shots: straight, dodgeable; pooled and compacted in place (no per-frame garbage)
@@ -2297,7 +2299,7 @@ function bossBrain(e, dt, dx, dy, dist, blind) {
   e.spin += dt * (sov ? 0.6 : 0.3);
   if (sov && k >= 3) { e.sumT -= dt; if (e.sumT <= 0 && EN.length < CROWD_CAP - 4) { e.sumT = 10; for (let i = 0; i < 4; i++) { const a = i / 4 * TAU, x = e.x + Math.cos(a) * e.r * 1.3, y = e.y + Math.sin(a) * e.r * 1.3; if (walkable(x, y)) { mkEnemy('chaser', x, y); WV.total++; } } } }
 }
-function enemyShot(x, y, a, spd, dmg, r, col, kind, owner) { spd *= projMul(owner); const b = EB_POOL.pop() || {}; b.x = x; b.y = y; b.vx = Math.cos(a) * spd; b.vy = Math.sin(a) * spd; b.dmg = dmg; b.r = r; b.col = col; b.kind = kind; b.t = 0; b.a = a; b.dead = false; b.src = kind; EBUL.push(b); }
+function enemyShot(x, y, a, spd, dmg, r, col, kind, owner) { if (EBUL.length >= EB_CAP) return; spd *= projMul(owner); const b = EB_POOL.pop() || {}; b.x = x; b.y = y; b.vx = Math.cos(a) * spd; b.vy = Math.sin(a) * spd; b.dmg = dmg; b.r = r; b.col = col; b.kind = kind; b.t = 0; b.a = a; b.dead = false; b.src = kind; EBUL.push(b); }
 function targetPoint() { return GS.deck ? [GS.deck.x, GS.deck.y] : [P.x, P.y]; }
 
 /* ---------- damage to enemies: wave armour divides damage by (1 + armour) unless the source ignores armour ---------- */
@@ -2333,7 +2335,7 @@ function killEnemy(e, src) {
 }
 function endWave() {
   payWaveEnd();   // wave-clear bonus + Interest, once per wave clear, at the moment the intermission starts
-  GS.phase = 'break'; GS.phaseT = INTERMISSION; SAVE.best = Math.max(SAVE.best, GS.wave); persist();
+  GS.phase = 'break'; GS.phaseT = INTERMISSION; SAVE.best = Math.max(SAVE.best, GS.wave); persist(); WV.full = null; rsCapture();
   if (GS.vendLock > 0) GS.vendLock--;
   sfx('clear');
 }
@@ -2608,8 +2610,10 @@ function rollDmg(base, scale) { let d = base * scale, crit = false; if (Math.ran
 
 /* ---------- projectiles ---------- */
 function bolt(o) { // x,y,a,spd,dmg,range,r,col,pierce + extras
-  const b = Object.assign({ t: 0, trav: 0, hit: null, pierce: 0, r: 4 }, o); b.vx = Math.cos(o.a) * o.spd; b.vy = Math.sin(o.a) * o.spd; b.x0 = o.x; b.y0 = o.y; b.dmg0 = b.dmg; b.range0 = b.range; BUL.push(b); return b;
+  const b = Object.assign({ t: 0, trav: 0, hit: null, pierce: 0, r: 4 }, o); b.vx = Math.cos(o.a) * o.spd; b.vy = Math.sin(o.a) * o.spd; b.x0 = o.x; b.y0 = o.y; b.dmg0 = b.dmg; b.range0 = b.range; if (BUL.length >= BUL_MAX) { const cut = BUL.length - BUL_MAX + 100; for (let i = 0; i < cut; i++) BUL[i].dead = true; BUL = BUL.slice(cut); }
+  BUL.push(b); return b;
 }
+const BUL_MAX = 1500;
 /* status helpers: the shop's Burn, Chill and Blast Radius upgrades apply here */
 function applySlow(e, a, t) { const S = GS.stats; e.slowT = Math.max(e.slowT, t * S.chillT); e.slowA = Math.max(e.slowA, Math.min(0.9, a * S.chillMul)); }
 function applyFreeze(e, t) { e.freezeT = Math.max(e.freezeT, t * GS.stats.chillT); }
@@ -2712,9 +2716,9 @@ function explode(b, x, y) {
   sfx('boom');
 }
 function areaHit(x, y, r, dmg, src) { SH.query(x, y, r, (e) => { hurt(e, dmg, src); if (src && src.slowA) applySlow(e, src.slowA, 1); }); }
-function addZone(x, y, r, life, dps, slow, col) { ZONES.push({ x, y, r, t: 0, life, dps, slow, col }); }
+function addZone(x, y, r, life, dps, slow, col) { ZONES.push({ x, y, r, t: 0, life, dps, slow, col }); capZones(); }
 function updateZones(dt) {
-  for (const z of ZONES) { z.t += dt; if (z.t >= z.life) { z.dead = true; continue; } SH.query(z.x, z.y, z.r, (e) => { if (z.dps) hurt(e, z.dps * dt, { dot: true }); if (z.slow) applySlow(e, z.slow, 0.2); }); }
+  for (const z of ZONES) { if (z.dead) continue; z.t += dt; if (z.t >= z.life) { z.dead = true; continue; } SH.query(z.x, z.y, z.r, (e) => { if (z.dps) hurt(e, z.dps * dt, { dot: true }); if (z.slow) applySlow(e, z.slow, 0.2); }); }
   ZONES = ZONES.filter((z) => !z.dead);
   // Wide Flames T5: burning enemies pass the burn to enemies touching them
   GS.spreadT = (GS.spreadT || 0) - dt;
@@ -2724,10 +2728,14 @@ function updateZones(dt) {
 const TRAIL_Z = new Map();
 function dropTrail(w, d) {
   const T = d.trail, last = TRAIL_Z.get(w);
-  if (last && !last.dead && Math.hypot(P.x - last.x, P.y - last.y) < T.r * 0.8 * (T.drop || 1)) { last.t = Math.min(last.t, 0.2); return; }
+  // Fire Trail: patches are spaced by distance travelled (2.85 x radius, halved by the 'twice as often' tier); no per-weapon cap, the low drop rate keeps it light
+  if (last && !last.dead && Math.hypot(P.x - last.x, P.y - last.y) < T.r * 2.85 * (T.drop || 1)) { last.t = Math.min(last.t, 0.2); return; }
   const z = { x: P.x, y: P.y, r: T.r, t: 0, life: T.life, dps: T.dps * (d.dmg / 5) * GS.stats.dmgMul * GS.stats.burnMul, slow: T.slow, col: 'rgba(255,140,70,0.2)' };
   ZONES.push(z); TRAIL_Z.set(w, z);
+  capZones();
 }
+const ZONES_MAX = 160;   // global safety net only; Fire Trail never gets near it
+function capZones() { if (ZONES.length > ZONES_MAX) { const cut = ZONES.length - ZONES_MAX; for (let i = 0; i < cut; i++) ZONES[i].dead = true; ZONES = ZONES.slice(cut); } }
 /* Wide Chill: an always-on aura that slows (and later burns cold / freezes) */
 function auraTick(w, d, dt) {
   const S = GS.stats, r = d.range * S.rangeMul, step = 0.2;
@@ -2902,7 +2910,7 @@ function updateLobs(dt) {
   LOBS = LOBS.filter((l) => !l.dead);
 }
 let GT = [];
-function setTimeoutGame(fn, s) { GT.push({ t: s, fn }); }
+function setTimeoutGame(fn, s) { if (GT.length < 400) GT.push({ t: s, fn }); }
 function updateTimers(dt) { for (const g of GT) { g.t -= dt; if (g.t <= 0) { g.done = true; g.fn(); } } GT = GT.filter((g) => !g.done); }
 
 /* ---------- the Drone ---------- */
@@ -3408,7 +3416,7 @@ function updateStations() {
   if (GS.active && GS.active.d > 34) closeStation('away'); else if (best) openStation(best);
 }
 function openStation(st) { if (GS.active === st) return; GS.active = st; GS.opens++; uiOpen(st); sfx('open'); }
-function closeStation(why) { const st = GS.active; if (!st) return; if (why === 'manual') st.blocked = true; GS.active = null; uiClose(); }
+function closeStation(why) { const st = GS.active; if (!st) return; if (why === 'manual') st.blocked = true; GS.active = null; uiClose(); rsCapture(); }
 const paused = () => !!(GS.active && SAVE.pauseShop) || UI.menuOn;
 
 /* ---------- buying ---------- */
@@ -4063,7 +4071,7 @@ function resize() {
 }
 addEventListener('resize', resize);
 function startRun() {
-  newRun(); EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; PORTALS = []; PORTAL_RECENT = []; WV.queue = []; WV.boss = null; WV.total = 0; WV.killed = 0;
+  newRun(); EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; PORTALS = []; PORTAL_RECENT = []; WV.queue = []; WV.full = null; WV.boss = null; WV.total = 0; WV.killed = 0;
   P.x = M.spawn.x; P.y = M.spawn.y; const q = resolveCollisions(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; camX = P.x; camY = P.y;
   for (const st of GS_ST) { st.blocked = boxDist(st, P.x, P.y) <= 6; }
   SAVE.runs++; persist(); UI.menuOn = false; menuEl.classList.remove('on'); $('#hint').classList.remove('gone'); clearTimeout(hintTO); hintTO = setTimeout(hideHint, 12000);
@@ -4074,7 +4082,7 @@ let hintTO = 0; function hideHint() { clearTimeout(hintTO); $('#hint').classList
 function resumeWave() {
   const q = GS.resumeQueue; GS.resumeQueue = null;
   startWave(GS.wave);
-  if (q) { WV.queue = q; WV.total = q.reduce((s, x) => s + (x.kind === 'swarm' ? ETYPES.swarm.pack : 1), 0); }
+  if (q) { WV.queue = q; WV.full = rsSlimQ(q); WV.total = q.reduce((s, x) => s + (x.kind === 'swarm' ? ETYPES.swarm.pack : 1), 0); }
   rsCapture();
 }
 function gameOver(quit) { if (GS.over) return; GS.over = true; rsClear(); if (UI.st) closeStation('away'); SAVE.best = Math.max(SAVE.best, GS.wave); persist(); setTimeout(() => showMenu('over'), quit ? 0 : 900); }
@@ -4091,8 +4099,8 @@ function tick(dt) {
   // movement
   { const [ix, iy] = inputVec(); if ((ix || iy) && !GS.moved) { GS.moved = true; hideHint(); } movePlayer(ix * S.speed * dt, iy * S.speed * dt); }
   deckBarrier();
-  updateEnemies(dt); updatePortals(dt); updateWeapons(dt); updateMounts(dt); updateDrone(dt); updateBullets(dt); updateLobs(dt); updateZones(dt); updateTimers(dt); updateTrail(dt);
-  for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life);
+  guard('enemies', updateEnemies, dt); guard('portals', updatePortals, dt); guard('weapons', updateWeapons, dt); guard('mounts', updateMounts, dt); guard('drone', updateDrone, dt); guard('bullets', updateBullets, dt); guard('lobs', updateLobs, dt); guard('zones', updateZones, dt); guard('timers', updateTimers, dt); guard('trail', updateTrail, dt); guard('save', rsTick, dt);
+  for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); if (FX.length > 500) FX = FX.slice(FX.length - 500);
   for (const s of SHARDS_FX) s.t += dt; SHARDS_FX = SHARDS_FX.filter((s) => s.t < s.life);
 }
 function frame(dt) {
@@ -4111,11 +4119,15 @@ function frame(dt) {
 }
 const waveBoxEl = $('#wavebox');
 let musTick = 0;
+/* runtime guard: a thrown error is logged once per source and skipped, so one bad entity or subsystem cannot kill the frame loop */
+const GUARD_SEEN = {};
+function guardLog(src, err) { if (!GUARD_SEEN[src]) { GUARD_SEEN[src] = 1; try { console.error('[glow guard] ' + src + ': ' + (err && err.message)); } catch (e) { } } }
+function guard(name, fn, dt) { try { fn(dt); } catch (err) { guardLog(name, err); } }
 function loop(ms) {
   requestAnimationFrame(loop);
   const t = ms / 1000, dt = Math.min(0.05, t - lastT || 0.016); lastT = t;
   const c0 = performance.now();
-  frame(dt); hudUpdate(); renderGame(t); if ((++musTick & 15) === 0) musicTick();
+  guard('frame', frame, dt); guard('hud', hudUpdate); guard('render', renderGame, t); if ((++musTick & 15) === 0) guard('music', musicTick);
   const c = performance.now() - c0; GS.cpu.push(c); if (GS.cpu.length > 300) GS.cpu.shift();
 }
 /* ---------- input ---------- */
@@ -4133,8 +4145,8 @@ addEventListener('blur', () => { keysDown.clear(); });
 cv.addEventListener('pointerdown', (e) => { audioInit(); if (GS.active && SAVE.pauseShop && e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.55) closeStation('manual'); if (setEl.classList.contains('on')) { setEl.classList.remove('on'); $('#btnSet').classList.remove('active'); } playPointer(e, 'down'); });
 cv.addEventListener('pointermove', (e) => playPointer(e, 'move'));
 cv.addEventListener('pointerup', (e) => playPointer(e, 'up')); cv.addEventListener('pointercancel', (e) => playPointer(e, 'up'));
-document.addEventListener('visibilitychange', () => { if (document.hidden && !UI.menuOn && !GS.over) rsWrite(); });
-addEventListener('pagehide', () => { if (!UI.menuOn && !GS.over) rsWrite(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !UI.menuOn && !GS.over) rsCapture(); });
+addEventListener('pagehide', () => { if (!UI.menuOn && !GS.over) rsCapture(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && !UI.menuOn && !GS.over && !GS.active && SAVE.pauseShop) { /* nothing runs while hidden: rAF stops */ } });
 
 function init() {
@@ -4159,13 +4171,32 @@ const RUN_KEY = 'glowgame.run.v1', RUN_VER = 1;
 let RUN_SNAP = null;
 const RS_SKIP = { stats: 1, active: 1, cpu: 1, over: 1, dead: 1, under: 1, panelPx: 1, leadX: 1, leadY: 1, camOff: 1, hurtT: 1 };
 const rsClone = (o) => JSON.parse(JSON.stringify(o));
+/* Snapshot rules (crash fix 2026-12-10): the snapshot is WRITTEN to localStorage at every capture, not only when the page is hidden.
+   iOS kills a heavy tab without firing pagehide/visibilitychange, so the old write-on-hide-only rule left the save as old as the last time the app was backgrounded.
+   Captured at every wave start, wave clear, station close, and every RS_EVERY seconds of run time. The wave's FULL spawn list (WV.full) is stored, so a mid-wave
+   capture still restarts that wave from its beginning with your current upgrades. Transient arrays (bullets, portals, zones, fx) are never part of it. */
+const RS_EVERY = 8;
+const RS_STAT = { fails: 0, writes: 0, lastErr: '', lastT: -99 };
+const rsSlimQ = (q) => (q || []).map((x) => { const o = { kind: x.kind }; if (x.mini) o.mini = true; if (x.sov) o.sov = x.sov; if (x.small) o.small = true; return o; });
 function rsCapture() {
   if (UI.menuOn || GS.over) return;
-  const g = {}; for (const k in GS) if (!RS_SKIP[k]) g[k] = GS[k];
-  RUN_SNAP = rsClone({ v: RUN_VER, gs: g, px: P.x, py: P.y, queue: WV.queue, total: WV.total, gap: WV.gap,
-    save: { cores: SAVE.cores }, coresRun: GS.coresRun });
+  try {
+    const g = {}; for (const k in GS) if (!RS_SKIP[k]) g[k] = GS[k];
+    const q = (GS.phase === 'wave' || GS.phase === 'resume') && WV.full ? WV.full : WV.queue;
+    RUN_SNAP = rsClone({ v: RUN_VER, gs: g, px: P.x, py: P.y, queue: rsSlimQ(q), total: WV.total, gap: WV.gap,
+      save: { cores: SAVE.cores }, coresRun: GS.coresRun, at: Date.now() });
+    RS_STAT.lastT = GS.t;
+  } catch (e) { RS_STAT.fails++; RS_STAT.lastErr = 'capture ' + e.message; return; }
+  rsWrite();
 }
-function rsWrite() { if (!RUN_SNAP) return; try { localStorage.setItem(RUN_KEY, JSON.stringify(RUN_SNAP)); } catch (e) { } }
+function rsWrite() {
+  if (!RUN_SNAP) return;
+  let txt; try { txt = JSON.stringify(RUN_SNAP); } catch (e) { RS_STAT.fails++; RS_STAT.lastErr = 'stringify ' + e.message; return; }
+  try { localStorage.setItem(RUN_KEY, txt); RS_STAT.writes++; return; } catch (e) { RS_STAT.lastErr = 'set ' + e.message; }
+  // a failed write must not leave an older snapshot behind: free the old one, retry, and only then give up
+  try { localStorage.removeItem(RUN_KEY); localStorage.setItem(RUN_KEY, txt); RS_STAT.writes++; return; } catch (e) { RS_STAT.fails++; RS_STAT.lastErr = 'retry ' + e.message; }
+}
+function rsTick() { if (!UI.menuOn && !GS.over && GS.t - RS_STAT.lastT >= RS_EVERY) rsCapture(); }
 function rsClear() { RUN_SNAP = null; try { localStorage.removeItem(RUN_KEY); } catch (e) { } }
 function rsRead() {
   try {
@@ -4175,8 +4206,7 @@ function rsRead() {
   } catch (e) { try { localStorage.removeItem(RUN_KEY); } catch (e2) { } return null; }
 }
 function saveAndQuit() {
-  if (!RUN_SNAP) rsCapture();
-  rsWrite();
+  rsCapture();
   if (UI.st) closeStation('away');
   setEl.classList.remove('on'); $('#btnSet').classList.remove('active');
   EN = []; EBUL = []; BUL = []; FX = [];
@@ -4193,7 +4223,7 @@ function continueRun() {
   P.x = s.px; P.y = s.py; const q = resolveCollisions(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; camX = P.x; camY = P.y;
   if (typeof s.coresRun === 'number' && GS.coresRun > s.coresRun) { const d = GS.coresRun - s.coresRun; SAVE.cores = Math.max(0, SAVE.cores - d); GS.coresRun = s.coresRun; persist(); }
   refreshStats();
-  WV.queue = rsClone(s.queue); WV.total = s.total; WV.gap = s.gap; WV.killed = 0; WV.boss = null; WV.spawnT = 0.4; WV.groupLeft = 0; WV.t0 = GS.t;
+  WV.full = null; WV.queue = rsClone(s.queue); WV.total = s.total; WV.gap = s.gap; WV.killed = 0; WV.boss = null; WV.spawnT = 0.4; WV.groupLeft = 0; WV.t0 = GS.t;
   // countdown into the saved wave; when it ends the saved wave starts from its beginning with the saved spawn list
   if (GS.phase === 'wave' || GS.phase === 'resume') { GS.phase = 'resume'; GS.phaseT = INTERMISSION; GS.resumeQueue = rsClone(s.queue); }
   GS.over = false;
