@@ -1779,7 +1779,7 @@ const PORTAL = { cost: 150, growth: 1.3, cd: 180, cdAdd: 60 }; // same price and
 const CHEST = { every: 120, base: 50 };
 const REUP = 40;
 const SELL_BASE = 0.5;
-const PLAYER_BASE = { hp: 100, regen: 0.5, speed: 228 }; // was 240, -5% (2026-12-10)
+const PLAYER_BASE = { hp: 100, regen: 0.5, speed: 216.6 }; // was 240, -5% then -5% again (2026-12-10)
 
 /* ---------- Enemies (fixed stats per type; waves get harder with heavier types and more of them) ---------- */
 // hp, spd (units/s), dmg (contact hit), shards, r (body radius), from (first wave), w (spawn weight once unlocked)
@@ -2101,7 +2101,7 @@ function enemySpeedMul(e, w = GS.wave) {
 /* base move speed +15% for the heavy "tank" types (Bruiser, Mender, Spitter), every mini boss, bosses and Sovereigns; wave speed scaling and charge/lunge speeds unchanged */
 const SPD_BOOST = 1.15;
 const BRUISER_SPD = 1.15;  // extra +15% for the Bruiser kind only (regular and mini boss Bruiser)
-const ALL_ENEMY_SPD = 1.2 * 0.95 * 1.05; // flat +20%, -5%, then +5% (2026-12-10) base move speed for every enemy; fixed charge/lunge/dash speeds are not touched
+const ALL_ENEMY_SPD = 1.2 * 0.95 * 1.05 * 0.92; // flat +20%, -5%, +5%, then -8% (2026-12-10) base move speed for every enemy; fixed charge/lunge/dash speeds are not touched
 /* ramps: late waves keep creeping faster; shooters fire more per wave (+50% by wave 30, towards +100%); and inside each wave everyone speeds up and shoots more the longer it runs (reset every wave) */
 const WAVE_RAMP = { per10: 0.018, max: 0.3 }; // +20% (Chase 2026-12-10)
 const BOSS_RAMP = { per10: 0.036, max: 0.6 }; // +20%
