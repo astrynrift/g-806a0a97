@@ -2016,6 +2016,9 @@ const SH = {
   },
 };
 
+/* straight line from (x0,y0) to (x1,y1) stays on walkable cells (enemy shortcut check) */
+function segWalkable(x0, y0, x1, y1) { const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 8); for (let i = 1; i < n; i++) { const t = i / n; if (!walkable(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)) return false; } return true; }
+
 /* ---------- enemies, waves, bosses ---------- */
 let EN = [], EBUL = [], FX = [], SHARDS_FX = [];
 let eid = 1;
@@ -2132,24 +2135,38 @@ function mkEnemy(kind, x, y, o) {
    A portal opens PORTAL_LEAD seconds before its enemy would have spawned and the enemy emerges at the old spawn time, so pacing is unchanged.
    Spots: walkable floor with a flow path to the player, PORTAL_MIN..PORTAL_MAX world units away (straight line), in one of 6 angle sectors.
    Sector choice rotates through the least-used sectors of the recent portals so batches come from several sides. Bosses/Sovereigns keep the old edge spawn. */
-const PORTAL_LEAD = 1.0, PORTAL_MIN = 260, PORTAL_MAX = 760, PORTAL_SECTORS = 6, PORTAL_CAP = 40;
+const PORTAL_LEAD = 1.0, PORTAL_MIN = 260, PORTAL_CLOSE = 130, PORTAL_MAX = 760, PORTAL_SECTORS = 6, PORTAL_CAP = 40;
 let PORTALS = [], PORTAL_RECENT = [];
 function pickPortalSpot() {
-  const [px, py] = targetPoint(), D = WG.dist, cells = WG.cells;
-  const cand = Array.from({ length: PORTAL_SECTORS }, () => []);
-  for (let i = 0; i < 90; i++) {
-    const c = cells[(Math.random() * cells.length) | 0]; if (D[c] >= 1 << 29) continue;
-    const x = cellX(c) + (Math.random() - 0.5) * WG.C * 0.8, y = cellY(c) + (Math.random() - 0.5) * WG.C * 0.8;
-    const d = Math.hypot(x - px, y - py); if (d < PORTAL_MIN || d > PORTAL_MAX || !walkable(x, y)) continue;
-    const sec = Math.floor(((Math.atan2(y - py, x - px) + TAU) % TAU) / TAU * PORTAL_SECTORS) % PORTAL_SECTORS;
-    cand[sec].push([x, y]);
+  // Portal spread (Chase 2026-12-10): 6 sectors around the player. Each sector collects far points (260..760) and close points (130..260).
+  // Sectors with no far point may use close points, so hugging a wall still gets flanked from above/below along the wall.
+  // In each rolling group of 3 portals, at least one must come from a sector perpendicular to or behind the widest-open direction.
+  const [px, py] = targetPoint(), D = WG.dist, cells = WG.cells, NS = PORTAL_SECTORS;
+  const far = Array.from({ length: NS }, () => []), near = Array.from({ length: NS }, () => []);
+  for (let i = 0; i < cells.length; i++) {
+    const c = cells[i]; if (D[c] >= 1 << 29) continue;
+    const x = cellX(c), y = cellY(c), d = Math.hypot(x - px, y - py);
+    if (d < PORTAL_CLOSE || d > PORTAL_MAX) continue;
+    const sec = Math.floor(((Math.atan2(y - py, x - px) + TAU) % TAU) / TAU * NS) % NS;
+    (d >= PORTAL_MIN ? far : near)[sec].push([x, y]);
   }
-  const use = new Array(PORTAL_SECTORS).fill(0); for (const s of PORTAL_RECENT) use[s]++;
+  const pool = far.map((f, s) => f.length ? f : near[s]);
+  // widest-open direction: sector with the most far candidates
+  let open = 0; for (let s = 1; s < NS; s++) if (far[s].length > far[open].length) open = s;
+  const flank = (s) => { const k = Math.min((s - open + NS) % NS, (open - s + NS) % NS); return k >= 1; };   // 90 deg or more from the open side (perpendicular or behind)   // >= 2 sectors (120 deg) away from the open side
+  const recent = PORTAL_RECENT.slice(-2);
+  const needFlank = recent.length === 2 && !recent.some(flank);
+  const use = new Array(NS).fill(0); for (const s of PORTAL_RECENT) use[s]++;
   let best = -1, bu = 1e9;
-  for (let k = 0; k < PORTAL_SECTORS; k++) { const s = (k + ((Math.random() * PORTAL_SECTORS) | 0)) % PORTAL_SECTORS; if (cand[s].length && use[s] < bu) { bu = use[s]; best = s; } }
+  for (let k = 0; k < NS; k++) {
+    const s = (k + ((Math.random() * NS) | 0)) % NS; if (!pool[s].length) continue;
+    if (needFlank && !flank(s)) continue;
+    if (use[s] < bu) { bu = use[s]; best = s; }
+  }
+  if (best < 0 && needFlank) for (let s = 0; s < NS; s++) if (pool[s].length && use[s] < bu) { bu = use[s]; best = s; }
   if (best < 0) return null;
   PORTAL_RECENT.push(best); if (PORTAL_RECENT.length > 6) PORTAL_RECENT.shift();
-  const p = cand[best][(Math.random() * cand[best].length) | 0]; return { x: p[0], y: p[1] };
+  const p = pool[best][(Math.random() * pool[best].length) | 0]; return { x: p[0], y: p[1] };
 }
 function openPortals() {
   if (GS.phase !== 'wave') return;
@@ -2162,6 +2179,14 @@ function openPortals() {
   }
 }
 function updatePortals(dt) { for (const p of PORTALS) p.t += dt; }
+function unstickEnemy(e, ok) {
+  const c = cellOf(e.x, e.y), D = WG.dist, W = WG.W, cx = c % W; let best = D[c], bc = -1;
+  for (let k = 0; k < 8; k++) { const dx = NB[k * 3], dy = NB[k * 3 + 1], nx = cx + dx; if (nx < 0 || nx >= W) continue; const n = c + dy * W + dx; if (n < 0 || n >= D.length || !WG.ok[n]) continue; if (D[n] < best) { best = D[n]; bc = n; } }
+  const tries = [];
+  if (bc >= 0) tries.push([cellX(bc), cellY(bc)]);
+  for (const r of [10, 18, 28]) for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; tries.push([e.x + Math.cos(a) * r, e.y + Math.sin(a) * r]); }
+  for (const [x, y] of tries) if (ok(x, y) && segWalkable(e.x, e.y, x, y)) { e.x = x; e.y = y; return; }
+}
 function spawnFromQueue() {
   const q = WV.queue.shift(); if (!q) return;
   if (q.portal) {
@@ -2207,7 +2232,7 @@ function updateEnemies(dt) {
     const dx = px - e.x, dy = py - e.y, dist = Math.hypot(dx, dy) || 1;
     let mx = 0, my = 0, spd = e.spd * sm * enemySpeedMul(e) * (1 + spdRampOf(e));
     if (hidden) { mx = Math.cos(e.ang); my = Math.sin(e.ang); spd *= 0.5; }
-    else if (dist < 150) { mx = dx / dist; my = dy / dist; }
+    else if (dist < 150 && segWalkable(e.x, e.y, px, py)) { mx = dx / dist; my = dy / dist; }
     else { flowDir(e.x, e.y, _dir); mx = _dir[0]; my = _dir[1]; if (!mx && !my) { mx = dx / dist; my = dy / dist; }
       else if (!e.boss) { const lx = mx - my * e.lane, ly = my + mx * e.lane, ll = Math.hypot(lx, ly); mx = lx / ll; my = ly / ll; } }
     // type behaviour
@@ -2235,6 +2260,12 @@ function updateEnemies(dt) {
     else if (spd > 0 && (mx || my) && deckSlide(e, mx, my, spd * dt, ok)) { /* slid round the Upper Deck edge */ }
     else if (spd > 0 && (mx || my)) { // wedged on a corner (big bodies on the Upper Deck edge): try turning off it so nobody sits stuck
       for (let k = 0; k < 4; k++) { const r = k === 0 ? 0.8 : k === 1 ? -0.8 : k === 2 ? 1.6 : -1.6, c = Math.cos(r), sn = Math.sin(r), tx = e.x + (mx * c - my * sn) * spd * dt, ty = e.y + (mx * sn + my * c) * spd * dt; if (ok(tx, ty)) { e.x = tx; e.y = ty; break; } } }
+    // unstick: if an enemy wanted to move but barely moved for 1.5 s, nudge it to the centre of the next flow cell (or a nearby walkable cell)
+    if (spd > 0 && !e.boss) {
+      const moved = Math.hypot(e.x - (e.ux === undefined ? e.x : e.ux), e.y - (e.uy === undefined ? e.y : e.uy));
+      if (e.ux === undefined || moved > 6) { e.ux = e.x; e.uy = e.y; e.stuckT = 0; }
+      else { e.stuckT = (e.stuckT || 0) + dt; if (e.stuckT > 1.5) { e.stuckT = 0; unstickEnemy(e, ok); e.ux = e.x; e.uy = e.y; } }
+    }
     // touching the player
     if (!onDeck && !hidden) {
       const cx = P.x - e.x, cy = P.y - e.y, cd = Math.hypot(cx, cy), touch = e.r * 0.85 + P.r;
@@ -2251,7 +2282,7 @@ function updateEnemies(dt) {
     const b = EBUL[i];
     if (!b.dead) {
       b.x += b.vx * dt; b.y += b.vy * dt; b.t += dt;
-      if (!walkable(b.x, b.y) || b.t > 5) b.dead = true;
+      if (b.t > 5 || b.x < WG.x0 - 40 || b.y < WG.y0 - 40 || b.x > WG.x0 + WG.W * WG.C + 40 || b.y > WG.y0 + WG.H * WG.C + 40) b.dead = true;   // enemy shots pass through walls; they end by lifetime or outside the map
       else if (!GS.deck && Math.hypot(b.x - P.x, b.y - P.y) < b.r + P.r * 0.8) { b.dead = true; bmLog(b.src || b.kind, b.dmg); playerHit(b.dmg, null); }
     }
     if (b.dead) { if (EB_POOL.length < EB_CAP) EB_POOL.push(b); } else EBUL[j++] = b;
