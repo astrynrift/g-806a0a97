@@ -1678,36 +1678,36 @@ const TIER_COSTS = [600, 1500, 3500, 8000, 18000];
 const _dm = (k) => (d) => { d.dmg *= k; if (d.shardDmg) d.shardDmg *= k; if (d.burnDps) d.burnDps *= k; };
 const _rt = (k) => (d) => { d.rate *= k; };
 const CRAFT_TIERS = {
-  hammer: [['+15% damage', _dm(1.15)], ['Pierces 4 enemies, and the slug is 25% wider', (d) => { d.pierceX = 4; d.size *= 1.25; }], ['+15% fire rate', _rt(1.15)], ['Pierces 5 enemies, +10% damage for each enemy it has already gone through', (d) => { d.pierceX = 5; d.pierceAmp = 0.1; }], ['Every 4th shot is a Mega Slug: double size and double damage', (d) => { d.mega = 4; }]],
-  twinbolt: [['+15% damage', _dm(1.15)], ['+15% fire rate', _rt(1.15)], ['Triple Bolt: 3 shots side by side', (d) => { d.twin = 3; }], ['+25% magazine and 25% faster reload', (d) => { d.mag *= 1.25; d.reload *= 0.75; }], ['Quad Bolt: 4 shots, and each one pierces 1 enemy', (d) => { d.twin = 4; d.pierceX = 1; }]],
-  zigzag: [['+15% damage', _dm(1.15)], ['4 bounces', (d) => { d.bounce = 4; }], ['+10% damage after each bounce', (d) => { d.bounceAmp = 0.1; }], ['5 bounces', (d) => { d.bounce = 5; }], ['Each bounce also throws off a small shard in the mirrored direction', (d) => { d.bounceShard = true; }]],
-  prism: [['+15% damage', _dm(1.15)], ['Splits into 4 shards', (d) => { d.split = 4; }], ['Shards pierce 1 enemy', (d) => { d.shardPierce = 1; }], ['5 shards, and shards fly 20% farther', (d) => { d.split = 5; d.shardRange *= 1.2; }], ['Each shard splits once more into 2', (d) => { d.split2 = true; }]],
-  widefan: [['+15% damage', _dm(1.15)], ['6 shots', (d) => { d.n = 6; }], ['+20% fire rate', _rt(1.2)], ['7 shots', (d) => { d.n = 7; }], ['The middle 3 shots pierce 1 enemy and deal +25% damage', (d) => { d.midBoost = true; }]],
-  twinfan: [['+15% damage', _dm(1.15)], ['4 shots in each fan', (d) => { d.n = 4; }], ['Adds fans to the left and right, 4 directions in total', (d) => { d.sides = true; }], ['+20% fire rate', _rt(1.2)], ['5 shots in every fan', (d) => { d.n = 5; }]],
-  sweep: [['+15% damage', _dm(1.15)], ['+15% fire rate', _rt(1.15)], ['Shots pierce 2 enemies', (d) => { d.pierceX = 2; }], ['+25% shot speed and range', (d) => { d.spd *= 1.25; d.range *= 1.25; }], ['Shots pierce 4 enemies and gain +10% damage per enemy pierced', (d) => { d.pierceX = 4; d.pierceAmp = 0.1; }]],
+  hammer: [['+25% shot speed and range', (d) => { d.spd *= 1.25; d.range *= 1.25; }], ['Pierces 4 enemies, and the slug is 25% wider', (d) => { d.pierceX = 4; d.size *= 1.25; }], ['+15% fire rate', _rt(1.15)], ['Pierces 5 enemies, +10% damage for each enemy it has already gone through', (d) => { d.pierceX = 5; d.pierceAmp = 0.1; }], ['Every 4th shot is a Mega Slug: double size and double damage', (d) => { d.mega = 4; }]],
+  twinbolt: [['Bolts are 20% bigger', (d) => { d.size = (d.size || 1) * 1.2; }], ['+15% fire rate', _rt(1.15)], ['Triple Bolt: 3 shots side by side', (d) => { d.twin = 3; }], ['+25% magazine and 25% faster reload', (d) => { d.mag *= 1.25; d.reload *= 0.75; }], ['Quad Bolt: 4 shots, and each one pierces 1 enemy', (d) => { d.twin = 4; d.pierceX = 1; }]],
+  zigzag: [['Bounces don’t lose speed, and +25% range', (d) => { d.range *= 1.25; }], ['4 bounces', (d) => { d.bounce = 4; }], ['+10% damage after each bounce', (d) => { d.bounceAmp = 0.1; }], ['5 bounces', (d) => { d.bounce = 5; }], ['Each bounce also throws off a small shard in the mirrored direction', (d) => { d.bounceShard = true; }]],
+  prism: [['Split shards deal 30% more', (d) => { d.shardDmg *= 1.3; }], ['Splits into 4 shards', (d) => { d.split = 4; }], ['Shards pierce 1 enemy', (d) => { d.shardPierce = 1; }], ['5 shards, and shards fly 20% farther', (d) => { d.split = 5; d.shardRange *= 1.2; }], ['Each shard splits once more into 2', (d) => { d.split2 = true; }]],
+  widefan: [['Fan spreads 15% wider and shots reach 20% farther', (d) => { d.arc *= 1.15; d.range *= 1.2; }], ['6 shots', (d) => { d.n = 6; }], ['+20% fire rate', _rt(1.2)], ['7 shots', (d) => { d.n = 7; }], ['The middle 3 shots pierce 1 enemy and deal +25% damage', (d) => { d.midBoost = true; }]],
+  twinfan: [['Fans reach 25% farther', (d) => { d.range *= 1.25; }], ['4 shots in each fan', (d) => { d.n = 4; }], ['Adds fans to the left and right, 4 directions in total', (d) => { d.sides = true; }], ['+20% fire rate', _rt(1.2)], ['5 shots in every fan', (d) => { d.n = 5; }]],
+  sweep: [['Needles are 20% faster and 30% bigger', (d) => { d.spd *= 1.2; d.size = (d.size || 1) * 1.3; }], ['+15% fire rate', _rt(1.15)], ['Shots pierce 2 enemies', (d) => { d.pierceX = 2; }], ['+25% shot speed and range', (d) => { d.spd *= 1.25; d.range *= 1.25; }], ['Shots pierce 4 enemies and gain +10% damage per enemy pierced', (d) => { d.pierceX = 4; d.pierceAmp = 0.1; }]],
   spinup: [['Spins up 25% faster', (d) => { d.spinUp = 1.25; }], ['Climbs up to 2.25x', (d) => { d.spinMax = 1.25; }], ['Keeps its spin for 1.5 s after you stop shooting', (d) => { d.spinHold = 1.5; }], ['Climbs up to 2.5x', (d) => { d.spinMax = 1.5; }], ['At full spin, shots are bigger and deal +30% damage', (d) => { d.spinBig = true; }]],
   burstfire: [['+15% damage', _dm(1.15)], ['2.5x damage to plates', (d) => { d.plateMul = 2.5; }], ['Bursts of 6', (d) => { d.burst = 6; }], ['3x damage to plates', (d) => { d.plateMul = 3; }], ['Breaking a plate makes that enemy take +25% damage for 3 s', (d) => { d.plateAmp = true; }]],
-  finisher: [['+15% damage', _dm(1.15)], ['Takes out enemies under 12%', (d) => { d.finisher = 0.12; }], ['The takeout also works on armoured enemies', (d) => { d.finArmour = true; }], ['Takes out enemies under 15%', (d) => { d.finisher = 0.15; }], ['A takeout refunds the shot and gives +30% fire rate for 2 s', (d) => { d.finRefund = true; }]],
-  marker: [['+15% damage', _dm(1.15)], ['Mark gives +30%', (d) => { d.markA = 0.3; }], ['Mark lasts 6 s', (d) => { d.markT = 6; }], ['Mark gives +35%', (d) => { d.markA = 0.35; }], ['When a marked enemy dies, the mark passes to the closest enemy', (d) => { d.markPass = true; }]],
-  longsight: [['+15% damage', _dm(1.15)], ['Pierces 5 enemies', (d) => { d.pierceX = 5; }], ['+10% damage for each enemy it passes', (d) => { d.pierceAmp = 0.1; }], ['Pierces 7 enemies, and the shot is 50% wider', (d) => { d.pierceX = 7; d.size *= 1.5; }], ['Every 3rd shot is a rail that crosses the whole map and goes through everything', (d) => { d.rail = 3; }]],
-  cluster: [['+15% damage', _dm(1.15)], ['4 blasts', (d) => { d.cluster = 4; }], ['Blasts are 25% bigger', (d) => { d.blast *= 1.25; }], ['5 blasts', (d) => { d.cluster = 5; }], ['Each blast splits once more into 2 mini blasts', (d) => { d.cluster2 = true; }]],
-  drill: [['+15% damage', _dm(1.15)], ['Goes through 4 enemies', (d) => { d.drill = 4; }], ['Blasts are 25% bigger', (d) => { d.blast *= 1.25; }], ['Goes through 5 enemies', (d) => { d.drill = 5; }], ['The last explosion is a big blast at double damage', (d) => { d.drillBig = true; }]],
-  warhead: [['+15% damage', _dm(1.15)], ['Blast is 20% bigger', (d) => { d.blast *= 1.2; }], ['+15% fire rate', _rt(1.15)], ['Blast is 20% bigger again', (d) => { d.blast *= 1.2; }], ['Leaves a burning crater for 3 s', (d) => { d.burnCrater = true; }]],
-  heavywave: [['+15% damage', _dm(1.15)], ['Hits 25% more often', (d) => { d.grind /= 1.25; }], ['Wave is 25% wider', (d) => { d.w0 *= 1.25; d.w1 *= 1.25; }], ['Travels 30% farther', (d) => { d.range *= 1.3; }], ['Enemies inside the wave are slowed by 30%', (d) => { d.waveSlow = 0.3; }]],
-  focuswave: [['+15% damage', _dm(1.15)], ['+15% fire rate', _rt(1.15)], ['1.5x damage to armour plates', (d) => { d.plateMul = 1.5; }], ['+25% range', (d) => { d.range *= 1.25; }], ['Fires two waves side by side', (d) => { d.twinWave = true; }]],
+  finisher: [['A takeout zaps nearby enemies for 20% damage', (d) => { d.finZap = 0.2; }], ['Takes out enemies under 12%', (d) => { d.finisher = 0.12; }], ['The takeout also works on armoured enemies', (d) => { d.finArmour = true; }], ['Takes out enemies under 15%', (d) => { d.finisher = 0.15; }], ['A takeout refunds the shot and gives +30% fire rate for 2 s', (d) => { d.finRefund = true; }]],
+  marker: [['Marked enemies are slowed by 15%', (d) => { d.markSlow = 0.15; }], ['Mark gives +30%', (d) => { d.markA = 0.3; }], ['Mark lasts 6 s', (d) => { d.markT = 6; }], ['Mark gives +35%', (d) => { d.markA = 0.35; }], ['When a marked enemy dies, the mark passes to the closest enemy', (d) => { d.markPass = true; }]],
+  longsight: [['+25% shot speed', (d) => { d.spd *= 1.25; }], ['Pierces 5 enemies', (d) => { d.pierceX = 5; }], ['+10% damage for each enemy it passes', (d) => { d.pierceAmp = 0.1; }], ['Pierces 7 enemies, and the shot is 50% wider', (d) => { d.pierceX = 7; d.size *= 1.5; }], ['Every 3rd shot is a rail that crosses the whole map and goes through everything', (d) => { d.rail = 3; }]],
+  cluster: [['Blasts deal 25% more', (d) => { d.dmg *= 1.25; }], ['4 blasts', (d) => { d.cluster = 4; }], ['Blasts are 25% bigger', (d) => { d.blast *= 1.25; }], ['5 blasts', (d) => { d.cluster = 5; }], ['Each blast splits once more into 2 mini blasts', (d) => { d.cluster2 = true; }]],
+  drill: [['Drills 30% faster', (d) => { d.spd *= 1.3; }], ['Goes through 4 enemies', (d) => { d.drill = 4; }], ['Blasts are 25% bigger', (d) => { d.blast *= 1.25; }], ['Goes through 5 enemies', (d) => { d.drill = 5; }], ['The last explosion is a big blast at double damage', (d) => { d.drillBig = true; }]],
+  warhead: [['Blast slows enemies 30% for 1 s', (d) => { d.blastSlow = 0.3; }], ['Blast is 20% bigger', (d) => { d.blast *= 1.2; }], ['+15% fire rate', _rt(1.15)], ['Blast is 20% bigger again', (d) => { d.blast *= 1.2; }], ['Leaves a burning crater for 3 s', (d) => { d.burnCrater = true; }]],
+  heavywave: [['Each grind hit deals 25% more', (d) => { d.dmg *= 1.25; }], ['Hits 25% more often', (d) => { d.grind /= 1.25; }], ['Wave is 25% wider', (d) => { d.w0 *= 1.25; d.w1 *= 1.25; }], ['Travels 30% farther', (d) => { d.range *= 1.3; }], ['Enemies inside the wave are slowed by 30%', (d) => { d.waveSlow = 0.3; }]],
+  focuswave: [['Wave travels 25% faster', (d) => { d.spd *= 1.25; }], ['+15% fire rate', _rt(1.15)], ['1.5x damage to armour plates', (d) => { d.plateMul = 1.5; }], ['+25% range', (d) => { d.range *= 1.25; }], ['Fires two waves side by side', (d) => { d.twinWave = true; }]],
   gatherwave: [['+15% base damage', _dm(1.15)], ['+25% per enemy passed', (d) => { d.gather = 0.25; }], ['Grows up to 2.5x', (d) => { d.gatherMax = 1.5; }], ['Gets wider as it gathers', (d) => { d.gatherWide = true; }], ['At full strength it bursts at the end of its range, dealing its stored damage in a blast', (d) => { d.gatherBurst = true; }]],
-  wideflame: [['+15% damage', _dm(1.15)], ['Cone is 20% wider', (d) => { d.cone *= 1.2; }], ['Burn lasts 1 s longer', (d) => { d.burn += 1; }], ['Cone is 20% wider again', (d) => { d.cone *= 1.2; }], ['Burning enemies spread the burn to enemies touching them', (d) => { d.burnSpread = true; }]],
-  blueflame: [['+15% damage', _dm(1.15)], ['Melts plates 25% faster', (d) => { d.plateMul = 2.5; }], ['+20% range', (d) => { d.range *= 1.2; }], ['Melts plates 50% faster', (d) => { d.plateMul = 3; }], ['A melted plate bursts and burns enemies around it', (d) => { d.plateBurst = true; }]],
-  puddles: [['+15% damage', _dm(1.15)], ['Trail lasts 50% longer', (d) => { d.trail = Object.assign({}, d.trail, { life: d.trail.life * 1.5 }); }], ['Trail is 30% wider', (d) => { d.trail = Object.assign({}, d.trail, { r: d.trail.r * 1.3 }); }], ['Trail slows enemies by 20%', (d) => { d.trail = Object.assign({}, d.trail, { slow: 0.2 }); }], ['Trail damage doubles', (d) => { d.trail = Object.assign({}, d.trail, { dps: d.trail.dps * 2 }); }]],
-  firepulse: [['+15% damage', _dm(1.15)], ['Ring reaches 20% farther', (d) => { d.range *= 1.2; }], ['Burn deals 50% more', (d) => { d.burnDps *= 1.5; }], ['+20% pulse rate', _rt(1.2)], ['Fires two rings back to back', (d) => { d.doubleRing = true; }]],
-  heavypellets: [['+15% damage', _dm(1.15)], ['7 pellets', (d) => { d.n = 7; }], ['Pellets pierce 1 enemy', (d) => { d.pierceX = 1; }], ['8 pellets', (d) => { d.n = 8; }], ['Pellets bounce off walls once', (d) => { d.bounce = 1; }]],
-  spiral: [['+15% damage', _dm(1.15)], ['12 pellets', (d) => { d.n = 12; }], ['Two spirals turning opposite ways', (d) => { d.spiralTwin = true; }], ['14 pellets', (d) => { d.n = 14; }], ['The spiral fires twice per burst', (d) => { d.spiralDouble = true; }]],
+  wideflame: [['+15% flame range', (d) => { d.range *= 1.15; }], ['Cone is 20% wider', (d) => { d.cone *= 1.2; }], ['Burn lasts 1 s longer', (d) => { d.burn += 1; }], ['Cone is 20% wider again', (d) => { d.cone *= 1.2; }], ['Burning enemies spread the burn to enemies touching them', (d) => { d.burnSpread = true; }]],
+  blueflame: [['Burn lasts 1 s longer', (d) => { d.burn += 1; }], ['Melts plates 25% faster', (d) => { d.plateMul = 2.5; }], ['+20% range', (d) => { d.range *= 1.2; }], ['Melts plates 50% faster', (d) => { d.plateMul = 3; }], ['A melted plate bursts and burns enemies around it', (d) => { d.plateBurst = true; }]],
+  puddles: [['Drops patches twice as often', (d) => { d.trail = Object.assign({}, d.trail, { drop: 0.5 }); }], ['Trail lasts 50% longer', (d) => { d.trail = Object.assign({}, d.trail, { life: d.trail.life * 1.5 }); }], ['Trail is 30% wider', (d) => { d.trail = Object.assign({}, d.trail, { r: d.trail.r * 1.3 }); }], ['Trail slows enemies by 20%', (d) => { d.trail = Object.assign({}, d.trail, { slow: 0.2 }); }], ['Trail damage doubles', (d) => { d.trail = Object.assign({}, d.trail, { dps: d.trail.dps * 2 }); }]],
+  firepulse: [['Burn lasts 1 s longer', (d) => { d.burn += 1; }], ['Ring reaches 20% farther', (d) => { d.range *= 1.2; }], ['Burn deals 50% more', (d) => { d.burnDps *= 1.5; }], ['+20% pulse rate', _rt(1.2)], ['Fires two rings back to back', (d) => { d.doubleRing = true; }]],
+  heavypellets: [['Pellets fly 25% farther', (d) => { d.range *= 1.25; }], ['7 pellets', (d) => { d.n = 7; }], ['Pellets pierce 1 enemy', (d) => { d.pierceX = 1; }], ['8 pellets', (d) => { d.n = 8; }], ['Pellets bounce off walls once', (d) => { d.bounce = 1; }]],
+  spiral: [['Spiral spins 25% faster', (d) => { d.spiralSpd = 1.25; }], ['12 pellets', (d) => { d.n = 12; }], ['Two spirals turning opposite ways', (d) => { d.spiralTwin = true; }], ['14 pellets', (d) => { d.n = 14; }], ['The spiral fires twice per burst', (d) => { d.spiralDouble = true; }]],
   deepfreeze: [['Freeze lasts 1.25 s', (d) => { d.freezeT = 1.25; }], ['Frozen enemies take 60% more damage', (d) => { d.frzAmp = 0.6; }], ['Pulse reaches 25% farther', (d) => { d.range *= 1.25; }], ['Frozen enemies take 75% more damage', (d) => { d.frzAmp = 0.75; }], ['Frozen enemies shatter when killed, hitting enemies around them', (d) => { d.shatter = true; }]],
   widechill: [['Aura is 15% bigger', (d) => { d.range *= 1.15; }], ['Slow goes to 35%', (d) => { d.slow = 0.35; }], ['Aura deals 5 damage a second', (d) => { d.auraDps = 5; }], ['Slow goes to 40%', (d) => { d.slow = 0.4; }], ['Enemies that stay in the aura for 3 s freeze for 1 s', (d) => { d.auraFreeze = true; }]],
   hail: [['10 shards', (d) => { d.hail = 10; }], ['Shards deal +25% damage', (d) => { d.shardDmg *= 1.25; }], ['Shards pierce 1 enemy', (d) => { d.shardPierce = 1; }], ['12 shards', (d) => { d.hail = 12; }], ['Shards freeze for 0.5 s on hit', (d) => { d.shardFreeze = 0.5; }]],
-  storm: [['6 jumps', (d) => { d.jumps = 6; }], ['+15% damage', _dm(1.15)], ['Jump range is 25% longer', (d) => { d.jumpR *= 1.25; }], ['8 jumps', (d) => { d.jumps = 8; }], ['The last link forks into 2 more arcs', (d) => { d.fork = 2; }]],
-  overload: [['+15% damage', _dm(1.15)], ['Each jump hits 30% harder', (d) => { d.jumpAmp = 0.3; }], ['+1 jump', (d) => { d.jumps += 1; }], ['Each jump hits 35% harder', (d) => { d.jumpAmp = 0.35; }], ['The last link explodes, hitting enemies around it', (d) => { d.endBlast = 60; }]],
-  static: [['Zaps 4 enemies', (d) => { d.zaps = 4; }], ['+15% damage', _dm(1.15)], ['Field reaches 20% farther', (d) => { d.range *= 1.2; }], ['Zaps 5 enemies', (d) => { d.zaps = 5; }], ['Zapped enemies are slowed by 20% for 1 s', (d) => { d.zapSlow = 0.2; }]],
+  storm: [['6 jumps', (d) => { d.jumps = 6; }], ['+20% zap rate', _rt(1.2)], ['Jump range is 25% longer', (d) => { d.jumpR *= 1.25; }], ['8 jumps', (d) => { d.jumps = 8; }], ['The last link forks into 2 more arcs', (d) => { d.fork = 2; }]],
+  overload: [['Jump range +20%', (d) => { d.jumpR *= 1.2; }], ['Each jump hits 30% harder', (d) => { d.jumpAmp = 0.3; }], ['+1 jump', (d) => { d.jumps += 1; }], ['Each jump hits 35% harder', (d) => { d.jumpAmp = 0.35; }], ['The last link explodes, hitting enemies around it', (d) => { d.endBlast = 60; }]],
+  static: [['Zaps 4 enemies', (d) => { d.zaps = 4; }], ['+20% zap rate', _rt(1.2)], ['Field reaches 20% farther', (d) => { d.range *= 1.2; }], ['Zaps 5 enemies', (d) => { d.zaps = 5; }], ['Zapped enemies are slowed by 20% for 1 s', (d) => { d.zapSlow = 0.2; }]],
 };
 
 /* ---------- levelled upgrades ---------- */
@@ -2592,7 +2592,9 @@ function onBoltHit(b, e) {
   }
   hurt(e, dmg, b);
   if (took && b.finRefund && b.w) { b.w.ammo = Math.min(magOf(weaponDef(b.w)), b.w.ammo + 1); b.w.finT = GS.t + 2; }
+  if (took && b.finZap) { const zp = []; SH.query(e.x, e.y, 70, (o) => { if (o !== e && !o.dead && zp.length < 3 && Math.hypot(o.x - e.x, o.y - e.y) <= 70 + o.r) zp.push(o); }); for (const o of zp) { hurt(o, (b.dmg0 || b.dmg) * b.finZap, {}); FX.push({ type: 'zap', pts: [[e.x, e.y], [o.x, o.y]], col: b.col, t: 0, life: 0.16 }); } }
   if (b.marker) { for (const o of EN) if (o.markT > 0) o.markT = 0; e.markT = b.markT || 4; e.markA = b.markA || 0.25; e.markDur = e.markT; e.markPass = !!b.markPass; }
+  if (b.marker && b.markSlow) applySlow(e, b.markSlow, b.markT || 4);
   if (b.slow) applySlow(e, b.slow, b.slowT || 1);
   if (b.freezeHit) applyFreeze(e, b.freezeHit);
   if (b.waveSlow) applySlow(e, b.waveSlow, 0.35);
@@ -2635,6 +2637,7 @@ function explode(b, x, y) {
   else { areaHit(x, y, r, b.dmg, b); FX.push({ type: 'blast', x, y, r, col: b.col, t: 0, life: 0.32 }); }
   if (b.patch) addZone(x, y, r * 0.8, 2, b.patch * b.scale, 0, 'rgba(255,170,110,0.16)');
   if (b.crater) addZone(x, y, r, 3, 0, 0.3, 'rgba(190,170,255,0.14)');
+  if (b.blastSlow) SH.query(x, y, r, (e) => { if (!e.dead) applySlow(e, b.blastSlow, 1); });
   if (b.burnCrater) addZone(x, y, r * 0.8, 3, b.dmg * 0.3 * GS.stats.burnMul, 0, 'rgba(255,150,80,0.16)');
   sfx('boom');
 }
@@ -2651,7 +2654,7 @@ function updateZones(dt) {
 const TRAIL_Z = new Map();
 function dropTrail(w, d) {
   const T = d.trail, last = TRAIL_Z.get(w);
-  if (last && !last.dead && Math.hypot(P.x - last.x, P.y - last.y) < T.r * 0.8) { last.t = Math.min(last.t, 0.2); return; }
+  if (last && !last.dead && Math.hypot(P.x - last.x, P.y - last.y) < T.r * 0.8 * (T.drop || 1)) { last.t = Math.min(last.t, 0.2); return; }
   const z = { x: P.x, y: P.y, r: T.r, t: 0, life: T.life, dps: T.dps * (d.dmg / 5) * GS.stats.dmgMul * GS.stats.burnMul, slow: T.slow, col: 'rgba(255,140,70,0.2)' };
   ZONES.push(z); TRAIL_Z.set(w, z);
 }
@@ -2709,7 +2712,7 @@ function fireWeapon(w, d, a, tgt, echo) {
     case 'bolt': {
       const ang = a;
       if (d.twin) { const n = d.twin === true ? 2 : d.twin, sp = n === 2 ? 14 : 11; for (let i = 0; i < n; i++) { const off = (i - (n - 1) / 2) * sp, b = B(ang); b.x += -Math.sin(a) * off; b.y += Math.cos(a) * off; } break; }
-      const ex = { zig: d.zig, finisher: d.finisher, finArmour: d.finArmour, finRefund: d.finRefund, marker: d.marker, markA: d.markA, markT: d.markT, markPass: d.markPass, split: d.split, shardDmg: d.shardDmg, shardRange: d.shardRange, shardPierce: d.shardPierce, split2: d.split2, long: d.long };
+      const ex = { zig: d.zig, finisher: d.finisher, finArmour: d.finArmour, finRefund: d.finRefund, finZap: d.finZap, marker: d.marker, markSlow: d.markSlow, markA: d.markA, markT: d.markT, markPass: d.markPass, split: d.split, shardDmg: d.shardDmg, shardRange: d.shardRange, shardPierce: d.shardPierce, split2: d.split2, long: d.long };
       let k = 1;
       if (d.mega && w.shotN % d.mega === d.mega - 1) { ex.r = 8 * (d.size || 1); k = 2; }
       if (d.rail && w.shotN % d.rail === d.rail - 1) { ex.range = 4000; ex.pierce = 99999; ex.ghost = true; ex.r = 5.2 * (d.size || 1); ex.col = '#ffffff'; ex.spd = spd * 1.6; }
@@ -2722,7 +2725,7 @@ function fireWeapon(w, d, a, tgt, echo) {
       for (const off of dirs) for (let i = 0; i < n; i++) { const da = n > 1 ? (i / (n - 1) - 0.5) * d.arc : 0, mid = d.midBoost && Math.abs(i - (n - 1) / 2) <= 1; const b = B(a + off + da, mid ? { pierce: pierce + 1 } : null); if (mid) { b.dmg *= 1.25; b.dmg0 = b.dmg; } }
       break;
     }
-    case 'rocket': { const [dm] = rollDmg(d.dmg, scale); const b = bolt({ x: o.x, y: o.y, a, spd, dmg: dm, range, r: 5, col, blast: d.blast, cluster: d.cluster, cluster2: d.cluster2, burnCrater: d.burnCrater, rocket: true, scale });
+    case 'rocket': { const [dm] = rollDmg(d.dmg, scale); const b = bolt({ x: o.x, y: o.y, a, spd, dmg: dm, range, r: 5, col, blast: d.blast, cluster: d.cluster, cluster2: d.cluster2, burnCrater: d.burnCrater, blastSlow: d.blastSlow, rocket: true, scale });
       if (d.drill) { b.drillN = d.drill; b.drillBig = d.drillBig; } break; }
     case 'wave': {
       for (const off of d.twinWave ? [-16, 16] : [0]) {
@@ -2734,7 +2737,7 @@ function fireWeapon(w, d, a, tgt, echo) {
     }
     case 'ring': {
       const n = d.n, off = Math.random() * TAU;
-      const shoot = () => { for (let i = 0; i < n; i++) { B(off + i / n * TAU, { spiral: d.spiral ? 2.4 : 0 }); if (d.spiralTwin) B(off + (i + 0.5) / n * TAU, { spiral: -2.4 }); } };
+      const shoot = () => { for (let i = 0; i < n; i++) { B(off + i / n * TAU, { spiral: d.spiral ? 2.4 * (d.spiralSpd || 1) : 0 }); if (d.spiralTwin) B(off + (i + 0.5) / n * TAU, { spiral: -2.4 * (d.spiralSpd || 1) }); } };
       shoot(); if (d.spiralDouble) setTimeoutGame(shoot, 0.15);
       break;
     }
