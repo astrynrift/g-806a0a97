@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta name="robots" content="noindex,nofollow">
+<head><meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1617,7 +1616,7 @@ const CRAFTS = {
   twinfan: { from: 'spread', name: 'Twin Fan', price: 400, desc: 'A fan in front and one behind, 7 damage each', dmg: 7, rate: 1.5, back: true },
   sweep: { from: 'rapid', name: 'Needle Stream', price: 350, desc: 'A faster stream; shots pierce 1 enemy, 4 damage at 6.75/s', dmg: 4, rate: 6.75, pierceX: 1 },
   spinup: { from: 'rapid', name: 'Spin-Up', price: 400, desc: 'Fire rate climbs up to double while you keep shooting', dmg: 3.5, reload: 2, spin: true, spinMax: 1, spinUp: 1, spinHold: 0 },
-  burstfire: { from: 'rapid', name: 'Armour Breaker', price: 380, desc: 'Bursts of 4 that ignore enemy armour', dmg: 5, rate: 0.975, burst: 4, ignoreArmour: true },
+  burstfire: { from: 'rapid', name: 'Shell Breaker', price: 380, desc: 'Bursts of 4 that ignore enemy toughness', dmg: 5, rate: 0.975, burst: 4, ignoreArmour: true },
   finisher: { from: 'sniper', name: 'Finisher', price: 500, desc: 'Hits harder, and takes out a normal enemy under 10% health', dmg: 52, finisher: 0.1 },
   marker: { from: 'sniper', name: 'Marker Shot', price: 450, desc: 'The marked enemy takes 25% more damage from everything for 4 s', dmg: 48, marker: true, markA: 0.25, markT: 4 },
   longsight: { from: 'sniper', name: 'Piercer', price: 450, desc: 'Pierces 4 enemies in its path, 46 damage', dmg: 46, range: RANGE.extreme, pierceX: 4 },
@@ -1628,7 +1627,7 @@ const CRAFTS = {
   focuswave: { from: 'wave', name: 'Focused Wave', price: 450, desc: 'Stays thin, hits harder (26), reaches farther', dmg: 26, rate: 1.2, mag: 12, range: RANGE.long, w0: 24, w1: 24 },
   gatherwave: { from: 'wave', name: 'Gathering Wave', price: 420, desc: '+20% per enemy it passes, up to double, glowing as it grows', dmg: 14, gather: 0.2, gatherMax: 1 },
   wideflame: { from: 'flame', name: 'Wide Flames', price: 400, desc: 'A wider cone that burns longer and hotter', dmg: 5, cone: 0.8, burn: 3 },
-  blueflame: { from: 'flame', name: 'Blue Flame', price: 450, desc: 'A hotter blue flame whose burns ignore armour', dmg: 5, cone: 0.25, range: RANGE.med, col: '#7fb6ff', ignoreArmour: true },
+  blueflame: { from: 'flame', name: 'Blue Flame', price: 450, desc: 'A hotter blue flame whose burns ignore toughness', dmg: 5, cone: 0.25, range: RANGE.med, col: '#7fb6ff', ignoreArmour: true },
   puddles: { from: 'flame', name: 'Fire Trail', price: 420, desc: 'You leave burning ground behind you while firing', dmg: 5, trail: { r: 22, life: 2, dps: 10, slow: 0 } },
   firepulse: { from: 'pellet', name: 'Fire Pulse', price: 500, desc: 'A ring of fire that burns everything it touches', type: 'pulse', dmg: 50, rate: 0.5, mag: 8, burnDps: 8, burn: 2, col: '#ff9a5a' },
   heavypellets: { from: 'pellet', name: 'Heavy Pellets', price: 400, desc: '6 bigger pellets of 10', n: 6, dmg: 10, size: 1.5 },
@@ -1686,15 +1685,15 @@ const CRAFT_TIERS = {
   twinfan: [['Fans reach 25% farther', (d) => { d.range *= 1.25; }], ['4 shots in each fan', (d) => { d.n = 4; }], ['Adds fans to the left and right, 4 directions in total', (d) => { d.sides = true; }], ['+20% fire rate', _rt(1.2)], ['5 shots in every fan', (d) => { d.n = 5; }]],
   sweep: [['Needles are 20% faster and 30% bigger', (d) => { d.spd *= 1.2; d.size = (d.size || 1) * 1.3; }], ['+15% fire rate', _rt(1.15)], ['Shots pierce 2 enemies', (d) => { d.pierceX = 2; }], ['+25% shot speed and range', (d) => { d.spd *= 1.25; d.range *= 1.25; }], ['Shots pierce 4 enemies and gain +10% damage per enemy pierced', (d) => { d.pierceX = 4; d.pierceAmp = 0.1; }]],
   spinup: [['Spins up 25% faster', (d) => { d.spinUp = 1.25; }], ['Climbs up to 2.25x', (d) => { d.spinMax = 1.25; }], ['Keeps its spin for 1.5 s after you stop shooting', (d) => { d.spinHold = 1.5; }], ['Climbs up to 2.5x', (d) => { d.spinMax = 1.5; }], ['At full spin, shots are bigger and deal +30% damage', (d) => { d.spinBig = true; }]],
-  burstfire: [['Bursts of 5', (d) => { d.burst = 5; }], ['+20% damage to armoured enemies', (d) => { d.armourBonus = 0.2; }], ['Bursts of 6', (d) => { d.burst = 6; }], ['+40% damage to armoured enemies', (d) => { d.armourBonus = 0.4; }], ['Hits make that enemy take +25% damage from everything for 3 s', (d) => { d.hitAmp = true; }]],
-  finisher: [['A takeout zaps nearby enemies for 20% damage', (d) => { d.finZap = 0.2; }], ['Takes out enemies under 12%', (d) => { d.finisher = 0.12; }], ['The takeout also works on armoured enemies', (d) => { d.finArmour = true; }], ['Takes out enemies under 15%', (d) => { d.finisher = 0.15; }], ['A takeout refunds the shot and gives +30% fire rate for 2 s', (d) => { d.finRefund = true; }]],
+  burstfire: [['Bursts of 5', (d) => { d.burst = 5; }], ['+20% damage to tough enemies', (d) => { d.armourBonus = 0.2; }], ['Bursts of 6', (d) => { d.burst = 6; }], ['+40% damage to tough enemies', (d) => { d.armourBonus = 0.4; }], ['Hits make that enemy take +25% damage from everything for 3 s', (d) => { d.hitAmp = true; }]],
+  finisher: [['A takeout zaps nearby enemies for 20% damage', (d) => { d.finZap = 0.2; }], ['Takes out enemies under 12%', (d) => { d.finisher = 0.12; }], ['The takeout also works on tough enemies', (d) => { d.finArmour = true; }], ['Takes out enemies under 15%', (d) => { d.finisher = 0.15; }], ['A takeout refunds the shot and gives +30% fire rate for 2 s', (d) => { d.finRefund = true; }]],
   marker: [['Marked enemies are slowed by 15%', (d) => { d.markSlow = 0.15; }], ['Mark gives +30%', (d) => { d.markA = 0.3; }], ['Mark lasts 6 s', (d) => { d.markT = 6; }], ['Mark gives +35%', (d) => { d.markA = 0.35; }], ['When a marked enemy dies, the mark passes to the closest enemy', (d) => { d.markPass = true; }]],
   longsight: [['+25% shot speed', (d) => { d.spd *= 1.25; }], ['Pierces 5 enemies', (d) => { d.pierceX = 5; }], ['+10% damage for each enemy it passes', (d) => { d.pierceAmp = 0.1; }], ['Pierces 7 enemies, and the shot is 50% wider', (d) => { d.pierceX = 7; d.size *= 1.5; }], ['Every 3rd shot is a rail that crosses the whole map and goes through everything', (d) => { d.rail = 3; }]],
   cluster: [['Blasts deal 25% more', (d) => { d.dmg *= 1.25; }], ['4 blasts', (d) => { d.cluster = 4; }], ['Blasts are 25% bigger', (d) => { d.blast *= 1.25; }], ['5 blasts', (d) => { d.cluster = 5; }], ['Each blast splits once more into 2 mini blasts', (d) => { d.cluster2 = true; }]],
   drill: [['Drills 30% faster', (d) => { d.spd *= 1.3; }], ['Goes through 4 enemies', (d) => { d.drill = 4; }], ['Blasts are 25% bigger', (d) => { d.blast *= 1.25; }], ['Goes through 5 enemies', (d) => { d.drill = 5; }], ['The last explosion is a big blast at double damage', (d) => { d.drillBig = true; }]],
   warhead: [['Blast slows enemies 30% for 1 s', (d) => { d.blastSlow = 0.3; }], ['Blast is 20% bigger', (d) => { d.blast *= 1.2; }], ['+15% fire rate', _rt(1.15)], ['Blast is 20% bigger again', (d) => { d.blast *= 1.2; }], ['Leaves a burning crater for 3 s', (d) => { d.burnCrater = true; }]],
   heavywave: [['Each grind hit deals 25% more', (d) => { d.dmg *= 1.25; }], ['Hits 25% more often', (d) => { d.grind /= 1.25; }], ['Wave is 25% wider', (d) => { d.w0 *= 1.25; d.w1 *= 1.25; }], ['Travels 30% farther', (d) => { d.range *= 1.3; }], ['Enemies inside the wave are slowed by 30%', (d) => { d.waveSlow = 0.3; }]],
-  focuswave: [['Wave travels 25% faster', (d) => { d.spd *= 1.25; }], ['+15% fire rate', _rt(1.15)], ['1.5x damage to armoured enemies', (d) => { d.armourBonus = 0.5; }], ['+25% range', (d) => { d.range *= 1.25; }], ['Fires two waves side by side', (d) => { d.twinWave = true; }]],
+  focuswave: [['Wave travels 25% faster', (d) => { d.spd *= 1.25; }], ['+15% fire rate', _rt(1.15)], ['1.5x damage to tough enemies', (d) => { d.armourBonus = 0.5; }], ['+25% range', (d) => { d.range *= 1.25; }], ['Fires two waves side by side', (d) => { d.twinWave = true; }]],
   gatherwave: [['+15% base damage', _dm(1.15)], ['+25% per enemy passed', (d) => { d.gather = 0.25; }], ['Grows up to 2.5x', (d) => { d.gatherMax = 1.5; }], ['Gets wider as it gathers', (d) => { d.gatherWide = true; }], ['At full strength it bursts at the end of its range, dealing its stored damage in a blast', (d) => { d.gatherBurst = true; }]],
   wideflame: [['+15% flame range', (d) => { d.range *= 1.15; }], ['Cone is 20% wider', (d) => { d.cone *= 1.2; }], ['Burn lasts 1 s longer', (d) => { d.burn += 1; }], ['Cone is 20% wider again', (d) => { d.cone *= 1.2; }], ['Burning enemies spread the burn to enemies touching them', (d) => { d.burnSpread = true; }]],
   blueflame: [['Burn lasts 1 s longer', (d) => { d.burn += 1; }], ['+25% burn damage', (d) => { d.burnBonus = 0.25; }], ['+20% range', (d) => { d.range *= 1.2; }], ['+50% burn damage', (d) => { d.burnBonus = 0.5; }], ['Burning enemies take +20% damage from everything', (d) => { d.blueVuln = true; }]],
@@ -2070,7 +2069,7 @@ function startWave(w) {
   if (isSovWave(w)) { toastBig('Sovereign approaching', SOV.cols[(w / 20 - 1) % SOV.cols.length]); sfx('boss'); }
   else if (isBossWave(w)) { toastBig('Boss wave', BOSS.col); sfx('boss'); }
   rsCapture();   // Save & Quit snapshot: the run as this wave begins
-  if (w >= 20 && (w - 20) % 10 === 0) toast('Enemy armour +' + Math.round(waveArmour(w) * 100) + '%');
+  if (w >= 20 && (w - 20) % 10 === 0) toast('Enemy toughness +' + Math.round(waveArmour(w) * 100) + '%');
 }
 function pickSpawnCell() {
   const D = WG.dist, minD = 400 / WG.C * 10, maxD = 1000 / WG.C * 10;
@@ -3620,7 +3619,7 @@ function bodyHtml(st) {
     return h;
   }
   if (k === 'forge') {
-    const sc = mountScale(); let h = head('Watchtower mounts', (GS.mounts.filter(Boolean).length) + ' / 2 towers' + (sc > 1 ? ' · armour bonus ×' + fnum(sc) : ''));
+    const sc = mountScale(); let h = head('Watchtower mounts', (GS.mounts.filter(Boolean).length) + ' / 2 towers' + (sc > 1 ? ' · toughness bonus ×' + fnum(sc) : ''));
     for (const id in MOUNTS) {
       const d = MOUNTS[id], own = GS.mounts.find((m) => m && m.id === id), dd = own ? mountDef(own) : d, slot = own ? GS.mounts.indexOf(own) + 1 : 0;
       h += row({ id: 'm' + id, icon: d.icon, name: dd.name, tag: own ? 'Tower ' + (slot === 1 ? 'West' : 'East') : '', desc: esc(dd.desc), fx: 'reach ' + fnum(dd.reach) + '× tower reach', cls: own ? 'running' : '',
@@ -3765,7 +3764,7 @@ const ROMAN = (n) => { const r = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1,
 
 /* ----- settings ----- */
 const setEl = $('#settings');
-const armourTxt = () => { const a = waveArmour(GS.wave); return a > 0 ? '  \u00b7  Armour +' + Math.round(a * 100) + '%' : ''; };
+const armourTxt = () => { const a = waveArmour(GS.wave); return a > 0 ? '  \u00b7  Toughness +' + Math.round(a * 100) + '%' : ''; };
 function renderSettings() {
   setEl.innerHTML = '<h3>Settings</h3>' + tgl('pauseShop', 'Pause while shopping', 'Opening a station freezes the game') + tgl('sound', 'Sound', 'Quiet, synthesized effects') + tgl('music', 'Music', 'Calm synth that follows the waves') +
     '<div class="srow vol"><span>Effects volume</span><input type="range" id="sfxVol" min="0" max="100" step="1" value="' + Math.round((SAVE.sfxVol == null ? 0.6 : SAVE.sfxVol) * 100) + '"></div>' +
@@ -3789,7 +3788,7 @@ function showMenu(kind) {
       '<button class="go" data-m="play">Play again</button><div class="mfoot">Cores and Research carry over to every run.</div></div>';
   } else {
     const rs = rsRead();
-    menuEl.innerHTML = '<div class="mcard"><div class="orb"></div><div class="mt">GLOW</div><div class="msub">Hold the station. Waves get heavier, then armoured.</div><div class="mstats">' + stat(SAVE.best, 'best wave') + stat(fmtN(SAVE.cores), 'Cores') + '</div>' +
+    menuEl.innerHTML = '<div class="mcard"><div class="orb"></div><div class="mt">GLOW</div><div class="msub">Hold the station. Waves get heavier, then tougher.</div><div class="mstats">' + stat(SAVE.best, 'best wave') + stat(fmtN(SAVE.cores), 'Cores') + '</div>' +
       (rs ? '<button class="go" data-m="continue">Continue · Wave ' + Math.max(1, rs.gs.wave) + '</button><button class="go alt" data-m="new">New Run</button>' : '<button class="go" data-m="play">Play</button>') +
       '<div class="mfoot">WASD or arrows to move · drag with your left thumb on a phone · weapons fire on their own · walk onto a station to shop</div></div>';
   }
