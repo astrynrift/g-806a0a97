@@ -1617,7 +1617,7 @@ const CRAFTS = {
   twinfan: { from: 'spread', name: 'Twin Fan', price: 400, desc: 'A fan in front and one behind, 7 damage each', dmg: 7, rate: 1.5, back: true },
   sweep: { from: 'rapid', name: 'Needle Stream', price: 350, desc: 'A faster stream; shots pierce 1 enemy, 4 damage at 6.75/s', dmg: 4, rate: 6.75, pierceX: 1 },
   spinup: { from: 'rapid', name: 'Spin-Up', price: 400, desc: 'Fire rate climbs up to double while you keep shooting', dmg: 3.5, reload: 2, spin: true, spinMax: 1, spinUp: 1, spinHold: 0 },
-  burstfire: { from: 'rapid', name: 'Plate Breaker', price: 380, desc: 'Bursts of 5 that deal double damage to armour plates', dmg: 5, rate: 0.975, burst: 5, plateMul: 2 },
+  burstfire: { from: 'rapid', name: 'Plate Breaker', price: 380, desc: 'Bursts of 4 that deal double damage to armour plates', dmg: 5, rate: 0.975, burst: 4, plateMul: 2 },
   finisher: { from: 'sniper', name: 'Finisher', price: 500, desc: 'Hits harder, and takes out a normal enemy under 10% health', dmg: 52, finisher: 0.1 },
   marker: { from: 'sniper', name: 'Marker Shot', price: 450, desc: 'The marked enemy takes 25% more damage from everything for 4 s', dmg: 48, marker: true, markA: 0.25, markT: 4 },
   longsight: { from: 'sniper', name: 'Piercer', price: 450, desc: 'Pierces 4 enemies in its path, 46 damage', dmg: 46, range: RANGE.extreme, pierceX: 4 },
@@ -1686,7 +1686,7 @@ const CRAFT_TIERS = {
   twinfan: [['Fans reach 25% farther', (d) => { d.range *= 1.25; }], ['4 shots in each fan', (d) => { d.n = 4; }], ['Adds fans to the left and right, 4 directions in total', (d) => { d.sides = true; }], ['+20% fire rate', _rt(1.2)], ['5 shots in every fan', (d) => { d.n = 5; }]],
   sweep: [['Needles are 20% faster and 30% bigger', (d) => { d.spd *= 1.2; d.size = (d.size || 1) * 1.3; }], ['+15% fire rate', _rt(1.15)], ['Shots pierce 2 enemies', (d) => { d.pierceX = 2; }], ['+25% shot speed and range', (d) => { d.spd *= 1.25; d.range *= 1.25; }], ['Shots pierce 4 enemies and gain +10% damage per enemy pierced', (d) => { d.pierceX = 4; d.pierceAmp = 0.1; }]],
   spinup: [['Spins up 25% faster', (d) => { d.spinUp = 1.25; }], ['Climbs up to 2.25x', (d) => { d.spinMax = 1.25; }], ['Keeps its spin for 1.5 s after you stop shooting', (d) => { d.spinHold = 1.5; }], ['Climbs up to 2.5x', (d) => { d.spinMax = 1.5; }], ['At full spin, shots are bigger and deal +30% damage', (d) => { d.spinBig = true; }]],
-  burstfire: [['+15% damage', _dm(1.15)], ['2.5x damage to plates', (d) => { d.plateMul = 2.5; }], ['Bursts of 6', (d) => { d.burst = 6; }], ['3x damage to plates', (d) => { d.plateMul = 3; }], ['Breaking a plate makes that enemy take +25% damage for 3 s', (d) => { d.plateAmp = true; }]],
+  burstfire: [['Bursts of 5', (d) => { d.burst = 5; }], ['2.5x damage to plates', (d) => { d.plateMul = 2.5; }], ['Bursts of 6', (d) => { d.burst = 6; }], ['3x damage to plates', (d) => { d.plateMul = 3; }], ['Breaking a plate makes that enemy take +25% damage for 3 s', (d) => { d.plateAmp = true; }]],
   finisher: [['A takeout zaps nearby enemies for 20% damage', (d) => { d.finZap = 0.2; }], ['Takes out enemies under 12%', (d) => { d.finisher = 0.12; }], ['The takeout also works on armoured enemies', (d) => { d.finArmour = true; }], ['Takes out enemies under 15%', (d) => { d.finisher = 0.15; }], ['A takeout refunds the shot and gives +30% fire rate for 2 s', (d) => { d.finRefund = true; }]],
   marker: [['Marked enemies are slowed by 15%', (d) => { d.markSlow = 0.15; }], ['Mark gives +30%', (d) => { d.markA = 0.3; }], ['Mark lasts 6 s', (d) => { d.markT = 6; }], ['Mark gives +35%', (d) => { d.markA = 0.35; }], ['When a marked enemy dies, the mark passes to the closest enemy', (d) => { d.markPass = true; }]],
   longsight: [['+25% shot speed', (d) => { d.spd *= 1.25; }], ['Pierces 5 enemies', (d) => { d.pierceX = 5; }], ['+10% damage for each enemy it passes', (d) => { d.pierceAmp = 0.1; }], ['Pierces 7 enemies, and the shot is 50% wider', (d) => { d.pierceX = 7; d.size *= 1.5; }], ['Every 3rd shot is a rail that crosses the whole map and goes through everything', (d) => { d.rail = 3; }]],
@@ -2604,9 +2604,9 @@ function onBoltHit(b, e) {
   if (b.burn) applyBurn(e, b.burn, b.burnDps || 4);
   if (b.cloud) addZone(e.x, e.y, 46, 2, 0, 0.2, 'rgba(160,150,150,0.22)');
   if (b.split && !b.child) {
-    b.dead = true; const a0 = Math.atan2(b.vy, b.vx), n = b.split;
-    for (let i = 0; i < n; i++) { const da = n > 1 ? (i / (n - 1) - 0.5) * 1.0 : 0; const c = bolt({ x: e.x, y: e.y, a: a0 + da, spd: Math.hypot(b.vx, b.vy) * 0.9, dmg: (b.shardDmg || 4) * (b.scale || GS.stats.dmgMul), range: b.range * (b.shardRange || 0.5), r: 3, col: b.col, child: true, pierce: GS.stats.pierce + (b.shardPierce || 0), split2: b.split2, scale: b.scale }); c.hit = new Set([e]); }
-    return;
+    const a0 = Math.atan2(b.vy, b.vx), n = b.split;
+    for (let i = 0; i < n; i++) { const da = n > 1 ? (i / (n - 1) - 0.5) * 1.0 : 0; const c = bolt({ x: e.x, y: e.y, a: a0 + da, spd: Math.hypot(b.vx, b.vy) * 0.9, dmg: (b.shardDmg || 4) * (b.scale || GS.stats.dmgMul), range: b.range * (b.shardRange || 0.5), r: 3, col: b.col, child: true, pierce: GS.stats.pierce + (b.shardPierce || 0), split2: b.split2, scale: b.scale }); c.hit = new Set(b.hit); }
+    b.split = 0; return;   // Prism: main shot passes through this first enemy and keeps flying; splits only once
   }
   if (b.split2 && b.child && !b.gchild) {
     b.dead = true; const a0 = Math.atan2(b.vy, b.vx);
