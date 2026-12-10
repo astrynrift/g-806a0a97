@@ -1617,7 +1617,7 @@ const CRAFTS = {
   twinfan: { from: 'spread', name: 'Twin Fan', price: 400, desc: 'A fan in front and one behind, 7 damage each', dmg: 7, rate: 1.5, back: true },
   sweep: { from: 'rapid', name: 'Needle Stream', price: 350, desc: 'A faster stream; shots pierce 1 enemy, 4 damage at 6.75/s', dmg: 4, rate: 6.75, pierceX: 1 },
   spinup: { from: 'rapid', name: 'Spin-Up', price: 400, desc: 'Fire rate climbs up to double while you keep shooting', dmg: 3.5, reload: 2, spin: true, spinMax: 1, spinUp: 1, spinHold: 0 },
-  burstfire: { from: 'rapid', name: 'Plate Breaker', price: 380, desc: 'Bursts of 4 that deal double damage to armour plates', dmg: 5, rate: 0.975, burst: 4, plateMul: 2 },
+  burstfire: { from: 'rapid', name: 'Armour Breaker', price: 380, desc: 'Bursts of 4 that ignore enemy armour', dmg: 5, rate: 0.975, burst: 4, ignoreArmour: true },
   finisher: { from: 'sniper', name: 'Finisher', price: 500, desc: 'Hits harder, and takes out a normal enemy under 10% health', dmg: 52, finisher: 0.1 },
   marker: { from: 'sniper', name: 'Marker Shot', price: 450, desc: 'The marked enemy takes 25% more damage from everything for 4 s', dmg: 48, marker: true, markA: 0.25, markT: 4 },
   longsight: { from: 'sniper', name: 'Piercer', price: 450, desc: 'Pierces 4 enemies in its path, 46 damage', dmg: 46, range: RANGE.extreme, pierceX: 4 },
@@ -1628,7 +1628,7 @@ const CRAFTS = {
   focuswave: { from: 'wave', name: 'Focused Wave', price: 450, desc: 'Stays thin, hits harder (26), reaches farther', dmg: 26, rate: 1.2, mag: 12, range: RANGE.long, w0: 24, w1: 24 },
   gatherwave: { from: 'wave', name: 'Gathering Wave', price: 420, desc: '+20% per enemy it passes, up to double, glowing as it grows', dmg: 14, gather: 0.2, gatherMax: 1 },
   wideflame: { from: 'flame', name: 'Wide Flames', price: 400, desc: 'A wider cone that burns longer and hotter', dmg: 5, cone: 0.8, burn: 3 },
-  blueflame: { from: 'flame', name: 'Blue Flame', price: 450, desc: 'A narrow jet that melts armour plates fast (2x to plates)', dmg: 5, cone: 0.25, range: RANGE.med, col: '#7fb6ff', plateMul: 2 },
+  blueflame: { from: 'flame', name: 'Blue Flame', price: 450, desc: 'A hotter blue flame whose burns ignore armour', dmg: 5, cone: 0.25, range: RANGE.med, col: '#7fb6ff', ignoreArmour: true },
   puddles: { from: 'flame', name: 'Fire Trail', price: 420, desc: 'You leave burning ground behind you while firing', dmg: 5, trail: { r: 22, life: 2, dps: 10, slow: 0 } },
   firepulse: { from: 'pellet', name: 'Fire Pulse', price: 500, desc: 'A ring of fire that burns everything it touches', type: 'pulse', dmg: 50, rate: 0.5, mag: 8, burnDps: 8, burn: 2, col: '#ff9a5a' },
   heavypellets: { from: 'pellet', name: 'Heavy Pellets', price: 400, desc: '6 bigger pellets of 10', n: 6, dmg: 10, size: 1.5 },
@@ -1672,7 +1672,7 @@ const MOUNTS = {
   thud: { name: 'Thud Mortar', icon: 'thud', price: 380, desc: 'One heavy slug every 4 s, 120 damage', type: 'thud', dmg: 120, rate: 0.25, reach: 1.8, col: '#e7d4ff', crafts: ['splitthud', 'quickthud', 'craterthud'] },
 };
 const DRONE = { name: 'Drone', icon: 'drone', price: 350, desc: 'Follows you and fires quick Motes, 4 dmg at 3/s', dmg: 4, rate: 3, range: RANGE.med, crafts: ['twindrone', 'guarddrone', 'heavydrone'] };
-const MOUNT_PLATE_BONUS = 0.4;   // +40% of base damage per enemy plate tier reached
+const MOUNT_ARMOUR_BONUS = 0.5;   // Forge mounts: +50% damage per +100% enemy armour (was +40% per plate tier), so mounts keep pace with the armour ramp
 /* ---------- craft tiers (Chase 2026-12-09): 5 per weapon craft, bought per run at the Crafting station, applied in order ---------- */
 const TIER_COSTS = [600, 1500, 3500, 8000, 18000];
 const _dm = (k) => (d) => { d.dmg *= k; if (d.shardDmg) d.shardDmg *= k; if (d.burnDps) d.burnDps *= k; };
@@ -1686,7 +1686,7 @@ const CRAFT_TIERS = {
   twinfan: [['Fans reach 25% farther', (d) => { d.range *= 1.25; }], ['4 shots in each fan', (d) => { d.n = 4; }], ['Adds fans to the left and right, 4 directions in total', (d) => { d.sides = true; }], ['+20% fire rate', _rt(1.2)], ['5 shots in every fan', (d) => { d.n = 5; }]],
   sweep: [['Needles are 20% faster and 30% bigger', (d) => { d.spd *= 1.2; d.size = (d.size || 1) * 1.3; }], ['+15% fire rate', _rt(1.15)], ['Shots pierce 2 enemies', (d) => { d.pierceX = 2; }], ['+25% shot speed and range', (d) => { d.spd *= 1.25; d.range *= 1.25; }], ['Shots pierce 4 enemies and gain +10% damage per enemy pierced', (d) => { d.pierceX = 4; d.pierceAmp = 0.1; }]],
   spinup: [['Spins up 25% faster', (d) => { d.spinUp = 1.25; }], ['Climbs up to 2.25x', (d) => { d.spinMax = 1.25; }], ['Keeps its spin for 1.5 s after you stop shooting', (d) => { d.spinHold = 1.5; }], ['Climbs up to 2.5x', (d) => { d.spinMax = 1.5; }], ['At full spin, shots are bigger and deal +30% damage', (d) => { d.spinBig = true; }]],
-  burstfire: [['Bursts of 5', (d) => { d.burst = 5; }], ['2.5x damage to plates', (d) => { d.plateMul = 2.5; }], ['Bursts of 6', (d) => { d.burst = 6; }], ['3x damage to plates', (d) => { d.plateMul = 3; }], ['Breaking a plate makes that enemy take +25% damage for 3 s', (d) => { d.plateAmp = true; }]],
+  burstfire: [['Bursts of 5', (d) => { d.burst = 5; }], ['+20% damage to armoured enemies', (d) => { d.armourBonus = 0.2; }], ['Bursts of 6', (d) => { d.burst = 6; }], ['+40% damage to armoured enemies', (d) => { d.armourBonus = 0.4; }], ['Hits make that enemy take +25% damage from everything for 3 s', (d) => { d.hitAmp = true; }]],
   finisher: [['A takeout zaps nearby enemies for 20% damage', (d) => { d.finZap = 0.2; }], ['Takes out enemies under 12%', (d) => { d.finisher = 0.12; }], ['The takeout also works on armoured enemies', (d) => { d.finArmour = true; }], ['Takes out enemies under 15%', (d) => { d.finisher = 0.15; }], ['A takeout refunds the shot and gives +30% fire rate for 2 s', (d) => { d.finRefund = true; }]],
   marker: [['Marked enemies are slowed by 15%', (d) => { d.markSlow = 0.15; }], ['Mark gives +30%', (d) => { d.markA = 0.3; }], ['Mark lasts 6 s', (d) => { d.markT = 6; }], ['Mark gives +35%', (d) => { d.markA = 0.35; }], ['When a marked enemy dies, the mark passes to the closest enemy', (d) => { d.markPass = true; }]],
   longsight: [['+25% shot speed', (d) => { d.spd *= 1.25; }], ['Pierces 5 enemies', (d) => { d.pierceX = 5; }], ['+10% damage for each enemy it passes', (d) => { d.pierceAmp = 0.1; }], ['Pierces 7 enemies, and the shot is 50% wider', (d) => { d.pierceX = 7; d.size *= 1.5; }], ['Every 3rd shot is a rail that crosses the whole map and goes through everything', (d) => { d.rail = 3; }]],
@@ -1694,10 +1694,10 @@ const CRAFT_TIERS = {
   drill: [['Drills 30% faster', (d) => { d.spd *= 1.3; }], ['Goes through 4 enemies', (d) => { d.drill = 4; }], ['Blasts are 25% bigger', (d) => { d.blast *= 1.25; }], ['Goes through 5 enemies', (d) => { d.drill = 5; }], ['The last explosion is a big blast at double damage', (d) => { d.drillBig = true; }]],
   warhead: [['Blast slows enemies 30% for 1 s', (d) => { d.blastSlow = 0.3; }], ['Blast is 20% bigger', (d) => { d.blast *= 1.2; }], ['+15% fire rate', _rt(1.15)], ['Blast is 20% bigger again', (d) => { d.blast *= 1.2; }], ['Leaves a burning crater for 3 s', (d) => { d.burnCrater = true; }]],
   heavywave: [['Each grind hit deals 25% more', (d) => { d.dmg *= 1.25; }], ['Hits 25% more often', (d) => { d.grind /= 1.25; }], ['Wave is 25% wider', (d) => { d.w0 *= 1.25; d.w1 *= 1.25; }], ['Travels 30% farther', (d) => { d.range *= 1.3; }], ['Enemies inside the wave are slowed by 30%', (d) => { d.waveSlow = 0.3; }]],
-  focuswave: [['Wave travels 25% faster', (d) => { d.spd *= 1.25; }], ['+15% fire rate', _rt(1.15)], ['1.5x damage to armour plates', (d) => { d.plateMul = 1.5; }], ['+25% range', (d) => { d.range *= 1.25; }], ['Fires two waves side by side', (d) => { d.twinWave = true; }]],
+  focuswave: [['Wave travels 25% faster', (d) => { d.spd *= 1.25; }], ['+15% fire rate', _rt(1.15)], ['1.5x damage to armoured enemies', (d) => { d.armourBonus = 0.5; }], ['+25% range', (d) => { d.range *= 1.25; }], ['Fires two waves side by side', (d) => { d.twinWave = true; }]],
   gatherwave: [['+15% base damage', _dm(1.15)], ['+25% per enemy passed', (d) => { d.gather = 0.25; }], ['Grows up to 2.5x', (d) => { d.gatherMax = 1.5; }], ['Gets wider as it gathers', (d) => { d.gatherWide = true; }], ['At full strength it bursts at the end of its range, dealing its stored damage in a blast', (d) => { d.gatherBurst = true; }]],
   wideflame: [['+15% flame range', (d) => { d.range *= 1.15; }], ['Cone is 20% wider', (d) => { d.cone *= 1.2; }], ['Burn lasts 1 s longer', (d) => { d.burn += 1; }], ['Cone is 20% wider again', (d) => { d.cone *= 1.2; }], ['Burning enemies spread the burn to enemies touching them', (d) => { d.burnSpread = true; }]],
-  blueflame: [['Burn lasts 1 s longer', (d) => { d.burn += 1; }], ['Melts plates 25% faster', (d) => { d.plateMul = 2.5; }], ['+20% range', (d) => { d.range *= 1.2; }], ['Melts plates 50% faster', (d) => { d.plateMul = 3; }], ['A melted plate bursts and burns enemies around it', (d) => { d.plateBurst = true; }]],
+  blueflame: [['Burn lasts 1 s longer', (d) => { d.burn += 1; }], ['+25% burn damage', (d) => { d.burnBonus = 0.25; }], ['+20% range', (d) => { d.range *= 1.2; }], ['+50% burn damage', (d) => { d.burnBonus = 0.5; }], ['Burning enemies take +20% damage from everything', (d) => { d.blueVuln = true; }]],
   puddles: [['Drops patches twice as often', (d) => { d.trail = Object.assign({}, d.trail, { drop: 0.5 }); }], ['Trail lasts 50% longer', (d) => { d.trail = Object.assign({}, d.trail, { life: d.trail.life * 1.5 }); }], ['Trail is 30% wider', (d) => { d.trail = Object.assign({}, d.trail, { r: d.trail.r * 1.3 }); }], ['Trail slows enemies by 20%', (d) => { d.trail = Object.assign({}, d.trail, { slow: 0.2 }); }], ['Trail damage doubles', (d) => { d.trail = Object.assign({}, d.trail, { dps: d.trail.dps * 2 }); }]],
   firepulse: [['Burn lasts 1 s longer', (d) => { d.burn += 1; }], ['Ring reaches 20% farther', (d) => { d.range *= 1.2; }], ['Burn deals 50% more', (d) => { d.burnDps *= 1.5; }], ['+20% pulse rate', _rt(1.2)], ['Fires two rings back to back', (d) => { d.doubleRing = true; }]],
   heavypellets: [['Pellets fly 25% farther', (d) => { d.range *= 1.25; }], ['7 pellets', (d) => { d.n = 7; }], ['Pellets pierce 1 enemy', (d) => { d.pierceX = 1; }], ['8 pellets', (d) => { d.n = 8; }], ['Pellets bounce off walls once', (d) => { d.bounce = 1; }]],
@@ -1719,7 +1719,7 @@ const UPG = {
   crit: { st: 'weapons', name: 'Crit Chance', icon: 'crit', desc: 'chance to crit', v: 0.02, mile: 15, fl: 0.001, u: 'pct', c: 90, g: 1.16 },
   critd: { st: 'weapons', name: 'Crit Damage', icon: 'critd', desc: 'crit damage (crits start at 2x)', v: 0.10, mile: 10, fl: 0.001, u: 'pct', c: 100, g: 1.16 },
   pierce: { st: 'weapons', name: 'Piercing', icon: 'pierce', desc: 'enemy each projectile passes through (and +1 Arc Coil jump)', v: 1, mile: 3, fl: 1, u: 'int', c: 150, g: 1.6 },
-  burn: { st: 'weapons', name: 'Burn', icon: 'flame', desc: 'burn damage (flames, Fire Pulse, Fire Trail, plate bursts, craters)', v: 0.05, mile: 10, fl: 0.001, u: 'pct', c: 60, g: 1.15 },
+  burn: { st: 'weapons', name: 'Burn', icon: 'flame', desc: 'burn damage (flames, Fire Pulse, Fire Trail, craters)', v: 0.05, mile: 10, fl: 0.001, u: 'pct', c: 60, g: 1.15 },
   blast: { st: 'weapons', name: 'Blast Radius', icon: 'rocket', desc: 'explosion size for every weapon blast', v: 0.03, mile: 10, fl: 0.001, u: 'pct', c: 60, g: 1.15 },
   chill: { st: 'weapons', name: 'Chill', icon: 'snow', desc: 'slow strength, and slightly longer slows and freezes', v: 0.03, mile: 10, fl: 0.001, u: 'pct', c: 60, g: 1.15 },
   // Armoury
@@ -1794,12 +1794,10 @@ const ETYPES = {
   mender:   { name: 'Mender', col: '#3ddc84', hp: 70, spd: 55, dmg: 6, sh: 4, r: 14, from: 35, w: 1.5 },
   spitter:  { name: 'Spitter', col: '#aab6d6', hp: 50, spd: 60, dmg: 6, sh: 3, r: 13, from: 45, w: 2 },
 };
-const BOSS = { hp: 720, dmg: 25, spd: 46, r: 44, col: '#ff4fa3', sh: 60, cores: 5, coresPlate: 1, hpGrow: 0.15, dmgGrow: 0.10 };
-const SOV = { mult: 2.45, hpGrow: 0.5, dmgGrow: 0.25, r: 50, sh: 150, cores: 15, coresPlate: 3, cols: ['#9a6bff', '#c93bff', '#ff2a4d', '#ff6b2a', '#6b8bff', '#ff3dd6', '#e0303a', '#8a3bff'] };
+const BOSS = { hp: 720, dmg: 25, spd: 46, r: 44, col: '#ff4fa3', sh: 60, cores: 5, hpGrow: 0.15, dmgGrow: 0.10 };
+const SOV = { mult: 2.45, hpGrow: 0.5, dmgGrow: 0.25, r: 50, sh: 150, cores: 15, cols: ['#9a6bff', '#c93bff', '#ff2a4d', '#ff6b2a', '#6b8bff', '#ff3dd6', '#e0303a', '#8a3bff'] };
 const MINI_BRUISER_K = 0.8267; // mini boss Bruiser only: extra cut so it ends ~38% below its old HP (6.2 x 0.75 x 0.8267 = 3.845)
 const MINI = { hpMul: 6.2, size: 1.6, sh: 15, cores: 1 };
-const PLATE_WAVES = [75, 125, 175];   // then one more every 50
-const PLATE_HP = 0.5;                 // each plate is +50% of base health
 const CROWD_CAP = 200;
 /* Enemy move speed grows with the wave: nothing changes through wave 8, then a smooth S-curve (slow start, steady middle, flattening late)
    toward a cap. Each group has its own cap on the multiplier. The Charger dash and Sovereign dash bursts are not scaled. */
@@ -1912,8 +1910,10 @@ function hatchCooldown() { const gr = hatchGrowth(); return Math.max(10, HATCH.c
 function portalCost() { return Math.round(PORTAL.cost * Math.pow(PORTAL.growth, SAVE.warpUses || 0)); }
 function portalCooldown() { return PORTAL.cd + PORTAL.cdAdd * (SAVE.warpUses || 0); }
 
-/* ---------- plates / scaling helpers ---------- */
-function plateTier(w) { if (w < PLATE_WAVES[0]) return 0; if (w < PLATE_WAVES[1]) return 1; if (w < PLATE_WAVES[2]) return 2; return 3 + Math.floor((w - PLATE_WAVES[2]) / 50); }
+/* ---------- armour / scaling helpers ---------- */
+/* wave armour (toughness): 0 before wave 20, +10% at wave 20 and +10% more every 10 waves. Damage to an enemy is divided by (1 + armour). */
+function waveArmour(w) { return w < 20 ? 0 : 0.1 * (Math.floor((w - 20) / 10) + 1); }
+function nextArmourWave(w) { return w < 20 ? 20 : 20 + 10 * (Math.floor((w - 20) / 10) + 1); }
 const isBossWave = (w) => w % 5 === 0;
 const isSovWave = (w) => w % 20 === 0;
 
@@ -2062,7 +2062,7 @@ function startWave(w) {
   if (isSovWave(w)) { toastBig('Sovereign approaching', SOV.cols[(w / 20 - 1) % SOV.cols.length]); sfx('boss'); }
   else if (isBossWave(w)) { toastBig('Boss wave', BOSS.col); sfx('boss'); }
   rsCapture();   // Save & Quit snapshot: the run as this wave begins
-  if (w === PLATE_WAVES[0] || w === PLATE_WAVES[1] || w === PLATE_WAVES[2] || (w > PLATE_WAVES[2] && (w - PLATE_WAVES[2]) % 50 === 0)) toast('Enemies now wear ' + plateTier(w) + (plateTier(w) === 1 ? ' plate' : ' plates') + ' of armour');
+  if (w >= 20 && (w - 20) % 10 === 0) toast('Enemy armour +' + Math.round(waveArmour(w) * 100) + '%');
 }
 function pickSpawnCell() {
   const D = WG.dist, minD = 400 / WG.C * 10, maxD = 1000 / WG.C * 10;
@@ -2110,17 +2110,16 @@ function waveFireMul(w = GS.wave) { return 1 + (1 - Math.exp(-Math.max(0, w) / 4
 function projMul(e) { return (1 + 0.4 * (1 - Math.exp(-Math.max(0, GS.wave) / 43.3))) * (1 + rampOf(e)); } // enemy shot flight speed: +20% by wave 30 (cap +40%), plus the within-wave ramp
 function fireMul(e) { return waveFireMul() * (1 + rampOf(e)); }
 function mkEnemy(kind, x, y, o) {
-  o = o || {}; const w = GS.wave, tier = plateTier(w);
+  o = o || {}; const w = GS.wave, arm = waveArmour(w);
   let e;
   if (kind === 'boss' || kind === 'sov') {
     const sov = kind === 'sov', k = o.sov || 0, hp = sov ? sovHp(k) : bossHp(w);
-    e = { kind, sov: k, boss: true, r: sov ? SOV.r : BOSS.r, baseHp: hp, spd: BOSS.spd * (sov ? 1.1 : 1) * SPD_BOOST * ALL_ENEMY_SPD, dmg: sov ? sovDmg(k) : bossDmg(w), sh: sov ? SOV.sh : BOSS.sh, cores: sov ? SOV.cores + SOV.coresPlate * tier : BOSS.cores + BOSS.coresPlate * tier, atkT: 2.5, dashT: 6, sumT: 8, spin: 0 };
+    e = { kind, sov: k, boss: true, r: sov ? SOV.r : BOSS.r, baseHp: hp, spd: BOSS.spd * (sov ? 1.1 : 1) * SPD_BOOST * ALL_ENEMY_SPD, dmg: sov ? sovDmg(k) : bossDmg(w), sh: sov ? SOV.sh : BOSS.sh, cores: sov ? SOV.cores + 3 * Math.floor(w / 50) : BOSS.cores + Math.floor(w / 50), atkT: 2.5, dashT: 6, sumT: 8, spin: 0 };
   } else {
     const T = ETYPES[kind], mini = !!o.mini, sm = o.small;
-    e = { kind, mini, r: T.r * (mini ? MINI.size : sm ? 0.75 : 1), baseHp: T.hp * (mini ? MINI.hpMul * (kind === 'bruiser' ? MINI_BRUISER_K : 1) : sm ? 0.4 : 1), spd: T.spd * ((mini || ESPD.group[kind] === 'heavy') ? SPD_BOOST : 1) * (kind === 'bruiser' ? BRUISER_SPD : 1) * ALL_ENEMY_SPD, dmg: T.dmg * (mini ? 2 : 1), sh: mini ? MINI.sh : T.sh * (sm ? 0.3 : 1), cores: mini ? MINI.cores + Math.floor(tier / 2) : 0, small: sm };
+    e = { kind, mini, r: T.r * (mini ? MINI.size : sm ? 0.75 : 1), baseHp: T.hp * (mini ? MINI.hpMul * (kind === 'bruiser' ? MINI_BRUISER_K : 1) : sm ? 0.4 : 1), spd: T.spd * ((mini || ESPD.group[kind] === 'heavy') ? SPD_BOOST : 1) * (kind === 'bruiser' ? BRUISER_SPD : 1) * ALL_ENEMY_SPD, dmg: T.dmg * (mini ? 2 : 1), sh: mini ? MINI.sh : T.sh * (sm ? 0.3 : 1), cores: mini ? MINI.cores + Math.floor(w / 100) : 0, small: sm };
   }
-  Object.assign(e, { id: eid++, x, y, ang: Math.random() * TAU, hp: e.baseHp, plates: tier, plateMax: e.baseHp * PLATE_HP, hitCd: 0, slowT: 0, slowA: 0, freezeT: 0, burnT: 0, burnDps: 0, markT: 0, flashT: 0, crackT: 0, st: 'walk', stT: 0, cd: rnd(0.5, 2), healT: 0, phase: Math.random() * TAU, lane: (Math.random() - 0.5) * 0.9, dead: false, ttl: 0 });
-  e.plateHp = e.plates ? e.plateMax : 0; e.maxTotal = e.baseHp + e.plates * e.plateMax;
+  Object.assign(e, { id: eid++, x, y, ang: Math.random() * TAU, hp: e.baseHp, armour: arm, hitCd: 0, slowT: 0, slowA: 0, freezeT: 0, burnT: 0, burnDps: 0, markT: 0, flashT: 0, crackT: 0, st: 'walk', stT: 0, cd: rnd(0.5, 2), healT: 0, phase: Math.random() * TAU, lane: (Math.random() - 0.5) * 0.9, dead: false, ttl: 0 });
   if (e.boss) { WV.boss = e; e.born = GS.t; }
   EN.push(e); return e;
 }
@@ -2152,7 +2151,7 @@ function updateEnemies(dt) {
   for (const e of EN) {
     if (e.dead) continue;
     e.hitCd -= dt; e.flashT -= dt; e.crackT -= dt; e.markT -= dt;
-    if (e.burnT > 0) { e.burnT -= dt; hurt(e, e.burnDps * dt, { dot: true }); if (e.dead) continue; }
+    if (e.burnT > 0) { e.burnT -= dt; hurt(e, e.burnDps * dt, { dot: true, burn: true }); if (e.dead) continue; }
     let sm = 1; if (e.slowT > 0) { e.slowT -= dt; sm = 1 - e.slowA; } else e.slowA = 0;
     if (e.freezeT > 0) { e.freezeT -= dt; sm = e.boss ? Math.min(sm, 0.6) : 0; } else e.frzAmp = 0;
     if (e.brkT > 0) e.brkT -= dt;
@@ -2222,28 +2221,22 @@ function bossBrain(e, dt, dx, dy, dist, blind) {
 function enemyShot(x, y, a, spd, dmg, r, col, kind, owner) { spd *= projMul(owner); const b = EB_POOL.pop() || {}; b.x = x; b.y = y; b.vx = Math.cos(a) * spd; b.vy = Math.sin(a) * spd; b.dmg = dmg; b.r = r; b.col = col; b.kind = kind; b.t = 0; b.a = a; b.dead = false; b.src = kind; EBUL.push(b); }
 function targetPoint() { return GS.deck ? [GS.deck.x, GS.deck.y] : [P.x, P.y]; }
 
-/* ---------- damage to enemies: plates first, each cracks off ---------- */
+/* ---------- damage to enemies: wave armour divides damage by (1 + armour) unless the source ignores armour ---------- */
 function hurt(e, amt, src) {
   if (e.dead || amt <= 0) return 0;
   if (e.markT > 0) amt *= 1 + (e.markA || 0.25);
   if (e.freezeT > 0 && e.frzAmp) amt *= 1 + e.frzAmp;
   if (e.brkT > 0) amt *= 1.25;
-  let left = amt; const pm = (src && src.plateMul) || 1;
-  while (left > 0 && e.plates > 0) {
-    if (left * pm >= e.plateHp) { left -= e.plateHp / pm; breakPlate(e); if (src && (src.plateAmp || src.plateBurst)) onPlateBreak(e, src); }
-    else { e.plateHp -= left * pm; left = 0; }
+  if (e.blueFromBlue && e.burnT > 0) amt *= 1.2;
+  if (e.armour > 0 && src) {
+    if (src.armourBonus) amt *= 1 + src.armourBonus;
+    if (!src.ignoreArmour && !(src.dot && src.burn && e.burnNoArmour)) amt /= 1 + e.armour;
   }
-  if (left > 0) e.hp -= left;
+  e.hp -= amt;
+  if (src && src.hitAmp) e.brkT = 3;
   if (!(src && src.dot)) e.flashT = 0.07;
   if (e.hp <= 0) killEnemy(e, src);
   return amt;
-}
-function breakPlate(e) {
-  const tier = e.plates; e.plates--; e.plateHp = e.plates ? e.plateMax : 0;
-  e.crackT = 0.42; e.crackTier = tier;
-  const a = Math.atan2(-0.69, -0.72) + (e.kind === 'chaser' || e.kind === 'charger' || e.kind === 'spitter' ? e.ang : 0);
-  SHARDS_FX.push({ kind: e.kind, sov: e.sov, rw: e.r, tier: Math.min(4, tier), x: e.x, y: e.y, ang: (SHAPES[e.kind] && SHAPES[e.kind].rot) ? e.ang : 0, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90, vr: (Math.random() - 0.5) * 5, t: 0, life: 0.75 });
-  sfx('crack');
 }
 function killEnemy(e, src) {
   if (e.dead) return; e.dead = true; e.hp = 0; GS.kills++; WV.killed += 1;
@@ -2256,7 +2249,7 @@ function killEnemy(e, src) {
   if (e.kind === 'splitter' && !e.small) for (let i = 0; i < 3; i++) { const a = e.ang + i * TAU / 3, x = e.x + Math.cos(a) * 10, y = e.y + Math.sin(a) * 10; if (walkable(x, y)) { mkEnemy('chaser', x, y, { small: true }); WV.total++; } }
   if (hasPerk('chain') && !e.boss && !e.mini && !(src && src.spark)) {
     GS.chainN++; if (GS.chainN >= 5) { GS.chainN = 0; let best = null, bd = 1e9; SH.query(e.x, e.y, 170, (o) => { if (o.dead || o === e) return; const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < bd) { bd = d; best = o; } });
-      if (best) { FX.push({ type: 'zap', pts: [[e.x, e.y], [best.x, best.y]], col: '#d8ccff', t: 0, life: 0.18 }); hurt(best, e.maxTotal * 0.25, { spark: true }); } }
+      if (best) { FX.push({ type: 'zap', pts: [[e.x, e.y], [best.x, best.y]], col: '#d8ccff', t: 0, life: 0.18 }); hurt(best, e.baseHp * 0.25, { spark: true }); } }
   }
 }
 function endWave() {
@@ -2525,7 +2518,7 @@ function findTarget(x, y, range, mode, needLos, exclude) {
   SH.query(x, y, range, (e) => {
     if (e.dead || (exclude && exclude.has(e))) return;
     const d = Math.hypot(e.x - x, e.y - y);
-    const v = mode === 'strongest' ? -(e.hp + e.plates * e.plateMax) : mode === 'weakest' ? e.hp + e.plates * e.plateMax : d;
+    const v = mode === 'strongest' ? -e.hp : mode === 'weakest' ? e.hp : d;
     if (best && v >= bv) return;
     if (needLos && !los(x, y, e.x, e.y)) return;
     best = e; bv = v;
@@ -2541,7 +2534,7 @@ function bolt(o) { // x,y,a,spd,dmg,range,r,col,pierce + extras
 /* status helpers: the shop's Burn, Chill and Blast Radius upgrades apply here */
 function applySlow(e, a, t) { const S = GS.stats; e.slowT = Math.max(e.slowT, t * S.chillT); e.slowA = Math.max(e.slowA, Math.min(0.9, a * S.chillMul)); }
 function applyFreeze(e, t) { e.freezeT = Math.max(e.freezeT, t * GS.stats.chillT); }
-function applyBurn(e, t, dps) { e.burnT = Math.max(e.burnT, t); e.burnDps = Math.max(e.burnDps, dps * GS.stats.burnMul); }
+function applyBurn(e, t, dps, noArmour) { e.burnT = Math.max(e.burnT, t); const v = dps * GS.stats.burnMul; if (v >= e.burnDps || e.burnT <= 0) e.burnNoArmour = !!noArmour; e.burnDps = Math.max(e.burnDps, v); }
 /* Bank Shot / bouncing pellets: reflect off the wall that was hit */
 function bounceBolt(b, ox, oy) {
   const hx = !passable(b.x, oy), hy = !passable(ox, b.y), fx = hx || !hy, fy = hy || !hx;
@@ -2588,8 +2581,8 @@ function onBoltHit(b, e) {
   let dmg = b.dmg, took = false;
   if (b.pierceAmp) dmg *= 1 + b.pierceAmp * n0;
   if (b.gather) { dmg *= 1 + Math.min(b.gatherMax || 0.5, b.gather * n0); b.gl = Math.min(b.gatherMax || 0.5, b.gather * (n0 + 1)); }
-  if (b.finisher && !e.boss && !e.mini && (b.finArmour || e.plates === 0)) {
-    const tot = e.hp + (e.plates ? e.plateHp + (e.plates - 1) * e.plateMax : 0), base = e.plates ? e.maxTotal : e.baseHp;
+  if (b.finisher && !e.boss && !e.mini && (b.finArmour || !(e.armour > 0))) {
+    const tot = e.hp, base = e.baseHp;
     if (tot - dmg < base * b.finisher) { dmg = tot * 3 + 1; took = true; }
   }
   hurt(e, dmg, b);
@@ -2614,11 +2607,6 @@ function onBoltHit(b, e) {
     return;
   }
   if (!b.wave) { if (b.pierce > 0) b.pierce--; else b.dead = true; }
-}
-/* plate cracked by a weapon that cares (Plate Breaker T5, Blue Flame T5) */
-function onPlateBreak(e, src) {
-  if (src.plateAmp) e.brkT = 3;
-  if (src.plateBurst) { SH.query(e.x, e.y, 60, (o) => { if (!o.dead) applyBurn(o, 2, src.plateBurst); }); FX.push({ type: 'ring', x: e.x, y: e.y, r: 60, col: '#7fb6ff', t: 0, life: 0.3 }); }
 }
 /* weapon effects that trigger on a kill (Marker pass, Deep Freeze shatter) */
 function onWeaponKill(e, src) {
@@ -2709,7 +2697,7 @@ function fireWeapon(w, d, a, tgt, echo) {
   let scale = S.dmgMul; if (GS.overReady && !echo) { scale *= 5; GS.overReady = false; GS.stillT = 0; FX.push({ type: 'ring', x: o.x, y: o.y, r: 20, col: '#ffffff', t: 0, life: 0.3 }); }
   const pierce = S.pierce + (d.pierceX || 0), col = d.col;
   const B = (ang, extra) => { const [dm, crit] = rollDmg(d.dmg, scale); return bolt(Object.assign({ x: o.x + Math.cos(ang) * 16, y: o.y + Math.sin(ang) * 16, a: ang, spd, dmg: dm, crit, range, r: 4 * (d.size || 1), col, pierce, scale, w,
-    plateMul: d.plateMul, plateAmp: d.plateAmp, pierceAmp: d.pierceAmp, bounce: d.bounce, bounceAmp: d.bounceAmp, bounceShard: d.bounceShard }, extra)); };
+    ignoreArmour: d.ignoreArmour, armourBonus: d.armourBonus, hitAmp: d.hitAmp, pierceAmp: d.pierceAmp, bounce: d.bounce, bounceAmp: d.bounceAmp, bounceShard: d.bounceShard }, extra)); };
   sfx(d.type === 'flame' ? 'flame' : d.type === 'arc' || d.type === 'static' ? 'zap' : d.type === 'pulse' ? 'pulse' : 'shot', d);
   switch (d.type) {
     case 'bolt': {
@@ -2733,7 +2721,7 @@ function fireWeapon(w, d, a, tgt, echo) {
     case 'wave': {
       for (const off of d.twinWave ? [-16, 16] : [0]) {
         const [dm] = rollDmg(d.dmg, scale);
-        const b = bolt({ x: o.x - Math.sin(a) * off, y: o.y + Math.cos(a) * off, a, spd, dmg: dm, range, r: 3, col, wave: true, w0: d.w0, w1: d.w1, w: d.w0, gather: d.gather, gatherMax: d.gatherMax, gatherWide: d.gatherWide, gatherBurst: d.gatherBurst, gl: 0, plateMul: d.plateMul, grind: d.grind, waveSlow: d.waveSlow, scale, ghost: false });
+        const b = bolt({ x: o.x - Math.sin(a) * off, y: o.y + Math.cos(a) * off, a, spd, dmg: dm, range, r: 3, col, wave: true, w0: d.w0, w1: d.w1, w: d.w0, gather: d.gather, gatherMax: d.gatherMax, gatherWide: d.gatherWide, gatherBurst: d.gatherBurst, gl: 0, armourBonus: d.armourBonus, grind: d.grind, waveSlow: d.waveSlow, scale, ghost: false });
         if (d.grind) b.hitT = new Map();
       }
       break;
@@ -2746,8 +2734,8 @@ function fireWeapon(w, d, a, tgt, echo) {
     }
     case 'flame': {
       const cone = d.cone, r = range; FX.push({ type: 'cone', x: o.x, y: o.y, a, cone, r, col, t: 0, life: 0.22 }); w.firedT = GS.t;
-      const src = { plateMul: d.plateMul, plateBurst: d.plateBurst ? d.dmg * scale * 2 : 0 };
-      SH.query(o.x, o.y, r, (e) => { const da = Math.abs(((Math.atan2(e.y - o.y, e.x - o.x) - a + Math.PI * 3) % TAU) - Math.PI); if (da > cone / 2 + e.r / Math.max(20, Math.hypot(e.x - o.x, e.y - o.y))) return; const [dm] = rollDmg(d.dmg, scale); hurt(e, dm, src); applyBurn(e, d.burn, d.dmg * scale); if (d.burnSpread) e.burnSpread = true; });
+      const src = { ignoreArmour: d.ignoreArmour, blue: !!d.ignoreArmour, blueVuln: d.blueVuln };
+      SH.query(o.x, o.y, r, (e) => { const da = Math.abs(((Math.atan2(e.y - o.y, e.x - o.x) - a + Math.PI * 3) % TAU) - Math.PI); if (da > cone / 2 + e.r / Math.max(20, Math.hypot(e.x - o.x, e.y - o.y))) return; const [dm] = rollDmg(d.dmg, scale); hurt(e, dm, src); applyBurn(e, d.burn, d.dmg * scale * (1 + (d.burnBonus || 0)), d.ignoreArmour); if (d.blueVuln) e.blueFromBlue = true; if (d.burnSpread) e.burnSpread = true; });
       break;
     }
     case 'pulse': {
@@ -2780,7 +2768,7 @@ function fireWeapon(w, d, a, tgt, echo) {
 }
 
 /* ---------- Forge mounts on the two watchtowers ---------- */
-function mountScale() { return 1 + MOUNT_PLATE_BONUS * plateTier(Math.max(1, GS.wave)); }
+function mountScale() { return 1 + MOUNT_ARMOUR_BONUS * waveArmour(Math.max(1, GS.wave)); }
 function updateMounts(dt) {
   BEAMS = [];
   GS.mounts.forEach((m, i) => {
@@ -3103,7 +3091,7 @@ function renderGame(t) {
 }
 function sprAngle(e) { const S = e.kind === 'sov' ? null : SHAPES[e.kind]; if (e.kind === 'sov' || e.kind === 'boss') return e.spin * 0.25; if (S && S.rot) return e.ang; if (e.kind === 'dodger') return e.tilt || 0; return 0; }
 function enemySprite(e, phase) {
-  const crack = e.crackT > 0, tier = crack ? Math.min(4, e.crackTier) : Math.min(4, e.plates);
+  const crack = false, tier = 0;   // armour plates removed: enemies draw in their plain look
   const flash = e.flashT > 0 || (e.kind === 'charger' && e.st === 'wind' && Math.floor(GS.t * 14) % 2 === 0) || ((e.boss || e.mini) && e.mv && e.mv.t < e.mv.tele && MOVES[e.mv.id].glow && Math.floor(GS.t * 10) % 2 === 0);
   return sprite(e.kind, Math.round(e.r), { tier, crack, flash, phase: tier >= 4 ? phase : 0, sov: e.sov });
 }
@@ -3116,7 +3104,6 @@ function healthBar(ctx, e, cx, y, w, h) {
   const tot = e.baseHp, f = clamp(e.hp / tot, 0, 1), x = cx - w / 2;
   ctx.fillStyle = 'rgba(10,13,24,0.8)'; ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
   ctx.fillStyle = '#7dffa8'; ctx.fillRect(x, y, w * f, h);
-  if (e.plates > 0) { const n = e.plates, sw = (w - (n - 1) * 2) / n; for (let i = 0; i < n; i++) { const pf = i === n - 1 ? e.plateHp / e.plateMax : 1; ctx.fillStyle = rgbs(METALS[Math.min(4, i + 1)].st[2]); ctx.fillRect(x + i * (sw + 2), y - h - 3, sw * pf, h); } }
 }
 function drawZones(ctx) {
   for (const z of ZONES) { if (!onScreen(z.x, z.y, z.r * V.s + 20)) continue; const k = z.t / z.life; ctx.globalAlpha = k < 0.15 ? k / 0.15 : k > 0.75 ? (1 - k) / 0.25 : 1; ctx.fillStyle = z.col; ctx.beginPath(); ctx.arc(sx(z.x), sy(z.y), z.r * V.s, 0, TAU); ctx.fill(); }
@@ -3537,7 +3524,7 @@ function bodyHtml(st) {
     return h;
   }
   if (k === 'forge') {
-    const sc = mountScale(); let h = head('Watchtower mounts', (GS.mounts.filter(Boolean).length) + ' / 2 towers' + (sc > 1 ? ' · plate bonus ×' + fnum(sc) : ''));
+    const sc = mountScale(); let h = head('Watchtower mounts', (GS.mounts.filter(Boolean).length) + ' / 2 towers' + (sc > 1 ? ' · armour bonus ×' + fnum(sc) : ''));
     for (const id in MOUNTS) {
       const d = MOUNTS[id], own = GS.mounts.find((m) => m && m.id === id), dd = own ? mountDef(own) : d, slot = own ? GS.mounts.indexOf(own) + 1 : 0;
       h += row({ id: 'm' + id, icon: d.icon, name: dd.name, tag: own ? 'Tower ' + (slot === 1 ? 'West' : 'East') : '', desc: esc(dd.desc), fx: 'reach ' + fnum(dd.reach) + '× tower reach', cls: own ? 'running' : '',
@@ -3549,7 +3536,7 @@ function bodyHtml(st) {
     return h;
   }
   if (k === 'research') {
-    let h = '<div class="banner">' + CORE_SVG + '<b>' + fmtN(SAVE.cores) + '</b> Cores · mini boss 1 (+1 every 2 plate tiers) · boss 5 (+1 per plate tier) · Sovereign 15 (+3 per plate tier)</div>';
+    let h = '<div class="banner">' + CORE_SVG + '<b>' + fmtN(SAVE.cores) + '</b> Cores · mini boss 1 (+1 every 100 waves) · boss 5 (+1 every 50 waves) · Sovereign 15 (+3 every 50 waves)</div>';
     for (const b of RESEARCH) {
       h += head(b.branch, 'unlocks top to bottom');
       for (const it0 of b.items) {
@@ -3663,14 +3650,13 @@ function hudUpdate() {
   if (GS.deck) bh += '<div class="chip deck">' + ico('hatch') + '<b>Deck ' + Math.ceil(GS.deck.end - GS.t) + 's</b></div>';
   if (bh !== _t.bh) { _t.bh = bh; H.buffs.innerHTML = bh; }
   // wave
-  if (GS.phase === 'wave') { const pct = WV.total ? Math.ceil(clamp((WV.total - WV.killed) / WV.total, 0, 1) * 100) : 100; setT(H.wave, 'wv', 'Wave ' + GS.wave + '  ·  ' + pct + '%  ·  Ramp +' + Math.round(waveRamp() * 100) + '%'); const wr = Math.round(waveRamp() / WAVE_RAMP.max * 10); if (_t.wr !== wr) { _t.wr = wr; H.wave.style.color = wr ? 'rgb(' + Math.round(255) + ',' + Math.round(255 - wr * 6.5) + ',' + Math.round(255 - wr * 14) + ')' : ''; } }
+  if (GS.phase === 'wave') { const pct = WV.total ? Math.ceil(clamp((WV.total - WV.killed) / WV.total, 0, 1) * 100) : 100; setT(H.wave, 'wv', 'Wave ' + GS.wave + '  ·  ' + pct + '%  ·  Ramp +' + Math.round(waveRamp() * 100) + '%' + armourTxt()); const wr = Math.round(waveRamp() / WAVE_RAMP.max * 10); if (_t.wr !== wr) { _t.wr = wr; H.wave.style.color = wr ? 'rgb(' + Math.round(255) + ',' + Math.round(255 - wr * 6.5) + ',' + Math.round(255 - wr * 14) + ')' : ''; } }
   else { if (_t.wr) { _t.wr = 0; H.wave.style.color = ''; } const n = Math.max(1, Math.ceil(GS.phaseT)); if (_t.cd !== n) { _t.cd = n; if (n <= 3 && GS.running !== false) sfx('tick', { go: n === 1 }); } setT(H.wave, 'wv', String(n)); }
   const B = WV.boss && !WV.boss.dead ? WV.boss : null;
   H.bossbar.classList.toggle('on', !!B);
   if (B) {
-    setT(H.bossName, 'bn', (B.kind === 'sov' ? 'Sovereign ' + ROMAN(B.sov) : 'Boss · appearance ' + (GS.wave / 5)) + '  ·  Ramp +' + Math.round(rampOf(B) * 100) + '%');
+    setT(H.bossName, 'bn', (B.kind === 'sov' ? 'Sovereign ' + ROMAN(B.sov) : 'Boss · appearance ' + (GS.wave / 5)) + '  ·  Ramp +' + Math.round(rampOf(B) * 100) + '%' + armourTxt());
     setW(H.bossFill, 'bf', clamp(B.hp / B.baseHp, 0, 1)); H.bossbar.style.setProperty('--c', B.kind === 'sov' ? rgbs(colOf('sov', B.sov)) : BOSS.col);
-    const pk = B.plates + ':' + Math.round(B.plateHp / B.plateMax * 20); if (_t.pl !== pk) { _t.pl = pk; let s = ''; for (let i = 0; i < B.plates; i++) s += '<i class="t' + Math.min(4, i + 1) + '" style="--f:' + (i === B.plates - 1 ? B.plateHp / B.plateMax : 1) + '"></i>'; H.bossPl.innerHTML = s; }
   }
   // ammo chips
   let ah = '';
@@ -3683,6 +3669,7 @@ const ROMAN = (n) => { const r = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1,
 
 /* ----- settings ----- */
 const setEl = $('#settings');
+const armourTxt = () => { const a = waveArmour(GS.wave); return a > 0 ? '  \u00b7  Armour +' + Math.round(a * 100) + '%' : ''; };
 function renderSettings() {
   setEl.innerHTML = '<h3>Settings</h3>' + tgl('pauseShop', 'Pause while shopping', 'Opening a station freezes the game') + tgl('sound', 'Sound', 'Quiet, synthesized effects') + tgl('music', 'Music', 'Calm synth that follows the waves') +
     '<div class="srow vol"><span>Effects volume</span><input type="range" id="sfxVol" min="0" max="100" step="1" value="' + Math.round((SAVE.sfxVol == null ? 0.6 : SAVE.sfxVol) * 100) + '"></div>' +
@@ -4065,7 +4052,7 @@ function init() {
 window.Game = {
   get music() { return MUS; }, musicLevel, sfxLevel, get sfxBus() { return SFXB; },
   get GS() { return GS; }, P, M, V, SAVE, WG, get EN() { return EN; }, get BUL() { return BUL; }, get TOWERS() { return TOWERS; }, get ST() { return GS_ST; }, joy, keysDown,
-  startRun, startWave, mkEnemy, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, plateTier, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
+  startRun, startWave, mkEnemy, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
   get cols() { return cols; }, get camX() { return camX; }, get camY() { return camY; },
   setCam(x, y) { camX = x; camY = y; }, setSpeed(k) { SPEED = k; }, tick, inputVec, get WV() { return WV; }, get EBUL() { return EBUL; }, get TELE() { return TELE; }, get HAZ() { return HAZ; }, get SHOCK() { return SHOCK; }, MOVES, playerHit, HITLOG, deckBlocks, get DECK() { return DECK; }, flowDir,
 };
