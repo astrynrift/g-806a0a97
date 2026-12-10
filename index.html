@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1609,36 +1608,36 @@ const WEAPONS = {
 };
 /* crafts: `from` is the weapon/mount/drone it comes from; fields override the base */
 const CRAFTS = {
-  hammer: { from: 'blaster', name: 'Hammer Slug', price: 400, desc: 'A slow, heavy slug that hits hard', dmg: 28, rate: 0.8, mag: 12, reload: 2, spd: 460, size: 1.6 },
-  twinbolt: { from: 'blaster', name: 'Twin Bolt', price: 350, desc: 'Two shots side by side, 8 damage each', dmg: 8, rate: 2, twin: true },
-  zigzag: { from: 'blaster', name: 'Zigzag Bolt', price: 400, desc: 'Shots weave a little as they fly, 13 damage', dmg: 13, rate: 2, zig: true, size: 1.25 },
-  prism: { from: 'spread', name: 'Prism Splitter', price: 450, desc: 'Splits into 3 on its first hit', type: 'bolt', dmg: 6, rate: 1.2, range: RANGE.long, split: 4 },
+  hammer: { from: 'blaster', name: 'Hammer Slug', price: 400, desc: 'A heavy slug that pierces 3 enemies in a line', dmg: 28, rate: 0.8, mag: 12, reload: 2, spd: 460, size: 1.6, pierceX: 3 },
+  twinbolt: { from: 'blaster', name: 'Twin Bolt', price: 350, desc: 'Two shots side by side, 8 damage each', dmg: 8, rate: 2, twin: 2 },
+  zigzag: { from: 'blaster', name: 'Bank Shot', price: 400, desc: 'Bolt bounces off walls up to 3 times, 13 damage', dmg: 13, rate: 2, size: 1.25, bounce: 3 },
+  prism: { from: 'spread', name: 'Prism Splitter', price: 450, desc: 'Pierces the first enemy, then splits into 3 shards', type: 'bolt', dmg: 12, rate: 1.2, range: RANGE.long, split: 3, shardDmg: 7, shardRange: 0.5, shardPierce: 0 },
   widefan: { from: 'spread', name: 'Wide Fan', price: 350, desc: '5 shots in a wider fan, 7 damage each', n: 5, arc: 0.5, dmg: 7, rate: 1.5 },
   twinfan: { from: 'spread', name: 'Twin Fan', price: 400, desc: 'A fan in front and one behind, 7 damage each', dmg: 7, rate: 1.5, back: true },
-  sweep: { from: 'rapid', name: 'Sweep Stream', price: 350, desc: 'A faster stream that sweeps a narrow arc, 4 damage at 6.75/s', dmg: 4, rate: 6.75, sweep: 0.08 },
-  spinup: { from: 'rapid', name: 'Spin-Up', price: 400, desc: 'Fires faster the longer it shoots, up to +50%', reload: 2, spin: true },
-  burstfire: { from: 'rapid', name: 'Burst Fire', price: 380, desc: 'Bursts of 5 with a short pause, 5 damage a shot', dmg: 5, rate: 0.975, burst: 5 },
-  finisher: { from: 'sniper', name: 'Finisher', price: 500, desc: 'Hits harder, and takes out a normal enemy under 10% health', dmg: 52, finisher: true },
-  marker: { from: 'sniper', name: 'Marker Shot', price: 450, desc: 'Marked enemy takes 10% more damage for 2 s', dmg: 48, marker: true },
-  longsight: { from: 'sniper', name: 'Long Sight', price: 450, desc: 'Reaches farther, up to +50% damage at range', dmg: 46, range: RANGE.extreme, farBonus: 0.5 },
-  cluster: { from: 'rocket', name: 'Cluster Rocket', price: 500, desc: 'The blast splits into 3 bigger blasts of 22', dmg: 22, cluster: 3 },
-  drill: { from: 'rocket', name: 'Drill Rocket', price: 450, desc: 'Punches through one for 35, explodes on the next', dmg: 25, drill: 35 },
-  warhead: { from: 'rocket', name: 'Heavy Warhead', price: 500, desc: 'A heavier rocket, 48 damage and a 1.5x bigger blast', dmg: 48, rate: 0.55, mag: 8, reload: 2, spd: 400, blast: 82 },
-  heavywave: { from: 'wave', name: 'Heavy Wave', price: 450, desc: 'A slower, thicker wave', dmg: 26, rate: 0.8, mag: 8, spd: 300, w0: 40, w1: 110 },
+  sweep: { from: 'rapid', name: 'Needle Stream', price: 350, desc: 'A faster stream; shots pierce 1 enemy, 4 damage at 6.75/s', dmg: 4, rate: 6.75, pierceX: 1 },
+  spinup: { from: 'rapid', name: 'Spin-Up', price: 400, desc: 'Fire rate climbs up to double while you keep shooting', dmg: 3.5, reload: 2, spin: true, spinMax: 1, spinUp: 1, spinHold: 0 },
+  burstfire: { from: 'rapid', name: 'Plate Breaker', price: 380, desc: 'Bursts of 5 that deal double damage to armour plates', dmg: 5, rate: 0.975, burst: 5, plateMul: 2 },
+  finisher: { from: 'sniper', name: 'Finisher', price: 500, desc: 'Hits harder, and takes out a normal enemy under 10% health', dmg: 52, finisher: 0.1 },
+  marker: { from: 'sniper', name: 'Marker Shot', price: 450, desc: 'The marked enemy takes 25% more damage from everything for 4 s', dmg: 48, marker: true, markA: 0.25, markT: 4 },
+  longsight: { from: 'sniper', name: 'Piercer', price: 450, desc: 'Pierces 4 enemies in its path, 46 damage', dmg: 46, range: RANGE.extreme, pierceX: 4 },
+  cluster: { from: 'rocket', name: 'Cluster Rocket', price: 500, desc: 'The blast splits into 3 smaller blasts of 22', dmg: 22, cluster: 3 },
+  drill: { from: 'rocket', name: 'Drill Rocket', price: 450, desc: 'Bursts through up to 3 enemies and explodes at each, 24 a blast', dmg: 24, blast: 44, drill: 3 },
+  warhead: { from: 'rocket', name: 'Heavy Warhead', price: 500, desc: 'A heavier rocket, 48 damage and a much bigger blast', dmg: 48, rate: 0.55, mag: 8, reload: 2, spd: 400, blast: 82 },
+  heavywave: { from: 'wave', name: 'Grinding Wave', price: 450, desc: 'A slow wave that keeps hitting anything inside it, 8 every 0.25 s', dmg: 8, rate: 0.8, mag: 8, spd: 210, w0: 40, w1: 110, grind: 0.25 },
   focuswave: { from: 'wave', name: 'Focused Wave', price: 450, desc: 'Stays thin, hits harder (26), reaches farther', dmg: 26, rate: 1.2, mag: 12, range: RANGE.long, w0: 24, w1: 24 },
-  gatherwave: { from: 'wave', name: 'Gathering Wave', price: 420, desc: '+10% per enemy it passes, up to +50%', gather: true },
+  gatherwave: { from: 'wave', name: 'Gathering Wave', price: 420, desc: '+20% per enemy it passes, up to double, glowing as it grows', dmg: 14, gather: 0.2, gatherMax: 1 },
   wideflame: { from: 'flame', name: 'Wide Flames', price: 400, desc: 'A wider cone that burns longer and hotter', dmg: 5, cone: 0.8, burn: 3 },
-  blueflame: { from: 'flame', name: 'Blue Flame', price: 450, desc: 'A narrow, hotter jet that reaches farther', dmg: 5, cone: 0.25, range: RANGE.med, col: '#7fb6ff' },
-  puddles: { from: 'flame', name: 'Flame Puddles', price: 420, desc: 'Short bursts that leave burning puddles', dmg: 5, puddle: true },
-  firepulse: { from: 'pellet', name: 'Fire Pulse', price: 500, desc: 'A soft ring of fire that burns', type: 'pulse', dmg: 50, rate: 0.5, mag: 8, burnDps: 8, burn: 2, col: '#ff9a5a' },
+  blueflame: { from: 'flame', name: 'Blue Flame', price: 450, desc: 'A narrow jet that melts armour plates fast (2x to plates)', dmg: 5, cone: 0.25, range: RANGE.med, col: '#7fb6ff', plateMul: 2 },
+  puddles: { from: 'flame', name: 'Fire Trail', price: 420, desc: 'You leave burning ground behind you while firing', dmg: 5, trail: { r: 22, life: 2, dps: 10, slow: 0 } },
+  firepulse: { from: 'pellet', name: 'Fire Pulse', price: 500, desc: 'A ring of fire that burns everything it touches', type: 'pulse', dmg: 50, rate: 0.5, mag: 8, burnDps: 8, burn: 2, col: '#ff9a5a' },
   heavypellets: { from: 'pellet', name: 'Heavy Pellets', price: 400, desc: '6 bigger pellets of 10', n: 6, dmg: 10, size: 1.5 },
   spiral: { from: 'pellet', name: 'Spiral Burst', price: 450, desc: '10 pellets of 6 spin out in a spiral', n: 10, dmg: 6, spiral: true },
-  deepfreeze: { from: 'frost', name: 'Deep Freeze', price: 500, desc: 'Every 4th pulse freezes for 0.75 s', dmg: 4, freeze: 4 },
-  widechill: { from: 'frost', name: 'Wide Chill', price: 420, desc: '1.5x reach, 4 damage, same 30% slow', dmg: 4, range: RANGE.short * 1.5 },
-  hail: { from: 'frost', name: 'Hail Ring', price: 400, desc: '3x damage, same 30% slow', dmg: 9 },
-  storm: { from: 'arc', name: 'Storm Coil', price: 500, desc: 'Jumps to up to 5 enemies', jumps: 5 },
-  overload: { from: 'arc', name: 'Overload Coil', price: 450, desc: 'The last link zaps 2 more for 5', endZap: 5 },
-  static: { from: 'arc', name: 'Static Field', price: 420, desc: 'Zaps 3 enemies close around you for 14', type: 'static', dmg: 14, rate: 1.5, range: RANGE.shortmed },
+  deepfreeze: { from: 'frost', name: 'Deep Freeze', price: 500, desc: 'Every 3rd pulse freezes for 1 s; frozen enemies take 50% more damage', dmg: 4, freeze: 3, freezeT: 1, frzAmp: 0.5 },
+  widechill: { from: 'frost', name: 'Wide Chill', price: 420, desc: 'An always-on chill aura around you that slows by 30%', range: RANGE.short * 1.3, aura: true, auraDps: 0 },
+  hail: { from: 'frost', name: 'Hail Ring', price: 400, desc: 'Each pulse throws 8 ice shards outward that slow what they hit', dmg: 4, hail: 8, shardDmg: 9, spd: 460, hailRange: RANGE.med, shardPierce: 0 },
+  storm: { from: 'arc', name: 'Storm Coil', price: 500, desc: "5 jumps, and damage doesn't drop per jump", jumps: 5 },
+  overload: { from: 'arc', name: 'Overload Coil', price: 450, desc: 'Each jump hits 25% harder than the last', jumpAmp: 0.25 },
+  static: { from: 'arc', name: 'Static Field', price: 420, desc: 'Zaps 3 enemies close around you for 14', type: 'static', dmg: 14, rate: 1.5, range: RANGE.shortmed, zaps: 3 },
   // Forge mounts
   splitrod: { from: 'lightrod', name: 'Split Rod', price: 450, desc: 'Beam splits onto 2 enemies, 22/s each', dps: 22, beams: 2 },
   heatrod: { from: 'lightrod', name: 'Heat Rod', price: 450, desc: 'Climbs from 20 to 40/s on one target', heat: true },
@@ -1673,6 +1672,42 @@ const MOUNTS = {
 };
 const DRONE = { name: 'Drone', icon: 'drone', price: 350, desc: 'Follows you and fires quick Motes, 4 dmg at 3/s', dmg: 4, rate: 3, range: RANGE.med, crafts: ['twindrone', 'guarddrone', 'heavydrone'] };
 const MOUNT_PLATE_BONUS = 0.4;   // +40% of base damage per enemy plate tier reached
+/* ---------- craft tiers (Chase 2026-12-09): 5 per weapon craft, bought per run at the Crafting station, applied in order ---------- */
+const TIER_COSTS = [600, 1500, 3500, 8000, 18000];
+const _dm = (k) => (d) => { d.dmg *= k; if (d.shardDmg) d.shardDmg *= k; if (d.burnDps) d.burnDps *= k; };
+const _rt = (k) => (d) => { d.rate *= k; };
+const CRAFT_TIERS = {
+  hammer: [['+15% damage', _dm(1.15)], ['Pierces 4 enemies, and the slug is 25% wider', (d) => { d.pierceX = 4; d.size *= 1.25; }], ['+15% fire rate', _rt(1.15)], ['Pierces 5 enemies, +10% damage for each enemy it has already gone through', (d) => { d.pierceX = 5; d.pierceAmp = 0.1; }], ['Every 4th shot is a Mega Slug: double size and double damage', (d) => { d.mega = 4; }]],
+  twinbolt: [['+15% damage', _dm(1.15)], ['+15% fire rate', _rt(1.15)], ['Triple Bolt: 3 shots side by side', (d) => { d.twin = 3; }], ['+25% magazine and 25% faster reload', (d) => { d.mag *= 1.25; d.reload *= 0.75; }], ['Quad Bolt: 4 shots, and each one pierces 1 enemy', (d) => { d.twin = 4; d.pierceX = 1; }]],
+  zigzag: [['+15% damage', _dm(1.15)], ['4 bounces', (d) => { d.bounce = 4; }], ['+10% damage after each bounce', (d) => { d.bounceAmp = 0.1; }], ['5 bounces', (d) => { d.bounce = 5; }], ['Each bounce also throws off a small shard in the mirrored direction', (d) => { d.bounceShard = true; }]],
+  prism: [['+15% damage', _dm(1.15)], ['Splits into 4 shards', (d) => { d.split = 4; }], ['Shards pierce 1 enemy', (d) => { d.shardPierce = 1; }], ['5 shards, and shards fly 20% farther', (d) => { d.split = 5; d.shardRange *= 1.2; }], ['Each shard splits once more into 2', (d) => { d.split2 = true; }]],
+  widefan: [['+15% damage', _dm(1.15)], ['6 shots', (d) => { d.n = 6; }], ['+20% fire rate', _rt(1.2)], ['7 shots', (d) => { d.n = 7; }], ['The middle 3 shots pierce 1 enemy and deal +25% damage', (d) => { d.midBoost = true; }]],
+  twinfan: [['+15% damage', _dm(1.15)], ['4 shots in each fan', (d) => { d.n = 4; }], ['Adds fans to the left and right, 4 directions in total', (d) => { d.sides = true; }], ['+20% fire rate', _rt(1.2)], ['5 shots in every fan', (d) => { d.n = 5; }]],
+  sweep: [['+15% damage', _dm(1.15)], ['+15% fire rate', _rt(1.15)], ['Shots pierce 2 enemies', (d) => { d.pierceX = 2; }], ['+25% shot speed and range', (d) => { d.spd *= 1.25; d.range *= 1.25; }], ['Shots pierce 4 enemies and gain +10% damage per enemy pierced', (d) => { d.pierceX = 4; d.pierceAmp = 0.1; }]],
+  spinup: [['Spins up 25% faster', (d) => { d.spinUp = 1.25; }], ['Climbs up to 2.25x', (d) => { d.spinMax = 1.25; }], ['Keeps its spin for 1.5 s after you stop shooting', (d) => { d.spinHold = 1.5; }], ['Climbs up to 2.5x', (d) => { d.spinMax = 1.5; }], ['At full spin, shots are bigger and deal +30% damage', (d) => { d.spinBig = true; }]],
+  burstfire: [['+15% damage', _dm(1.15)], ['2.5x damage to plates', (d) => { d.plateMul = 2.5; }], ['Bursts of 6', (d) => { d.burst = 6; }], ['3x damage to plates', (d) => { d.plateMul = 3; }], ['Breaking a plate makes that enemy take +25% damage for 3 s', (d) => { d.plateAmp = true; }]],
+  finisher: [['+15% damage', _dm(1.15)], ['Takes out enemies under 12%', (d) => { d.finisher = 0.12; }], ['The takeout also works on armoured enemies', (d) => { d.finArmour = true; }], ['Takes out enemies under 15%', (d) => { d.finisher = 0.15; }], ['A takeout refunds the shot and gives +30% fire rate for 2 s', (d) => { d.finRefund = true; }]],
+  marker: [['+15% damage', _dm(1.15)], ['Mark gives +30%', (d) => { d.markA = 0.3; }], ['Mark lasts 6 s', (d) => { d.markT = 6; }], ['Mark gives +35%', (d) => { d.markA = 0.35; }], ['When a marked enemy dies, the mark passes to the closest enemy', (d) => { d.markPass = true; }]],
+  longsight: [['+15% damage', _dm(1.15)], ['Pierces 5 enemies', (d) => { d.pierceX = 5; }], ['+10% damage for each enemy it passes', (d) => { d.pierceAmp = 0.1; }], ['Pierces 7 enemies, and the shot is 50% wider', (d) => { d.pierceX = 7; d.size *= 1.5; }], ['Every 3rd shot is a rail that crosses the whole map and goes through everything', (d) => { d.rail = 3; }]],
+  cluster: [['+15% damage', _dm(1.15)], ['4 blasts', (d) => { d.cluster = 4; }], ['Blasts are 25% bigger', (d) => { d.blast *= 1.25; }], ['5 blasts', (d) => { d.cluster = 5; }], ['Each blast splits once more into 2 mini blasts', (d) => { d.cluster2 = true; }]],
+  drill: [['+15% damage', _dm(1.15)], ['Goes through 4 enemies', (d) => { d.drill = 4; }], ['Blasts are 25% bigger', (d) => { d.blast *= 1.25; }], ['Goes through 5 enemies', (d) => { d.drill = 5; }], ['The last explosion is a big blast at double damage', (d) => { d.drillBig = true; }]],
+  warhead: [['+15% damage', _dm(1.15)], ['Blast is 20% bigger', (d) => { d.blast *= 1.2; }], ['+15% fire rate', _rt(1.15)], ['Blast is 20% bigger again', (d) => { d.blast *= 1.2; }], ['Leaves a burning crater for 3 s', (d) => { d.burnCrater = true; }]],
+  heavywave: [['+15% damage', _dm(1.15)], ['Hits 25% more often', (d) => { d.grind /= 1.25; }], ['Wave is 25% wider', (d) => { d.w0 *= 1.25; d.w1 *= 1.25; }], ['Travels 30% farther', (d) => { d.range *= 1.3; }], ['Enemies inside the wave are slowed by 30%', (d) => { d.waveSlow = 0.3; }]],
+  focuswave: [['+15% damage', _dm(1.15)], ['+15% fire rate', _rt(1.15)], ['1.5x damage to armour plates', (d) => { d.plateMul = 1.5; }], ['+25% range', (d) => { d.range *= 1.25; }], ['Fires two waves side by side', (d) => { d.twinWave = true; }]],
+  gatherwave: [['+15% base damage', _dm(1.15)], ['+25% per enemy passed', (d) => { d.gather = 0.25; }], ['Grows up to 2.5x', (d) => { d.gatherMax = 1.5; }], ['Gets wider as it gathers', (d) => { d.gatherWide = true; }], ['At full strength it bursts at the end of its range, dealing its stored damage in a blast', (d) => { d.gatherBurst = true; }]],
+  wideflame: [['+15% damage', _dm(1.15)], ['Cone is 20% wider', (d) => { d.cone *= 1.2; }], ['Burn lasts 1 s longer', (d) => { d.burn += 1; }], ['Cone is 20% wider again', (d) => { d.cone *= 1.2; }], ['Burning enemies spread the burn to enemies touching them', (d) => { d.burnSpread = true; }]],
+  blueflame: [['+15% damage', _dm(1.15)], ['Melts plates 25% faster', (d) => { d.plateMul = 2.5; }], ['+20% range', (d) => { d.range *= 1.2; }], ['Melts plates 50% faster', (d) => { d.plateMul = 3; }], ['A melted plate bursts and burns enemies around it', (d) => { d.plateBurst = true; }]],
+  puddles: [['+15% damage', _dm(1.15)], ['Trail lasts 50% longer', (d) => { d.trail = Object.assign({}, d.trail, { life: d.trail.life * 1.5 }); }], ['Trail is 30% wider', (d) => { d.trail = Object.assign({}, d.trail, { r: d.trail.r * 1.3 }); }], ['Trail slows enemies by 20%', (d) => { d.trail = Object.assign({}, d.trail, { slow: 0.2 }); }], ['Trail damage doubles', (d) => { d.trail = Object.assign({}, d.trail, { dps: d.trail.dps * 2 }); }]],
+  firepulse: [['+15% damage', _dm(1.15)], ['Ring reaches 20% farther', (d) => { d.range *= 1.2; }], ['Burn deals 50% more', (d) => { d.burnDps *= 1.5; }], ['+20% pulse rate', _rt(1.2)], ['Fires two rings back to back', (d) => { d.doubleRing = true; }]],
+  heavypellets: [['+15% damage', _dm(1.15)], ['7 pellets', (d) => { d.n = 7; }], ['Pellets pierce 1 enemy', (d) => { d.pierceX = 1; }], ['8 pellets', (d) => { d.n = 8; }], ['Pellets bounce off walls once', (d) => { d.bounce = 1; }]],
+  spiral: [['+15% damage', _dm(1.15)], ['12 pellets', (d) => { d.n = 12; }], ['Two spirals turning opposite ways', (d) => { d.spiralTwin = true; }], ['14 pellets', (d) => { d.n = 14; }], ['The spiral fires twice per burst', (d) => { d.spiralDouble = true; }]],
+  deepfreeze: [['Freeze lasts 1.25 s', (d) => { d.freezeT = 1.25; }], ['Frozen enemies take 60% more damage', (d) => { d.frzAmp = 0.6; }], ['Pulse reaches 25% farther', (d) => { d.range *= 1.25; }], ['Frozen enemies take 75% more damage', (d) => { d.frzAmp = 0.75; }], ['Frozen enemies shatter when killed, hitting enemies around them', (d) => { d.shatter = true; }]],
+  widechill: [['Aura is 15% bigger', (d) => { d.range *= 1.15; }], ['Slow goes to 35%', (d) => { d.slow = 0.35; }], ['Aura deals 5 damage a second', (d) => { d.auraDps = 5; }], ['Slow goes to 40%', (d) => { d.slow = 0.4; }], ['Enemies that stay in the aura for 3 s freeze for 1 s', (d) => { d.auraFreeze = true; }]],
+  hail: [['10 shards', (d) => { d.hail = 10; }], ['Shards deal +25% damage', (d) => { d.shardDmg *= 1.25; }], ['Shards pierce 1 enemy', (d) => { d.shardPierce = 1; }], ['12 shards', (d) => { d.hail = 12; }], ['Shards freeze for 0.5 s on hit', (d) => { d.shardFreeze = 0.5; }]],
+  storm: [['6 jumps', (d) => { d.jumps = 6; }], ['+15% damage', _dm(1.15)], ['Jump range is 25% longer', (d) => { d.jumpR *= 1.25; }], ['8 jumps', (d) => { d.jumps = 8; }], ['The last link forks into 2 more arcs', (d) => { d.fork = 2; }]],
+  overload: [['+15% damage', _dm(1.15)], ['Each jump hits 30% harder', (d) => { d.jumpAmp = 0.3; }], ['+1 jump', (d) => { d.jumps += 1; }], ['Each jump hits 35% harder', (d) => { d.jumpAmp = 0.35; }], ['The last link explodes, hitting enemies around it', (d) => { d.endBlast = 60; }]],
+  static: [['Zaps 4 enemies', (d) => { d.zaps = 4; }], ['+15% damage', _dm(1.15)], ['Field reaches 20% farther', (d) => { d.range *= 1.2; }], ['Zaps 5 enemies', (d) => { d.zaps = 5; }], ['Zapped enemies are slowed by 20% for 1 s', (d) => { d.zapSlow = 0.2; }]],
+};
 
 /* ---------- levelled upgrades ---------- */
 // v = value per level, mile = milestone, fl = floor, u = unit (pct | int | frac | sec), c = start price, g = price growth per level
@@ -1682,7 +1717,10 @@ const UPG = {
   rate: { st: 'weapons', name: 'Fire Rate', icon: 'rate', desc: "of each weapon's base fire rate", v: 0.03, mile: 20, fl: 0.001, u: 'pct', c: 45, g: 1.14 },
   crit: { st: 'weapons', name: 'Crit Chance', icon: 'crit', desc: 'chance to crit', v: 0.02, mile: 15, fl: 0.001, u: 'pct', c: 90, g: 1.16 },
   critd: { st: 'weapons', name: 'Crit Damage', icon: 'critd', desc: 'crit damage (crits start at 2x)', v: 0.10, mile: 10, fl: 0.001, u: 'pct', c: 100, g: 1.16 },
-  pierce: { st: 'weapons', name: 'Piercing', icon: 'pierce', desc: 'enemy each shot passes through', v: 1, mile: 3, fl: 1, u: 'int', c: 150, g: 1.6 },
+  pierce: { st: 'weapons', name: 'Piercing', icon: 'pierce', desc: 'enemy each projectile passes through (and +1 Arc Coil jump)', v: 1, mile: 3, fl: 1, u: 'int', c: 150, g: 1.6 },
+  burn: { st: 'weapons', name: 'Burn', icon: 'flame', desc: 'burn damage (flames, Fire Pulse, Fire Trail, plate bursts, craters)', v: 0.05, mile: 10, fl: 0.001, u: 'pct', c: 60, g: 1.15 },
+  blast: { st: 'weapons', name: 'Blast Radius', icon: 'rocket', desc: 'explosion size for every weapon blast', v: 0.03, mile: 10, fl: 0.001, u: 'pct', c: 60, g: 1.15 },
+  chill: { st: 'weapons', name: 'Chill', icon: 'snow', desc: 'slow strength, and slightly longer slows and freezes', v: 0.03, mile: 10, fl: 0.001, u: 'pct', c: 60, g: 1.15 },
   // Armoury
   hp: { st: 'armour', name: 'Health', icon: 'heart', desc: 'max health', v: 15, mile: 25, fl: 1, u: 'int', c: 30, g: 1.13 },
   def: { st: 'armour', name: 'Defense', icon: 'shield', desc: 'less damage taken', v: 0.02, mile: 15, fl: 0.001, u: 'pct', c: 60, g: 1.16 },
@@ -1701,7 +1739,9 @@ const UPG = {
 const RESEARCH = [
   { branch: 'Weapon slots', items: [
     { id: 'slot4', name: 'Weapon Slot 4', icon: 'plus', desc: 'Equip a 4th weapon', once: 25 },
-    { id: 'slot5', name: 'Weapon Slot 5', icon: 'plus', desc: 'Equip a 5th weapon', once: 60 } ] },
+    { id: 'slot5', name: 'Weapon Slot 5', icon: 'plus', desc: 'Equip a 5th weapon', once: 60 },
+    { id: 'slot6', name: 'Weapon Slot 6', icon: 'plus', desc: 'Equip a 6th weapon', once: 120 },
+    { id: 'slot7', name: 'Weapon Slot 7', icon: 'plus', desc: 'Equip a 7th weapon', once: 220 } ] },
   { branch: 'Combat', items: [
     { id: 'quick', name: 'Quick Hands', icon: 'rate', desc: 'shot speed', v: 0.03, mile: 10, fl: 0.001, u: 'pct', c: 4 },
     { id: 'reach', name: 'Long Reach', icon: 'range', desc: 'range on your own weapons', v: 0.02, mile: 10, fl: 0.001, u: 'pct', c: 4 } ] },
@@ -1753,8 +1793,8 @@ const ETYPES = {
   mender:   { name: 'Mender', col: '#3ddc84', hp: 70, spd: 55, dmg: 6, sh: 4, r: 14, from: 35, w: 1.5 },
   spitter:  { name: 'Spitter', col: '#aab6d6', hp: 50, spd: 60, dmg: 6, sh: 3, r: 13, from: 45, w: 2 },
 };
-const BOSS = { hp: 720, dmg: 25, spd: 46, r: 44, col: '#ff4fa3', sh: 60, cores: 3, hpGrow: 0.15, dmgGrow: 0.10 };
-const SOV = { mult: 2.45, hpGrow: 0.5, dmgGrow: 0.25, r: 50, sh: 150, cores: 10, cols: ['#9a6bff', '#c93bff', '#ff2a4d', '#ff6b2a', '#6b8bff', '#ff3dd6', '#e0303a', '#8a3bff'] };
+const BOSS = { hp: 720, dmg: 25, spd: 46, r: 44, col: '#ff4fa3', sh: 60, cores: 5, coresPlate: 1, hpGrow: 0.15, dmgGrow: 0.10 };
+const SOV = { mult: 2.45, hpGrow: 0.5, dmgGrow: 0.25, r: 50, sh: 150, cores: 15, coresPlate: 3, cols: ['#9a6bff', '#c93bff', '#ff2a4d', '#ff6b2a', '#6b8bff', '#ff3dd6', '#e0303a', '#8a3bff'] };
 const MINI_BRUISER_K = 0.8267; // mini boss Bruiser only: extra cut so it ends ~38% below its old HP (6.2 x 0.75 x 0.8267 = 3.845)
 const MINI = { hpMul: 6.2, size: 1.6, sh: 15, cores: 1 };
 const PLATE_WAVES = [75, 125, 175];   // then one more every 50
@@ -1803,7 +1843,12 @@ function newRun() {
   GS.chestAt = 0;
 }
 function mkWeapon(id) { const w = { id, craft: null, ammo: 0, rl: 0, cd: 0, target: 'closest', shotN: 0, spin: 0, burstLeft: 0, sweepT: 0, overT: 0, regenAcc: 0, pulseN: 0 }; w.ammo = weaponDef(w).mag; return w; }
-function weaponDef(w) { const b = WEAPONS[w.id]; return w.craft ? Object.assign({}, b, CRAFTS[w.craft], { crafts: null }) : b; }
+function weaponDef(w) {
+  const b = WEAPONS[w.id]; if (!w.craft) return b;
+  const d = Object.assign({}, b, CRAFTS[w.craft], { crafts: null }), tl = CRAFT_TIERS[w.craft], n = Math.min(5, w.tier || 0);
+  if (tl) for (let i = 0; i < n; i++) tl[i][1](d);
+  d.mag = Math.round(d.mag); return d;
+}
 function mountDef(m) { const b = MOUNTS[m.id]; return m.craft ? Object.assign({}, b, CRAFTS[m.craft], { crafts: null }) : b; }
 function droneDef(d) { return d.craft ? Object.assign({}, DRONE, CRAFTS[d.craft]) : DRONE; }
 const L = (id) => GS.lv[id] || 0;
@@ -1817,6 +1862,7 @@ function computeStats() {
   s.rateMul = (1 + up('rate')) * buffMul('rate');
   s.crit = Math.min(1, up('crit')); s.critMul = 2 + up('critd');
   s.pierce = Math.round(up('pierce'));
+  s.burnMul = 1 + up('burn'); s.blastMul = 1 + up('blast'); s.chillMul = 1 + up('chill'); s.chillT = 1 + up('chill') * 0.5;
   s.maxHp = (PLAYER_BASE.hp + up('hp')) * buffMul('maxHp');
   s.def = Math.min(0.9, up('def')); s.regen = PLAYER_BASE.regen + up('regen');
   s.shieldMax = s.maxHp * up('shield'); s.thorns = up('thorns');
@@ -1825,7 +1871,7 @@ function computeStats() {
   s.shotSpd = 1 + res('quick'); s.rangeMul = 1 + res('reach');
   s.speed = PLAYER_BASE.speed * (1 + res('step')) * buffMul('speed');
   s.discount = res('eff'); s.chest = CHEST.base + res('chest'); s.refund = Math.min(0.7, SELL_BASE + res('fair'));
-  s.slots = 3 + (resOnce('slot4') ? 1 : 0) + (resOnce('slot5') ? 1 : 0);
+  s.slots = 3 + ['slot4', 'slot5', 'slot6', 'slot7'].filter((id) => resOnce(id)).length;
   s.deckStay = HATCH.stay + res('deck');
   return s;
 }
@@ -2065,10 +2111,10 @@ function mkEnemy(kind, x, y, o) {
   let e;
   if (kind === 'boss' || kind === 'sov') {
     const sov = kind === 'sov', k = o.sov || 0, hp = sov ? sovHp(k) : bossHp(w);
-    e = { kind, sov: k, boss: true, r: sov ? SOV.r : BOSS.r, baseHp: hp, spd: BOSS.spd * (sov ? 1.1 : 1) * SPD_BOOST * ALL_ENEMY_SPD, dmg: sov ? sovDmg(k) : bossDmg(w), sh: sov ? SOV.sh : BOSS.sh, cores: sov ? SOV.cores : BOSS.cores, atkT: 2.5, dashT: 6, sumT: 8, spin: 0 };
+    e = { kind, sov: k, boss: true, r: sov ? SOV.r : BOSS.r, baseHp: hp, spd: BOSS.spd * (sov ? 1.1 : 1) * SPD_BOOST * ALL_ENEMY_SPD, dmg: sov ? sovDmg(k) : bossDmg(w), sh: sov ? SOV.sh : BOSS.sh, cores: sov ? SOV.cores + SOV.coresPlate * tier : BOSS.cores + BOSS.coresPlate * tier, atkT: 2.5, dashT: 6, sumT: 8, spin: 0 };
   } else {
     const T = ETYPES[kind], mini = !!o.mini, sm = o.small;
-    e = { kind, mini, r: T.r * (mini ? MINI.size : sm ? 0.75 : 1), baseHp: T.hp * (mini ? MINI.hpMul * (kind === 'bruiser' ? MINI_BRUISER_K : 1) : sm ? 0.4 : 1), spd: T.spd * ((mini || ESPD.group[kind] === 'heavy') ? SPD_BOOST : 1) * (kind === 'bruiser' ? BRUISER_SPD : 1) * ALL_ENEMY_SPD, dmg: T.dmg * (mini ? 2 : 1), sh: mini ? MINI.sh : T.sh * (sm ? 0.3 : 1), cores: mini ? MINI.cores : 0, small: sm };
+    e = { kind, mini, r: T.r * (mini ? MINI.size : sm ? 0.75 : 1), baseHp: T.hp * (mini ? MINI.hpMul * (kind === 'bruiser' ? MINI_BRUISER_K : 1) : sm ? 0.4 : 1), spd: T.spd * ((mini || ESPD.group[kind] === 'heavy') ? SPD_BOOST : 1) * (kind === 'bruiser' ? BRUISER_SPD : 1) * ALL_ENEMY_SPD, dmg: T.dmg * (mini ? 2 : 1), sh: mini ? MINI.sh : T.sh * (sm ? 0.3 : 1), cores: mini ? MINI.cores + Math.floor(tier / 2) : 0, small: sm };
   }
   Object.assign(e, { id: eid++, x, y, ang: Math.random() * TAU, hp: e.baseHp, plates: tier, plateMax: e.baseHp * PLATE_HP, hitCd: 0, slowT: 0, slowA: 0, freezeT: 0, burnT: 0, burnDps: 0, markT: 0, flashT: 0, crackT: 0, st: 'walk', stT: 0, cd: rnd(0.5, 2), healT: 0, phase: Math.random() * TAU, lane: (Math.random() - 0.5) * 0.9, dead: false, ttl: 0 });
   e.plateHp = e.plates ? e.plateMax : 0; e.maxTotal = e.baseHp + e.plates * e.plateMax;
@@ -2105,7 +2151,8 @@ function updateEnemies(dt) {
     e.hitCd -= dt; e.flashT -= dt; e.crackT -= dt; e.markT -= dt;
     if (e.burnT > 0) { e.burnT -= dt; hurt(e, e.burnDps * dt, { dot: true }); if (e.dead) continue; }
     let sm = 1; if (e.slowT > 0) { e.slowT -= dt; sm = 1 - e.slowA; } else e.slowA = 0;
-    if (e.freezeT > 0) { e.freezeT -= dt; sm = e.boss ? Math.min(sm, 0.6) : 0; }
+    if (e.freezeT > 0) { e.freezeT -= dt; sm = e.boss ? Math.min(sm, 0.6) : 0; } else e.frzAmp = 0;
+    if (e.brkT > 0) e.brkT -= dt;
     const dx = px - e.x, dy = py - e.y, dist = Math.hypot(dx, dy) || 1;
     let mx = 0, my = 0, spd = e.spd * sm * enemySpeedMul(e) * (1 + spdRampOf(e));
     if (hidden) { mx = Math.cos(e.ang); my = Math.sin(e.ang); spd *= 0.5; }
@@ -2175,11 +2222,13 @@ function targetPoint() { return GS.deck ? [GS.deck.x, GS.deck.y] : [P.x, P.y]; }
 /* ---------- damage to enemies: plates first, each cracks off ---------- */
 function hurt(e, amt, src) {
   if (e.dead || amt <= 0) return 0;
-  if (e.markT > 0 && !(src && src.dot)) amt *= 1.1;
-  let left = amt;
+  if (e.markT > 0) amt *= 1 + (e.markA || 0.25);
+  if (e.freezeT > 0 && e.frzAmp) amt *= 1 + e.frzAmp;
+  if (e.brkT > 0) amt *= 1.25;
+  let left = amt; const pm = (src && src.plateMul) || 1;
   while (left > 0 && e.plates > 0) {
-    if (left >= e.plateHp) { left -= e.plateHp; breakPlate(e); }
-    else { e.plateHp -= left; left = 0; }
+    if (left * pm >= e.plateHp) { left -= e.plateHp / pm; breakPlate(e); if (src && (src.plateAmp || src.plateBurst)) onPlateBreak(e, src); }
+    else { e.plateHp -= left * pm; left = 0; }
   }
   if (left > 0) e.hp -= left;
   if (!(src && src.dot)) e.flashT = 0.07;
@@ -2195,6 +2244,7 @@ function breakPlate(e) {
 }
 function killEnemy(e, src) {
   if (e.dead) return; e.dead = true; e.hp = 0; GS.kills++; WV.killed += 1;
+  onWeaponKill(e, src);
   earn(e.sh * KILL_SH_MUL * GS.stats.golden);
   if (e.cores) { GS.coresRun += e.cores; SAVE.cores += e.cores; persist(); toast('+' + e.cores + (e.cores > 1 ? ' Cores' : ' Core')); }
   FX.push({ type: 'ring', x: e.x, y: e.y, r: e.r, col: e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : e.kind === 'boss' ? BOSS.col : ETYPES[e.kind].col, t: 0, life: e.boss ? 0.8 : 0.32 });
@@ -2483,7 +2533,23 @@ function rollDmg(base, scale) { let d = base * scale, crit = false; if (Math.ran
 
 /* ---------- projectiles ---------- */
 function bolt(o) { // x,y,a,spd,dmg,range,r,col,pierce + extras
-  const b = Object.assign({ t: 0, trav: 0, hit: null, pierce: 0, r: 4 }, o); b.vx = Math.cos(o.a) * o.spd; b.vy = Math.sin(o.a) * o.spd; b.x0 = o.x; b.y0 = o.y; BUL.push(b); return b;
+  const b = Object.assign({ t: 0, trav: 0, hit: null, pierce: 0, r: 4 }, o); b.vx = Math.cos(o.a) * o.spd; b.vy = Math.sin(o.a) * o.spd; b.x0 = o.x; b.y0 = o.y; b.dmg0 = b.dmg; b.range0 = b.range; BUL.push(b); return b;
+}
+/* status helpers: the shop's Burn, Chill and Blast Radius upgrades apply here */
+function applySlow(e, a, t) { const S = GS.stats; e.slowT = Math.max(e.slowT, t * S.chillT); e.slowA = Math.max(e.slowA, Math.min(0.9, a * S.chillMul)); }
+function applyFreeze(e, t) { e.freezeT = Math.max(e.freezeT, t * GS.stats.chillT); }
+function applyBurn(e, t, dps) { e.burnT = Math.max(e.burnT, t); e.burnDps = Math.max(e.burnDps, dps * GS.stats.burnMul); }
+/* Bank Shot / bouncing pellets: reflect off the wall that was hit */
+function bounceBolt(b, ox, oy) {
+  const hx = !passable(b.x, oy), hy = !passable(ox, b.y), fx = hx || !hy, fy = hy || !hx;
+  if (fx) b.vx = -b.vx; if (fy) b.vy = -b.vy;
+  b.x = ox; b.y = oy; b.bounce--; b.nb = (b.nb || 0) + 1; b.range += b.range0 * 0.5;
+  if (b.bounceAmp) b.dmg = b.dmg0 * (1 + b.bounceAmp * b.nb);
+  if (b.hit) b.hit.clear();
+  if (b.bounceShard) {
+    const sa = fx && !fy ? Math.atan2(-b.vy, b.vx) : fy && !fx ? Math.atan2(b.vy, -b.vx) : Math.atan2(b.vy, b.vx) + Math.PI / 2;
+    bolt({ x: ox, y: oy, a: sa, spd: Math.hypot(b.vx, b.vy) * 0.9, dmg: b.dmg0 * 0.4, range: 160, r: 2.5, col: b.col, pierce: 0, scale: b.scale });
+  }
 }
 function updateBullets(dt) {
   for (const b of BUL) {
@@ -2492,17 +2558,18 @@ function updateBullets(dt) {
     const ox = b.x, oy = b.y; let mx = b.vx * dt, my = b.vy * dt;
     if (b.zig) { b.zt = (b.zt || 0) + dt; const s = Math.hypot(b.vx, b.vy), nx = -b.vy / s, ny = b.vx / s, z = Math.cos(b.zt * 16) * 16 * 16 * 0.3 * dt; mx += nx * z; my += ny * z; }
     b.x += mx; b.y += my; const step = Math.hypot(mx, my); b.trav += step; b.t += dt;
-    if (b.wave) { b.w = b.w0 + (b.w1 - b.w0) * Math.min(1, b.trav / b.range); }
-    if (b.trav >= b.range) { b.dead = true; if (b.blast) explode(b, b.x, b.y); continue; }
-    if (!b.ghost && !passable(b.x, b.y)) { b.dead = true; if (b.blast) explode(b, b.x, b.y); continue; }
+    if (b.wave) { b.w = (b.w0 + (b.w1 - b.w0) * Math.min(1, b.trav / b.range)) * (b.gatherWide ? 1 + (b.gl || 0) * 0.5 : 1); }
+    if (b.trav >= b.range) { b.dead = true; if (b.blast) explode(b, b.x, b.y); if (b.gatherBurst && b.gl >= b.gatherMax - 1e-6) explode({ blast: 70, dmg: b.dmg * (1 + b.gl), col: b.col }, b.x, b.y); continue; }
+    if (!b.ghost && !passable(b.x, b.y)) { if (b.bounce > 0) { bounceBolt(b, ox, oy); continue; } b.dead = true; if (b.blast) explode(b, b.x, b.y); continue; }
     // swept hit test along this frame's movement
     const rad = b.wave ? b.w / 2 : b.r, qx = (ox + b.x) / 2, qy = (oy + b.y) / 2;
     SH.query(qx, qy, step / 2 + rad + 4, (e) => {
-      if (b.dead || e.dead || (b.hit && b.hit.has(e))) return;
+      if (b.dead || e.dead) return;
+      if (b.grind) { if ((b.hitT.get(e) || 0) > b.t) return; } else if (b.hit && b.hit.has(e)) return;
       let d;
       if (b.wave) { // a flat line of light: test the enemy against the moving segment
         const s = Math.hypot(b.vx, b.vy), fx = b.vx / s, fy = b.vy / s, rx = e.x - b.x, ry = e.y - b.y, along = rx * fx + ry * fy, side = Math.abs(-rx * fy + ry * fx);
-        if (along > e.r + 2 || along < -step - e.r - 2 || side > b.w / 2 + e.r) return; d = 0;
+        if (along > e.r + 2 || along < -step - e.r - 2 - (b.grind ? 30 : 0) || side > b.w / 2 + e.r) return; d = 0;
       } else { d = segDist(ox, oy, b.x, b.y, e.x, e.y); if (d > e.r + rad) return; }
       onBoltHit(b, e);
     });
@@ -2511,34 +2578,92 @@ function updateBullets(dt) {
 }
 function segDist(ax, ay, bx, by, px, py) { const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy; let t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0; t = clamp(t, 0, 1); return Math.hypot(ax + dx * t - px, ay + dy * t - py); }
 function onBoltHit(b, e) {
-  if (!b.hit) b.hit = new Set(); b.hit.add(e);
-  if (b.drillLeft) { b.drillLeft = 0; hurt(e, b.drillDmg, b); FX.push({ type: 'spark', x: e.x, y: e.y, col: b.col, t: 0, life: 0.15 }); return; }
+  if (!b.hit) b.hit = new Set(); const n0 = b.hit.size; b.hit.add(e);
+  if (b.grind) b.hitT.set(e, b.t + b.grind);
+  if (b.drillN > 0) { b.drillN--; const last = b.drillN === 0; explode(last && b.drillBig ? Object.assign({}, b, { blast: b.blast * 1.6, dmg: b.dmg * 2 }) : b, e.x, e.y); if (last) b.dead = true; return; }
   if (b.blast) { b.dead = true; explode(b, b.x, b.y); return; }
-  let dmg = b.dmg;
-  if (b.farBonus) dmg *= 1 + b.farBonus * clamp(b.trav / b.range, 0, 1);
-  if (b.gather) { dmg *= 1 + Math.min(0.5, 0.1 * (b.hit.size - 1)); }
-  if (b.finisher && !e.boss && !e.mini && e.plates === 0 && e.hp - dmg < e.baseHp * 0.1) dmg = e.hp + 1;
+  let dmg = b.dmg, took = false;
+  if (b.pierceAmp) dmg *= 1 + b.pierceAmp * n0;
+  if (b.gather) { dmg *= 1 + Math.min(b.gatherMax || 0.5, b.gather * n0); b.gl = Math.min(b.gatherMax || 0.5, b.gather * (n0 + 1)); }
+  if (b.finisher && !e.boss && !e.mini && (b.finArmour || e.plates === 0)) {
+    const tot = e.hp + (e.plates ? e.plateHp + (e.plates - 1) * e.plateMax : 0), base = e.plates ? e.maxTotal : e.baseHp;
+    if (tot - dmg < base * b.finisher) { dmg = tot * 3 + 1; took = true; }
+  }
   hurt(e, dmg, b);
-  if (b.marker) { for (const o of EN) if (o.markT > 0) o.markT = 0; e.markT = 2; }
-  if (b.slow) { e.slowT = Math.max(e.slowT, b.slowT || 1); e.slowA = Math.max(e.slowA, b.slow); }
-  if (b.burn) { e.burnT = Math.max(e.burnT, b.burn); e.burnDps = Math.max(e.burnDps, b.burnDps || 4); }
+  if (took && b.finRefund && b.w) { b.w.ammo = Math.min(magOf(weaponDef(b.w)), b.w.ammo + 1); b.w.finT = GS.t + 2; }
+  if (b.marker) { for (const o of EN) if (o.markT > 0) o.markT = 0; e.markT = b.markT || 4; e.markA = b.markA || 0.25; e.markDur = e.markT; e.markPass = !!b.markPass; }
+  if (b.slow) applySlow(e, b.slow, b.slowT || 1);
+  if (b.freezeHit) applyFreeze(e, b.freezeHit);
+  if (b.waveSlow) applySlow(e, b.waveSlow, 0.35);
+  if (b.burn) applyBurn(e, b.burn, b.burnDps || 4);
   if (b.cloud) addZone(e.x, e.y, 46, 2, 0, 0.2, 'rgba(160,150,150,0.22)');
-  if (b.split && !b.child) { b.dead = true; const a0 = Math.atan2(b.vy, b.vx); for (const da of [-0.5, 0, 0.5]) { const c = bolt({ x: e.x, y: e.y, a: a0 + da, spd: Math.hypot(b.vx, b.vy) * 0.9, dmg: b.split * GS.stats.dmgMul, range: b.range * 0.5, r: 3, col: b.col, child: true }); c.hit = new Set([e]); } return; }
+  if (b.split && !b.child) {
+    b.dead = true; const a0 = Math.atan2(b.vy, b.vx), n = b.split;
+    for (let i = 0; i < n; i++) { const da = n > 1 ? (i / (n - 1) - 0.5) * 1.0 : 0; const c = bolt({ x: e.x, y: e.y, a: a0 + da, spd: Math.hypot(b.vx, b.vy) * 0.9, dmg: (b.shardDmg || 4) * (b.scale || GS.stats.dmgMul), range: b.range * (b.shardRange || 0.5), r: 3, col: b.col, child: true, pierce: GS.stats.pierce + (b.shardPierce || 0), split2: b.split2, scale: b.scale }); c.hit = new Set([e]); }
+    return;
+  }
+  if (b.split2 && b.child && !b.gchild) {
+    b.dead = true; const a0 = Math.atan2(b.vy, b.vx);
+    for (const da of [-0.35, 0.35]) { const c = bolt({ x: e.x, y: e.y, a: a0 + da, spd: Math.hypot(b.vx, b.vy) * 0.9, dmg: b.dmg0 * 0.6, range: b.range0 * 0.5, r: 2.5, col: b.col, child: true, gchild: true, pierce: 0, scale: b.scale }); c.hit = new Set([e]); }
+    return;
+  }
   if (!b.wave) { if (b.pierce > 0) b.pierce--; else b.dead = true; }
 }
+/* plate cracked by a weapon that cares (Plate Breaker T5, Blue Flame T5) */
+function onPlateBreak(e, src) {
+  if (src.plateAmp) e.brkT = 3;
+  if (src.plateBurst) { SH.query(e.x, e.y, 60, (o) => { if (!o.dead) applyBurn(o, 2, src.plateBurst); }); FX.push({ type: 'ring', x: e.x, y: e.y, r: 60, col: '#7fb6ff', t: 0, life: 0.3 }); }
+}
+/* weapon effects that trigger on a kill (Marker pass, Deep Freeze shatter) */
+function onWeaponKill(e, src) {
+  if (e.markT > 0 && e.markPass) {
+    let best = null, bd = 400 * 400; for (const o of EN) { if (o.dead || o === e) continue; const dd = (o.x - e.x) ** 2 + (o.y - e.y) ** 2; if (dd < bd) { bd = dd; best = o; } }
+    if (best) { best.markT = e.markDur || 4; best.markA = e.markA; best.markDur = e.markDur; best.markPass = true; }
+    e.markT = 0;
+  }
+  if (e.shatter && e.freezeT > 0) { e.shatter = false; const dm = Math.max(10, e.baseHp * 0.3); FX.push({ type: 'blast', x: e.x, y: e.y, r: 55, col: '#bfefff', t: 0, life: 0.3 }); SH.query(e.x, e.y, 55, (o) => { if (o !== e) hurt(o, dm, {}); }); }
+}
 function explode(b, x, y) {
-  const r = b.blast;
-  if (b.cluster) { for (let i = 0; i < b.cluster; i++) { const a = i / b.cluster * TAU + Math.random(), px = x + Math.cos(a) * r * 0.6, py = y + Math.sin(a) * r * 0.6; areaHit(px, py, r * 0.7, b.dmg, b); FX.push({ type: 'blast', x: px, y: py, r: r * 0.7, col: b.col, t: 0, life: 0.3 }); } }
+  const r = b.blast * GS.stats.blastMul;
+  if (b.cluster) {
+    for (let i = 0; i < b.cluster; i++) {
+      const a = i / b.cluster * TAU + Math.random(), px = x + Math.cos(a) * r * 0.6, py = y + Math.sin(a) * r * 0.6; areaHit(px, py, r * 0.7, b.dmg, b); FX.push({ type: 'blast', x: px, y: py, r: r * 0.7, col: b.col, t: 0, life: 0.3 });
+      if (b.cluster2) for (const s of [-1, 1]) { const qx = px + Math.cos(a + s * 1.2) * r * 0.45, qy = py + Math.sin(a + s * 1.2) * r * 0.45; areaHit(qx, qy, r * 0.4, b.dmg * 0.5, b); FX.push({ type: 'blast', x: qx, y: qy, r: r * 0.4, col: b.col, t: 0, life: 0.26 }); }
+    }
+  }
   else { areaHit(x, y, r, b.dmg, b); FX.push({ type: 'blast', x, y, r, col: b.col, t: 0, life: 0.32 }); }
   if (b.patch) addZone(x, y, r * 0.8, 2, b.patch * b.scale, 0, 'rgba(255,170,110,0.16)');
   if (b.crater) addZone(x, y, r, 3, 0, 0.3, 'rgba(190,170,255,0.14)');
+  if (b.burnCrater) addZone(x, y, r * 0.8, 3, b.dmg * 0.3 * GS.stats.burnMul, 0, 'rgba(255,150,80,0.16)');
   sfx('boom');
 }
-function areaHit(x, y, r, dmg, src) { SH.query(x, y, r, (e) => { hurt(e, dmg, src); if (src && src.slowA) { e.slowT = Math.max(e.slowT, 1); e.slowA = Math.max(e.slowA, src.slowA); } }); }
+function areaHit(x, y, r, dmg, src) { SH.query(x, y, r, (e) => { hurt(e, dmg, src); if (src && src.slowA) applySlow(e, src.slowA, 1); }); }
 function addZone(x, y, r, life, dps, slow, col) { ZONES.push({ x, y, r, t: 0, life, dps, slow, col }); }
 function updateZones(dt) {
-  for (const z of ZONES) { z.t += dt; if (z.t >= z.life) { z.dead = true; continue; } SH.query(z.x, z.y, z.r, (e) => { if (z.dps) hurt(e, z.dps * dt, { dot: true }); if (z.slow) { e.slowT = Math.max(e.slowT, 0.2); e.slowA = Math.max(e.slowA, z.slow); } }); }
+  for (const z of ZONES) { z.t += dt; if (z.t >= z.life) { z.dead = true; continue; } SH.query(z.x, z.y, z.r, (e) => { if (z.dps) hurt(e, z.dps * dt, { dot: true }); if (z.slow) applySlow(e, z.slow, 0.2); }); }
   ZONES = ZONES.filter((z) => !z.dead);
+  // Wide Flames T5: burning enemies pass the burn to enemies touching them
+  GS.spreadT = (GS.spreadT || 0) - dt;
+  if (GS.spreadT <= 0) { GS.spreadT = 0.25; for (const e of EN) { if (!e.burnSpread) continue; if (e.dead || e.burnT <= 0) { e.burnSpread = false; continue; } SH.query(e.x, e.y, e.r + 14, (o) => { if (o === e || o.dead || o.burnT > 0) return; o.burnT = 1.5; o.burnDps = Math.max(o.burnDps, e.burnDps * 0.6); o.burnSpread = true; }); } }
+}
+/* Fire Trail: burning ground dropped where you walk while the flamethrower fires */
+const TRAIL_Z = new Map();
+function dropTrail(w, d) {
+  const T = d.trail, last = TRAIL_Z.get(w);
+  if (last && !last.dead && Math.hypot(P.x - last.x, P.y - last.y) < T.r * 0.8) { last.t = Math.min(last.t, 0.2); return; }
+  const z = { x: P.x, y: P.y, r: T.r, t: 0, life: T.life, dps: T.dps * (d.dmg / 5) * GS.stats.dmgMul * GS.stats.burnMul, slow: T.slow, col: 'rgba(255,140,70,0.2)' };
+  ZONES.push(z); TRAIL_Z.set(w, z);
+}
+/* Wide Chill: an always-on aura that slows (and later burns cold / freezes) */
+function auraTick(w, d, dt) {
+  const S = GS.stats, r = d.range * S.rangeMul, step = 0.2;
+  w.auT = (w.auT || 0) - dt; if (w.auT > 0) return; w.auT = step;
+  SH.query(P.x, P.y, r, (e) => {
+    if (e.dead || Math.hypot(e.x - P.x, e.y - P.y) > r + e.r) return;
+    applySlow(e, d.slow || 0.3, 0.4);
+    if (d.auraDps) hurt(e, d.auraDps * S.dmgMul * step, { dot: true });
+    if (d.auraFreeze) { if (GS.t - (e.auSeen || -9) > 0.5) e.auIn = 0; e.auSeen = GS.t; e.auIn = (e.auIn || 0) + step; if (e.auIn >= 3) { e.auIn = 0; applyFreeze(e, 1); } }
+  });
 }
 
 /* ---------- your weapons ---------- */
@@ -2547,10 +2672,12 @@ function updateWeapons(dt) {
   GS.stillT = still ? GS.stillT + dt : 0; if (hasPerk('over') && GS.stillT >= 2) GS.overReady = true;
   for (const w of GS.weapons) {
     const d = weaponDef(w), mag = magOf(d);
+    if (d.aura) { auraTick(w, d, dt); continue; }
     // regenerated ammo trickles in even mid-fight
     if (S.regAmmo > 0 && w.ammo < mag) { w.regenAcc += S.regAmmo * dt / 2; while (w.regenAcc >= 1 && w.ammo < mag) { w.regenAcc -= 1; w.ammo++; } if (w.ammo >= mag) w.regenAcc = 0; }
-    if (w.rl > 0) { w.rl -= dt; if (w.rl <= 0) { w.rl = 0; w.ammo = mag; w.spin = 0; } continue; }
-    w.cd -= dt; if (d.spin) w.spin = Math.max(0, w.spin - dt * 0.5);
+    if (w.rl > 0) { w.rl -= dt; if (w.rl <= 0) { w.rl = 0; w.ammo = mag; if (!d.spinHold) w.spin = 0; } continue; }
+    if (d.trail && GS.t - (w.firedT || -9) < 0.3) dropTrail(w, d);
+    w.cd -= dt; if (d.spin && (!d.spinHold || GS.t - (w.lastShot || 0) > d.spinHold)) w.spin = Math.max(0, w.spin - dt * 0.5);
     if (w.burstLeft > 0) { w.bt -= dt; if (w.bt <= 0 && w.ammo > 0) { w.bt = 0.06; w.burstLeft--; fireWeapon(w, d, w.aim); w.ammo--; if (!w.ammo) { w.rl = reloadOf(d); w.burstLeft = 0; } } continue; }
     if (w.cd > 0) continue;
     if (GS.deck === null && GS.dead) continue;
@@ -2559,12 +2686,11 @@ function updateWeapons(dt) {
     if (d.type === 'pulse' || d.type === 'ring' || d.type === 'static') tgt = findTarget(origin.x, origin.y, range * (d.type === 'ring' ? 0.9 : 1), 'closest', false);
     else tgt = findTarget(origin.x, origin.y, range, w.target, !GS.deck);
     if (!tgt) { w.cd = 0; continue; }
-    let rate = d.rate * S.rateMul; if (d.spin) { w.spin = Math.min(3, w.spin + 1 / rate * 2); rate *= 1 + 0.5 * Math.min(1, w.spin / 3); }
-    if (d.overheat) { /* mounts only */ }
+    let rate = d.rate * S.rateMul; if (d.spin) { w.spin = Math.min(3, w.spin + 1 / rate * 2 * (d.spinUp || 1)); w.lastShot = GS.t; rate *= 1 + (d.spinMax || 0.5) * Math.min(1, w.spin / 3); }
+    if (w.finT > GS.t) rate *= 1.3;
     w.aim = Math.atan2(tgt.y - origin.y, tgt.x - origin.x);
     if (d.burst) { w.burstLeft = d.burst; w.bt = 0; w.cd = 1 / rate; continue; }
-    if (d.puddle) { w.cd = 1 / rate * 5; fireWeapon(w, d, w.aim, tgt); w.ammo = Math.max(0, w.ammo - 5); }
-    else { w.cd += 1 / rate; if (w.cd < 0) w.cd = 0; fireWeapon(w, d, w.aim, tgt); w.ammo--; }
+    w.cd += 1 / rate; if (w.cd < 0) w.cd = 0; fireWeapon(w, d, w.aim, tgt); w.ammo--;
     w.shotN++;
     if (hasPerk('echo') && w.shotN % 4 === 0) fireWeapon(w, d, w.aim + 0.05, tgt, true);
     if (w.ammo <= 0) { w.ammo = 0; w.rl = reloadOf(d); }
@@ -2574,44 +2700,73 @@ function shooterPos() { return { x: P.x, y: P.y }; } // on the Upper Deck you wa
 function fireWeapon(w, d, a, tgt, echo) {
   const S = GS.stats, o = shooterPos(), range = d.range * S.rangeMul, spd = (d.spd || 500) * S.shotSpd * 0.95;   // player projectile travel speed -5%
   let scale = S.dmgMul; if (GS.overReady && !echo) { scale *= 5; GS.overReady = false; GS.stillT = 0; FX.push({ type: 'ring', x: o.x, y: o.y, r: 20, col: '#ffffff', t: 0, life: 0.3 }); }
-  const pierce = S.pierce, col = d.col;
-  const B = (ang, extra) => { const [dm, crit] = rollDmg(d.dmg, scale); return bolt(Object.assign({ x: o.x + Math.cos(ang) * 16, y: o.y + Math.sin(ang) * 16, a: ang, spd, dmg: dm, crit, range, r: 4 * (d.size || 1), col, pierce, scale }, extra)); };
+  const pierce = S.pierce + (d.pierceX || 0), col = d.col;
+  const B = (ang, extra) => { const [dm, crit] = rollDmg(d.dmg, scale); return bolt(Object.assign({ x: o.x + Math.cos(ang) * 16, y: o.y + Math.sin(ang) * 16, a: ang, spd, dmg: dm, crit, range, r: 4 * (d.size || 1), col, pierce, scale, w,
+    plateMul: d.plateMul, plateAmp: d.plateAmp, pierceAmp: d.pierceAmp, bounce: d.bounce, bounceAmp: d.bounceAmp, bounceShard: d.bounceShard }, extra)); };
   sfx(d.type === 'flame' ? 'flame' : d.type === 'arc' || d.type === 'static' ? 'zap' : d.type === 'pulse' ? 'pulse' : 'shot', d);
   switch (d.type) {
     case 'bolt': {
-      let ang = a; if (d.sweep) { w.sweepT += 0.35; ang += Math.sin(w.sweepT) * d.sweep; }
-      if (d.twin) { const nx = -Math.sin(a) * 7, ny = Math.cos(a) * 7; for (const s of [-1, 1]) { const b = B(ang); b.x += nx * s; b.y += ny * s; } break; }
-      B(ang, { zig: d.zig, finisher: d.finisher, marker: d.marker, farBonus: d.farBonus, split: d.split, long: d.long });
+      const ang = a;
+      if (d.twin) { const n = d.twin === true ? 2 : d.twin, sp = n === 2 ? 14 : 11; for (let i = 0; i < n; i++) { const off = (i - (n - 1) / 2) * sp, b = B(ang); b.x += -Math.sin(a) * off; b.y += Math.cos(a) * off; } break; }
+      const ex = { zig: d.zig, finisher: d.finisher, finArmour: d.finArmour, finRefund: d.finRefund, marker: d.marker, markA: d.markA, markT: d.markT, markPass: d.markPass, split: d.split, shardDmg: d.shardDmg, shardRange: d.shardRange, shardPierce: d.shardPierce, split2: d.split2, long: d.long };
+      let k = 1;
+      if (d.mega && w.shotN % d.mega === d.mega - 1) { ex.r = 8 * (d.size || 1); k = 2; }
+      if (d.rail && w.shotN % d.rail === d.rail - 1) { ex.range = 4000; ex.pierce = 99999; ex.ghost = true; ex.r = 5.2 * (d.size || 1); ex.col = '#ffffff'; ex.spd = spd * 1.6; }
+      if (d.spinBig && w.spin >= 2.95) { ex.r = 6 * (d.size || 1); k = 1.3; }
+      const b = B(ang, ex); if (k !== 1) { b.dmg *= k; b.dmg0 = b.dmg; }
       break;
     }
-    case 'fan': { const n = d.n; for (let i = 0; i < n; i++) { const da = n > 1 ? (i / (n - 1) - 0.5) * d.arc : 0; B(a + da); if (d.back) B(a + Math.PI + da); } break; }
-    case 'rocket': { const [dm] = rollDmg(d.dmg, scale); const b = bolt({ x: o.x, y: o.y, a, spd, dmg: dm, range, r: 5, col, blast: d.blast, cluster: d.cluster, rocket: true, scale });
-      if (d.drill) { b.drillLeft = 1; b.drillDmg = rollDmg(d.drill, scale)[0]; } break; }
-    case 'wave': { const [dm] = rollDmg(d.dmg, scale); bolt({ x: o.x, y: o.y, a, spd, dmg: dm, range, r: 3, col, wave: true, w0: d.w0, w1: d.w1, w: d.w0, gather: d.gather, ghost: false }); break; }
-    case 'ring': { const n = d.n, off = Math.random() * TAU; for (let i = 0; i < n; i++) B(off + i / n * TAU, { spiral: d.spiral ? 2.4 : 0 }); break; }
+    case 'fan': {
+      const n = d.n, dirs = d.sides ? [0, Math.PI, Math.PI / 2, -Math.PI / 2] : d.back ? [0, Math.PI] : [0];
+      for (const off of dirs) for (let i = 0; i < n; i++) { const da = n > 1 ? (i / (n - 1) - 0.5) * d.arc : 0, mid = d.midBoost && Math.abs(i - (n - 1) / 2) <= 1; const b = B(a + off + da, mid ? { pierce: pierce + 1 } : null); if (mid) { b.dmg *= 1.25; b.dmg0 = b.dmg; } }
+      break;
+    }
+    case 'rocket': { const [dm] = rollDmg(d.dmg, scale); const b = bolt({ x: o.x, y: o.y, a, spd, dmg: dm, range, r: 5, col, blast: d.blast, cluster: d.cluster, cluster2: d.cluster2, burnCrater: d.burnCrater, rocket: true, scale });
+      if (d.drill) { b.drillN = d.drill; b.drillBig = d.drillBig; } break; }
+    case 'wave': {
+      for (const off of d.twinWave ? [-16, 16] : [0]) {
+        const [dm] = rollDmg(d.dmg, scale);
+        const b = bolt({ x: o.x - Math.sin(a) * off, y: o.y + Math.cos(a) * off, a, spd, dmg: dm, range, r: 3, col, wave: true, w0: d.w0, w1: d.w1, w: d.w0, gather: d.gather, gatherMax: d.gatherMax, gatherWide: d.gatherWide, gatherBurst: d.gatherBurst, gl: 0, plateMul: d.plateMul, grind: d.grind, waveSlow: d.waveSlow, scale, ghost: false });
+        if (d.grind) b.hitT = new Map();
+      }
+      break;
+    }
+    case 'ring': {
+      const n = d.n, off = Math.random() * TAU;
+      const shoot = () => { for (let i = 0; i < n; i++) { B(off + i / n * TAU, { spiral: d.spiral ? 2.4 : 0 }); if (d.spiralTwin) B(off + (i + 0.5) / n * TAU, { spiral: -2.4 }); } };
+      shoot(); if (d.spiralDouble) setTimeoutGame(shoot, 0.15);
+      break;
+    }
     case 'flame': {
-      const cone = d.cone, r = range; FX.push({ type: 'cone', x: o.x, y: o.y, a, cone, r, col, t: 0, life: 0.22 });
-      SH.query(o.x, o.y, r, (e) => { const da = Math.abs(((Math.atan2(e.y - o.y, e.x - o.x) - a + Math.PI * 3) % TAU) - Math.PI); if (da > cone / 2 + e.r / Math.max(20, Math.hypot(e.x - o.x, e.y - o.y))) return; const [dm] = rollDmg(d.dmg, scale); hurt(e, dm, {}); e.burnT = Math.max(e.burnT, d.burn); e.burnDps = Math.max(e.burnDps, d.dmg * scale); });
-      if (d.puddle && tgt) { const mine = ZONES.filter((z) => z.puddle); if (mine.length >= 2) mine[0].dead = true; ZONES = ZONES.filter((z) => !z.dead); const z = { x: tgt.x, y: tgt.y, r: 42, t: 0, life: 2, dps: 14 * scale, slow: 0, col: 'rgba(255,140,70,0.2)', puddle: true }; ZONES.push(z); }
+      const cone = d.cone, r = range; FX.push({ type: 'cone', x: o.x, y: o.y, a, cone, r, col, t: 0, life: 0.22 }); w.firedT = GS.t;
+      const src = { plateMul: d.plateMul, plateBurst: d.plateBurst ? d.dmg * scale * 2 : 0 };
+      SH.query(o.x, o.y, r, (e) => { const da = Math.abs(((Math.atan2(e.y - o.y, e.x - o.x) - a + Math.PI * 3) % TAU) - Math.PI); if (da > cone / 2 + e.r / Math.max(20, Math.hypot(e.x - o.x, e.y - o.y))) return; const [dm] = rollDmg(d.dmg, scale); hurt(e, dm, src); applyBurn(e, d.burn, d.dmg * scale); if (d.burnSpread) e.burnSpread = true; });
       break;
     }
     case 'pulse': {
       w.pulseN++; const freeze = d.freeze && w.pulseN % d.freeze === 0;
-      const [dm] = rollDmg(d.dmg, scale);
-      FX.push({ type: 'pulse', x: o.x, y: o.y, r: range, col: freeze ? '#ffffff' : col, t: 0, life: 0.45 });
-      SH.query(o.x, o.y, range, (e) => { hurt(e, dm, {}); if (d.slow) { e.slowT = Math.max(e.slowT, d.slowT || 1.5); e.slowA = Math.max(e.slowA, d.slow); } if (freeze) e.freezeT = 0.75; if (d.burnDps) { e.burnT = Math.max(e.burnT, d.burn); e.burnDps = Math.max(e.burnDps, d.burnDps * scale); } });
+      const ring = () => {
+        const [dm] = rollDmg(d.dmg, scale);
+        FX.push({ type: 'pulse', x: o.x, y: o.y, r: range, col: freeze ? '#ffffff' : col, t: 0, life: 0.45 });
+        SH.query(o.x, o.y, range, (e) => { hurt(e, dm, {}); if (d.slow) applySlow(e, d.slow, d.slowT || 1.5); if (freeze) { applyFreeze(e, d.freezeT || 0.75); if (d.frzAmp) e.frzAmp = Math.max(e.frzAmp || 0, d.frzAmp); if (d.shatter) e.shatter = true; } if (d.burnDps) applyBurn(e, d.burn, d.burnDps * scale); });
+      };
+      ring(); if (d.doubleRing) setTimeoutGame(ring, 0.2);
+      if (d.hail) { const a0 = w.pulseN * 0.3; for (let i = 0; i < d.hail; i++) { const ang = a0 + i / d.hail * TAU, [sd] = rollDmg(d.shardDmg, scale); bolt({ x: o.x + Math.cos(ang) * 16, y: o.y + Math.sin(ang) * 16, a: ang, spd, dmg: sd, range: d.hailRange * S.rangeMul, r: 3, col, pierce: pierce + (d.shardPierce || 0), slow: d.slow, slowT: d.slowT, freezeHit: d.shardFreeze, scale }); } }
       break;
     }
     case 'arc': {
-      const hit = new Set(); let cur = tgt, px = o.x, py = o.y; const pts = [[px, py]];
-      for (let i = 0; i < d.jumps && cur; i++) { hit.add(cur); pts.push([cur.x, cur.y]); const [dm] = rollDmg(d.dmg, scale); hurt(cur, dm, {}); const nx = findTarget(cur.x, cur.y, d.jumpR, 'closest', false, hit); px = cur.x; py = cur.y; cur = nx; }
-      if (d.endZap && hit.size) { const last = [...hit].pop(); let n = 0; SH.query(last.x, last.y, 90, (e) => { if (n >= 2 || hit.has(e)) return; n++; hurt(e, d.endZap * scale, {}); FX.push({ type: 'zap', pts: [[last.x, last.y], [e.x, e.y]], col, t: 0, life: 0.16 }); }); }
+      const hit = new Set(); let cur = tgt, k = 1, lastDm = 0; const pts = [[o.x, o.y]], jumps = d.jumps + S.pierce;
+      for (let i = 0; i < jumps && cur; i++) { hit.add(cur); pts.push([cur.x, cur.y]); const [dm] = rollDmg(d.dmg * k, scale); hurt(cur, dm, {}); lastDm = dm; k *= 1 + (d.jumpAmp || 0); cur = findTarget(cur.x, cur.y, d.jumpR, 'closest', false, hit); }
+      const last = hit.size ? [...hit].pop() : null;
+      if (d.endZap && last) { let n = 0; SH.query(last.x, last.y, 90, (e) => { if (n >= 2 || hit.has(e)) return; n++; hurt(e, d.endZap * scale, {}); FX.push({ type: 'zap', pts: [[last.x, last.y], [e.x, e.y]], col, t: 0, life: 0.16 }); }); }
+      if (d.fork && last) { const ex = new Set(hit); for (let f = 0; f < d.fork; f++) { const e = findTarget(last.x, last.y, d.jumpR, 'closest', false, ex); if (!e) break; ex.add(e); const [dm] = rollDmg(d.dmg, scale); hurt(e, dm, {}); FX.push({ type: 'zap', pts: [[last.x, last.y], [e.x, e.y]], col, t: 0, life: 0.16 }); } }
+      if (d.endBlast && last) { const r = d.endBlast * S.blastMul; areaHit(last.x, last.y, r, lastDm, null); FX.push({ type: 'blast', x: last.x, y: last.y, r, col, t: 0, life: 0.3 }); }
       FX.push({ type: 'zap', pts, col, t: 0, life: 0.16 });
       break;
     }
     case 'static': {
       const list = []; SH.query(o.x, o.y, range, (e) => { list.push(e); }); list.sort((p, q) => Math.hypot(p.x - o.x, p.y - o.y) - Math.hypot(q.x - o.x, q.y - o.y));
-      for (const e of list.slice(0, 3)) { const [dm] = rollDmg(d.dmg, scale); hurt(e, dm, {}); FX.push({ type: 'zap', pts: [[o.x, o.y], [e.x, e.y]], col, t: 0, life: 0.14 }); }
+      for (const e of list.slice(0, d.zaps || 3)) { const [dm] = rollDmg(d.dmg, scale); hurt(e, dm, {}); if (d.zapSlow) applySlow(e, d.zapSlow, 1); FX.push({ type: 'zap', pts: [[o.x, o.y], [e.x, e.y]], col, t: 0, life: 0.14 }); }
       break;
     }
   }
@@ -2918,7 +3073,7 @@ function renderGame(t) {
     const a = sprAngle(e); g.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(e.x) / 2, sy(e.y) / 2); g.drawImage(sp.g, -sp.gh, -sp.gh);
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
-  for (const b of BUL) { if (!onScreen(b.x, b.y, 40)) continue; const r = (b.wave ? 10 : b.r * 3.2 + 3) * V.s / 2, d = glowDot(b.col, Math.max(4, r * 2)); g.drawImage(d, sx(b.x) / 2 - d.width / 2, sy(b.y) / 2 - d.height / 2); }
+  for (const b of BUL) { if (!onScreen(b.x, b.y, 40)) continue; const r = (b.wave ? 10 * (1 + (b.gl || 0) * 0.6) : b.r * 3.2 + 3) * V.s / 2, d = glowDot(b.col, Math.max(4, r * 2)); g.drawImage(d, sx(b.x) / 2 - d.width / 2, sy(b.y) / 2 - d.height / 2); }
   for (const b of EBUL) { if (!onScreen(b.x, b.y, 40)) continue; const d = enemyGlowDot(b.kind === 'spit' ? '#cfd8f0' : '#ffffff', Math.max(4, b.r * 3 * V.s * EB_GLOW_K)); g.drawImage(d, sx(b.x) / 2 - d.width / 2, sy(b.y) / 2 - d.height / 2); }
   ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; ctx.drawImage(glowCv, 0, 0, gw, gh, 0, 0, gw * 2, gh * 2); ctx.globalCompositeOperation = 'source-over';
   // ----- trail, enemy bodies (bosses and mini bosses on top), shards -----
@@ -2958,6 +3113,7 @@ function healthBar(ctx, e, cx, y, w, h) {
 }
 function drawZones(ctx) {
   for (const z of ZONES) { if (!onScreen(z.x, z.y, z.r * V.s + 20)) continue; const k = z.t / z.life; ctx.globalAlpha = k < 0.15 ? k / 0.15 : k > 0.75 ? (1 - k) / 0.25 : 1; ctx.fillStyle = z.col; ctx.beginPath(); ctx.arc(sx(z.x), sy(z.y), z.r * V.s, 0, TAU); ctx.fill(); }
+  ctx.globalAlpha = 1; for (const w of GS.weapons) { if (w.craft !== 'widechill' || !onScreen(P.x, P.y, 400)) continue; const r = weaponDef(w).range * GS.stats.rangeMul * V.s; ctx.fillStyle = 'rgba(159,232,255,0.06)'; ctx.strokeStyle = 'rgba(159,232,255,0.3)'; ctx.lineWidth = 1.5 * V.dpr; ctx.beginPath(); ctx.arc(sx(P.x), sy(P.y), r, 0, TAU); ctx.fill(); ctx.stroke(); }
   ctx.globalAlpha = 1;
 }
 function drawShots(ctx) {
@@ -2965,7 +3121,7 @@ function drawShots(ctx) {
   for (const b of BUL) {
     if (!onScreen(b.x, b.y, 60)) continue;
     const X = sx(b.x), Y = sy(b.y), s = Math.hypot(b.vx, b.vy) || 1, fx = b.vx / s, fy = b.vy / s;
-    if (b.wave) { const w = b.w * V.s / 2; ctx.strokeStyle = b.col; ctx.lineWidth = 3.2 * V.dpr; ctx.beginPath(); ctx.moveTo(X - fy * w, Y + fx * w); ctx.lineTo(X + fy * w, Y - fx * w); ctx.stroke(); continue; }
+    if (b.wave) { const w = b.w * V.s / 2; ctx.strokeStyle = b.col; ctx.lineWidth = 3.2 * V.dpr * (1 + (b.gl || 0) * 0.5); ctx.beginPath(); ctx.moveTo(X - fy * w, Y + fx * w); ctx.lineTo(X + fy * w, Y - fx * w); ctx.stroke(); continue; }
     const len = Math.max(b.r * 2, Math.min(b.rocket ? 10 : 18, b.t * s)) * V.s, w = b.r * 1.5 * V.s;
     ctx.strokeStyle = b.col; ctx.lineWidth = Math.max(1.6 * V.dpr, w); ctx.beginPath(); ctx.moveTo(X - fx * len, Y - fy * len); ctx.lineTo(X, Y); ctx.stroke();
     if (b.rocket) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X, Y, 2.2 * V.s, 0, TAU); ctx.fill(); }
@@ -3189,6 +3345,7 @@ function craftItem(cid) {
   return false;
 }
 function buyPerk(id) { const p = LAB.find((x) => x.id === id); if (hasPerk(id) || GS.perks.length >= LAB_MAX || !canPay(p.price)) return false; pay(p.price); GS.perks.push(id); return true; }
+function buyCraftTier(wid) { const w = GS.weapons.find((x) => x.id === wid); if (!w || !w.craft || !CRAFT_TIERS[w.craft]) return false; const t = w.tier || 0; if (t >= 5 || !canPay(TIER_COSTS[t])) return false; pay(TIER_COSTS[t], 'w_' + wid); w.tier = t + 1; w.ammo = Math.min(magOf(weaponDef(w)), w.ammo); return true; }
 function reUp() { if (!canPay(REUP)) return false; pay(REUP); for (const w of GS.weapons) { w.ammo = magOf(weaponDef(w)); w.rl = 0; } return true; }
 /* vending: intermissions only; always online right before a boss wave; lockout counted in waves and growing */
 function vendOnline() { if (GS.phase === 'wave') return false; const next = GS.wave + 1; return isBossWave(next) || GS.vendLock <= 0; }
@@ -3351,7 +3508,7 @@ function bodyHtml(st) {
   const k = st.key, S = GS.stats;
   if (k === 'weapons') {
     let h = head('Upgrades', 'every bench weapon and craft');
-    for (const id of ['dmg', 'rate', 'crit', 'critd', 'pierce']) h += upRow(id);
+    for (const id of ['dmg', 'rate', 'crit', 'critd', 'pierce', 'burn', 'blast', 'chill']) h += upRow(id);
     h += head('Equipped', GS.weapons.length + ' / ' + S.slots + ' slots');
     for (const w of GS.weapons) {
       const d = weaponDef(w), tg = w.target;
@@ -3406,11 +3563,17 @@ function bodyHtml(st) {
   if (k === 'crafting') {
     let h = '<div class="note top">One step, one way: a crafted item can\u2019t be reverted or crafted again. Damage and Fire Rate upgrades carry over.</div>';
     const groups = [];
-    for (const w of GS.weapons) groups.push({ name: weaponDef(w).name, done: w.craft, list: WEAPONS[w.id].crafts, icon: WEAPONS[w.id].icon });
+    for (const w of GS.weapons) groups.push({ name: weaponDef(w).name, done: w.craft, list: WEAPONS[w.id].crafts, icon: WEAPONS[w.id].icon, w });
     GS.mounts.forEach((m) => { if (m) groups.push({ name: mountDef(m).name + ' (Forge)', done: m.craft, list: MOUNTS[m.id].crafts, icon: MOUNTS[m.id].icon }); });
     if (GS.drone) groups.push({ name: droneDef(GS.drone).name, done: GS.drone.craft, list: DRONE.crafts, icon: 'drone' });
     for (const g of groups) {
       h += head(g.name, g.done ? 'crafted' : 'pick one');
+      if (g.done && g.w && CRAFT_TIERS[g.done]) {
+        const t = Math.min(5, g.w.tier || 0), tl = CRAFT_TIERS[g.done];
+        h += row({ id: 'c' + g.done, icon: g.icon, name: CRAFTS[g.done].name, tag: 'Tier ' + t + ' / 5', desc: esc(CRAFTS[g.done].desc), fx: t >= 5 ? 'All 5 tiers bought' : '<b class="nx">Next, Tier ' + (t + 1) + ':</b> ' + esc(tl[t][0]), cls: 'running',
+          btns: t >= 5 ? btn({ status: 'MAX', check: true }) : btn({ cost: TIER_COSTS[t], act: 'ctier', arg: g.w.id }) });
+        continue;
+      }
       if (g.done) { h += row({ id: 'c' + g.done, icon: g.icon, name: CRAFTS[g.done].name, desc: esc(CRAFTS[g.done].desc), cls: 'running', btns: btn({ status: 'CRAFTED', check: true }) }); continue; }
       for (const cid of g.list) { const c = CRAFTS[cid]; h += row({ id: 'c' + cid, icon: g.icon, name: c.name, desc: esc(c.desc), btns: btn({ cost: c.price, act: 'craft', arg: cid }) }); }
     }
@@ -3441,7 +3604,7 @@ function bodyHtml(st) {
 function sigOf(st) { // re-render the menu when something it shows changes
   if (!st) return ''; const k = st.key;
   const tick = (k === 'treasury' || k === 'portal' || k === 'hatch' || k === 'vending' || k === 'ammo') ? Math.ceil(GS.t) : 0;
-  return k + '|' + tick + '|' + GS.phase + '|' + GS.vendLock + '|' + GS.weapons.map((w) => w.id + w.craft + w.target + (k === 'ammo' ? w.ammo + ':' + (w.rl > 0) : '')).join() + '|' + GS.mounts.map((m) => m && m.id + m.craft).join() + '|' + (GS.drone && GS.drone.craft) + '|' + GS.perks.join() + '|' + SAVE.cores + '|' + plateTier(GS.wave);
+  return k + '|' + tick + '|' + GS.phase + '|' + GS.vendLock + '|' + GS.weapons.map((w) => w.id + w.craft + (w.tier || 0) + w.target + (k === 'ammo' ? w.ammo + ':' + (w.rl > 0) : '')).join() + '|' + GS.mounts.map((m) => m && m.id + m.craft).join() + '|' + (GS.drone && GS.drone.craft) + '|' + GS.perks.join() + '|' + SAVE.cores + '|' + plateTier(GS.wave);
 }
 function renderPop() {
   const st = UI.st; if (!st) return; const c = st.cfg, body = popEl.querySelector('.body'), top = body ? body.scrollTop : 0;
@@ -3469,7 +3632,7 @@ popEl.addEventListener('click', (ev) => {
     case 'tgt': { const [id, m] = arg.split(':'); const w = GS.weapons.find((x) => x.id === id); if (w) w.target = m; ok = true; break; }
     case 'buym': ok = buyMount(arg); break; case 'sellm': ok = sellMount(arg); break;
     case 'buyd': ok = buyDrone(); break; case 'selld': ok = sellDrone(); break;
-    case 'craft': ok = craftItem(arg); break; case 'perk': ok = buyPerk(arg); break;
+    case 'craft': ok = craftItem(arg); break; case 'ctier': ok = buyCraftTier(arg); break; case 'perk': ok = buyPerk(arg); break;
     case 'reup': ok = reUp(); break; case 'vend': ok = buyVend(arg); break;
     case 'chest': { const n = openChest(); ok = n > 0; if (ok) toast('+' + fmtN(n) + ' Shards from the chest'); break; }
     case 'warp': ok = warp(UI.st); if (ok) { closeStation('away'); flash(); sfx('warp'); return; } break;
