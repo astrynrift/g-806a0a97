@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
-<head><meta name="robots" content="noindex,nofollow">
+<head>
+<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2127,8 +2128,51 @@ function mkEnemy(kind, x, y, o) {
   if (e.boss) { WV.boss = e; e.born = GS.t; }
   EN.push(e); return e;
 }
+/* ---------- portal spawns (Chase 2026-12-10): normal enemies and mini bosses come out of small telegraphed portals spread around the player ----------
+   A portal opens PORTAL_LEAD seconds before its enemy would have spawned and the enemy emerges at the old spawn time, so pacing is unchanged.
+   Spots: walkable floor with a flow path to the player, PORTAL_MIN..PORTAL_MAX world units away (straight line), in one of 6 angle sectors.
+   Sector choice rotates through the least-used sectors of the recent portals so batches come from several sides. Bosses/Sovereigns keep the old edge spawn. */
+const PORTAL_LEAD = 1.0, PORTAL_MIN = 260, PORTAL_MAX = 760, PORTAL_SECTORS = 6, PORTAL_CAP = 40;
+let PORTALS = [], PORTAL_RECENT = [];
+function pickPortalSpot() {
+  const [px, py] = targetPoint(), D = WG.dist, cells = WG.cells;
+  const cand = Array.from({ length: PORTAL_SECTORS }, () => []);
+  for (let i = 0; i < 90; i++) {
+    const c = cells[(Math.random() * cells.length) | 0]; if (D[c] >= 1 << 29) continue;
+    const x = cellX(c) + (Math.random() - 0.5) * WG.C * 0.8, y = cellY(c) + (Math.random() - 0.5) * WG.C * 0.8;
+    const d = Math.hypot(x - px, y - py); if (d < PORTAL_MIN || d > PORTAL_MAX || !walkable(x, y)) continue;
+    const sec = Math.floor(((Math.atan2(y - py, x - px) + TAU) % TAU) / TAU * PORTAL_SECTORS) % PORTAL_SECTORS;
+    cand[sec].push([x, y]);
+  }
+  const use = new Array(PORTAL_SECTORS).fill(0); for (const s of PORTAL_RECENT) use[s]++;
+  let best = -1, bu = 1e9;
+  for (let k = 0; k < PORTAL_SECTORS; k++) { const s = (k + ((Math.random() * PORTAL_SECTORS) | 0)) % PORTAL_SECTORS; if (cand[s].length && use[s] < bu) { bu = use[s]; best = s; } }
+  if (best < 0) return null;
+  PORTAL_RECENT.push(best); if (PORTAL_RECENT.length > 6) PORTAL_RECENT.shift();
+  const p = cand[best][(Math.random() * cand[best].length) | 0]; return { x: p[0], y: p[1] };
+}
+function openPortals() {
+  if (GS.phase !== 'wave') return;
+  for (let i = 0; i < WV.queue.length && i < PORTAL_CAP; i++) {
+    const q = WV.queue[i]; if (q.portal || q.kind === 'boss' || q.kind === 'sov') continue;
+    if (WV.spawnT + i * WV.gap > PORTAL_LEAD) break;
+    const spot = pickPortalSpot(); if (!spot) { q.portal = { none: true }; continue; }
+    const col = q.mini ? '#ffffff' : (ETYPES[q.kind] ? ETYPES[q.kind].col : '#ffffff');
+    q.portal = { x: spot.x, y: spot.y, t: 0, col }; if (PORTALS.length < PORTAL_CAP) PORTALS.push(q.portal);
+  }
+}
+function updatePortals(dt) { for (const p of PORTALS) p.t += dt; }
 function spawnFromQueue() {
   const q = WV.queue.shift(); if (!q) return;
+  if (q.portal) {
+    const p = q.portal; p.dead = true; PORTALS = PORTALS.filter((x) => !x.dead);
+    if (!p.none) {
+      FX.push({ type: 'ring', x: p.x, y: p.y, r: 14, col: p.col, t: 0, life: 0.3 });
+      if (q.kind === 'swarm') { for (let i = 0; i < ETYPES.swarm.pack; i++) { const a = Math.random() * TAU, r = Math.random() * 14; const x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r; mkEnemy('swarm', walkable(x, y) ? x : p.x, walkable(x, y) ? y : p.y); } }
+      else mkEnemy(q.kind, p.x, p.y, q);
+      return;
+    }
+  }
   if (WV.groupLeft <= 0 || WV.groupCell < 0) { WV.groupCell = pickSpawnCell(); WV.groupLeft = 4 + ((Math.random() * 5) | 0); }
   WV.groupLeft--;
   const c = WV.groupCell; if (c < 0) return;
@@ -2143,6 +2187,7 @@ function aliveCount() { let n = 0; for (const e of EN) if (!e.dead) n++; return 
 function updateEnemies(dt) {
   // spawning (capped so the screen stays readable and smooth)
   if (GS.phase === 'wave' && WV.queue.length) {
+    openPortals();
     WV.spawnT -= dt;
     while (WV.spawnT <= 0 && WV.queue.length && EN.length + (WV.queue[0].kind === 'swarm' ? ETYPES.swarm.pack : 1) <= CROWD_CAP) { spawnFromQueue(); WV.spawnT += WV.gap; }
     if (WV.spawnT < -1) WV.spawnT = 0;
@@ -3090,6 +3135,7 @@ function renderGame(t) {
     ctx.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(s.x + s.vx * s.t), sy(s.y + s.vy * s.t + 60 * s.t * s.t)); ctx.drawImage(sp.c, -sp.half, -sp.half); }
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
   drawShots(ctx); drawFx(ctx); drawLobs(ctx); drawMounts(ctx, t); drawDrone(ctx);
+  drawPortals(ctx);
   drawPlayerGame(ctx, t);
   drawGroupArrow(ctx, GARR.lastT == null ? 0 : Math.min(0.1, Math.max(0, t - GARR.lastT))); GARR.lastT = t;
 }
@@ -3270,6 +3316,21 @@ function drawGroupArrow(ctx, dt) {
   ctx.fillStyle = 'rgba(228,236,255,0.95)'; ctx.fill();
   ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(110,140,215,0.6)'; ctx.lineWidth = 1.3 * d; ctx.stroke();
   ctx.restore(); ctx.globalAlpha = 1;
+}
+
+/* spawn portals: small glowing swirling ring in the enemy colour, drawn in one additive pass */
+function drawPortals(ctx) {
+  if (!PORTALS.length) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (const p of PORTALS) {
+    if (p.dead || !onScreen(p.x, p.y, 40)) continue;
+    const X = sx(p.x), Y = sy(p.y), k = Math.min(1, p.t / PORTAL_LEAD), R = (8 + 12 * k) * V.s, a = p.t * 7;
+    const g = glowDot(p.col, R * 2.2); ctx.globalAlpha = 0.35 + 0.35 * k; ctx.drawImage(g, X - g.width / 2, Y - g.height / 2); ctx.globalAlpha = 1;
+    ctx.strokeStyle = p.col; ctx.lineWidth = 2 * V.dpr;
+    for (let i = 0; i < 3; i++) { const a0 = a + i * TAU / 3; ctx.beginPath(); ctx.arc(X, Y, R, a0, a0 + 1.1); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.2 * V.dpr; ctx.beginPath(); ctx.arc(X, Y, R * 0.45, -a * 1.4, -a * 1.4 + 2.2); ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /* ---------- stations: found on Chase's map by prop id ---------- */
@@ -3972,7 +4033,7 @@ function resize() {
 }
 addEventListener('resize', resize);
 function startRun() {
-  newRun(); EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; WV.queue = []; WV.boss = null; WV.total = 0; WV.killed = 0;
+  newRun(); EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; PORTALS = []; PORTAL_RECENT = []; WV.queue = []; WV.boss = null; WV.total = 0; WV.killed = 0;
   P.x = M.spawn.x; P.y = M.spawn.y; const q = resolveCollisions(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; camX = P.x; camY = P.y;
   for (const st of GS_ST) { st.blocked = boxDist(st, P.x, P.y) <= 6; }
   SAVE.runs++; persist(); UI.menuOn = false; menuEl.classList.remove('on'); $('#hint').classList.remove('gone'); clearTimeout(hintTO); hintTO = setTimeout(hideHint, 12000);
@@ -4000,7 +4061,7 @@ function tick(dt) {
   // movement
   { const [ix, iy] = inputVec(); if ((ix || iy) && !GS.moved) { GS.moved = true; hideHint(); } movePlayer(ix * S.speed * dt, iy * S.speed * dt); }
   deckBarrier();
-  updateEnemies(dt); updateWeapons(dt); updateMounts(dt); updateDrone(dt); updateBullets(dt); updateLobs(dt); updateZones(dt); updateTimers(dt); updateTrail(dt);
+  updateEnemies(dt); updatePortals(dt); updateWeapons(dt); updateMounts(dt); updateDrone(dt); updateBullets(dt); updateLobs(dt); updateZones(dt); updateTimers(dt); updateTrail(dt);
   for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life);
   for (const s of SHARDS_FX) s.t += dt; SHARDS_FX = SHARDS_FX.filter((s) => s.t < s.life);
 }
@@ -4098,7 +4159,7 @@ function continueRun() {
   // Research is per run: kept on resume (stored in the snapshot); saves from before this change fall back to the old permanent research once
   if (!s.gs.res) GS.res = rsClone(SAVE.res || {});
   // permanent progression (Cores, Research, Hatch/Portal use counts) is left as saved; only Cores earned during the abandoned wave are removed
-  EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = [];
+  EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; PORTALS = []; PORTAL_RECENT = [];
   P.x = s.px; P.y = s.py; const q = resolveCollisions(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; camX = P.x; camY = P.y;
   if (typeof s.coresRun === 'number' && GS.coresRun > s.coresRun) { const d = GS.coresRun - s.coresRun; SAVE.cores = Math.max(0, SAVE.cores - d); GS.coresRun = s.coresRun; persist(); }
   refreshStats();
