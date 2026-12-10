@@ -2047,14 +2047,19 @@ function bossDmg(w) { const n = Math.floor(w / 5); return BOSS.dmg * (1 + BOSS.d
 function sovHp(k) { return SOV.mult * bossHp(20) * (1 + SOV.hpGrow * (k - 1)); }
 function sovDmg(k) { return bossDmg(20) * 1.5 * (1 + SOV.dmgGrow * (k - 1)); }
 
+function miniBossCount(w) { return w < 20 ? 1 : 2 + Math.floor((w - 20) / 20); }
 function startWave(w) {
   GS.wave = w; GS.phase = 'wave'; WV.t0 = GS.t; if (w > 1) hideHint(); WV.queue = []; WV.killed = 0; WV.boss = null;
   const n = waveCount(w), ws = typeWeights(w);
   let slots = 0; const list = [];
   while (slots < n) { const k = pickType(ws); list.push({ kind: k }); slots += k === 'swarm' ? 5 : 1; }
-  // one mini boss mixed into every wave: a bigger version of a type this wave already has
-  const regular = list.filter((q) => q.kind !== 'swarm'); const mk = (regular.length ? regular[Math.floor(Math.random() * regular.length)].kind : 'chaser');
-  list.splice(Math.floor(list.length * (0.35 + Math.random() * 0.3)), 0, { kind: mk, mini: true });
+  // mini bosses mixed into every wave (miniBossCount): 1 before wave 20, 2 at wave 20, +1 more every 20 waves, no cap.
+  // Each is a bigger version of a type this wave already has (types vary when possible), spread evenly through the wave with a little jitter.
+  const regular = [...new Set(list.filter((q) => q.kind !== 'swarm').map((q) => q.kind))]; if (!regular.length) regular.push('chaser');
+  const nMini = miniBossCount(w), base = list.length;
+  const spots = []; for (let i = 0; i < nMini; i++) spots.push(Math.min(base, Math.max(0, Math.round(base * ((i + 0.5) / nMini + (Math.random() - 0.5) * 0.5 / nMini)))));
+  spots.sort((a, b) => b - a);
+  spots.forEach((pos, j) => list.splice(pos, 0, { kind: regular[(j + Math.floor(Math.random() * regular.length)) % regular.length], mini: true }));
   if (isSovWave(w)) list.splice(Math.floor(list.length * 0.3), 0, { kind: 'sov', sov: w / 20 });
   else if (isBossWave(w)) list.splice(Math.floor(list.length * 0.3), 0, { kind: 'boss' });
   WV.queue = list; WV.total = list.reduce((s, q) => s + (q.kind === 'swarm' ? ETYPES.swarm.pack : 1), 0);
