@@ -1833,7 +1833,7 @@ function newRun() {
     hp: PLAYER_BASE.hp, shield: 0, shieldT: 0, dead: false, over: false,
     weapons: [mkWeapon('blaster')], spent: { }, mounts: [null, null], drone: null, perks: [],
     buffs: [], vendLock: 0, vendUses: 0, vendBuys: {}, chestAt: 0, warpCd: 0,
-    deck: null, hatchCd: 0, kills: 0, coresRun: 0, shardsEarned: 0,
+    deck: null, hatchCd: 0, hatchUses: 0, warpUses: 0, kills: 0, cores: 0, coresRun: 0, shardsEarned: 0,
     res: {},
     secondUsed: false, vanishCd: 0, vanishT: 0, stillT: 0, overReady: false, chainN: 0,
     bossAppear: 0, sovAppear: 0, stats: null, active: null, opens: 0, cpu: [],
@@ -1900,14 +1900,14 @@ function payWaveEnd() {
   toast('Wave clear +' + fmtN(wc) + (it > 0 ? ' \u00b7 Interest +' + fmtN(it) : ''));
 }
 
-/* ---------- Hatch (growth never resets) ---------- */
+/* ---------- Hatch (growth scales within the run, resets on new run) ---------- */
 function hatchGrowth() { const k = 1 - res('stab'); return { g: 1 + (HATCH.growth - 1) * k, add: HATCH.cdAdd * k }; }
-function hatchCost() { const gr = hatchGrowth(); return Math.round(HATCH.cost * (1 - res('liftd')) * Math.pow(gr.g, SAVE.hatchUses)); }
-function hatchCooldown() { const gr = hatchGrowth(); return Math.max(10, HATCH.cd - res('vents')) + gr.add * SAVE.hatchUses; }
+function hatchCost() { const gr = hatchGrowth(); return Math.round(HATCH.cost * (1 - res('liftd')) * Math.pow(gr.g, GS.hatchUses || 0)); }
+function hatchCooldown() { const gr = hatchGrowth(); return Math.max(10, HATCH.cd - res('vents')) + gr.add * (GS.hatchUses || 0); }
 
-/* ---------- Portals (same ladder as the Hatch: price x1.3 and cooldown +60 s with every use, kept for good) ---------- */
-function portalCost() { return Math.round(PORTAL.cost * Math.pow(PORTAL.growth, SAVE.warpUses || 0)); }
-function portalCooldown() { return PORTAL.cd + PORTAL.cdAdd * (SAVE.warpUses || 0); }
+/* ---------- Portals (same ladder as the Hatch: price x1.3 and cooldown +60 s with every use this run) ---------- */
+function portalCost() { return Math.round(PORTAL.cost * Math.pow(PORTAL.growth, GS.warpUses || 0)); }
+function portalCooldown() { return PORTAL.cd + PORTAL.cdAdd * (GS.warpUses || 0); }
 
 /* ---------- armour / scaling helpers ---------- */
 /* wave armour (toughness): 0 before wave 20, +10% at wave 20 and +10% more every 10 waves. Damage to an enemy is divided by (1 + armour). */
@@ -2323,7 +2323,7 @@ function killEnemy(e, src) {
   if (e.dead) return; e.dead = true; e.hp = 0; GS.kills++; WV.killed += 1;
   onWeaponKill(e, src);
   earn(e.sh * KILL_SH_MUL * GS.stats.golden);
-  if (e.cores) { GS.coresRun += e.cores; SAVE.cores += e.cores; persist(); toast('+' + e.cores + (e.cores > 1 ? ' Cores' : ' Core')); }
+  if (e.cores) { GS.coresRun += e.cores; GS.cores += e.cores; toast('+' + e.cores + (e.cores > 1 ? ' Cores' : ' Core')); }
   FX.push({ type: 'ring', x: e.x, y: e.y, r: e.r, col: e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : e.kind === 'boss' ? BOSS.col : ETYPES[e.kind].col, t: 0, life: e.boss ? 0.8 : 0.32 });
   if (e.boss) { WV.boss = null; sfx('bossdown'); toastBig(e.kind === 'sov' ? 'Sovereign defeated' : 'Boss defeated', e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : BOSS.col); }
   else sfx('pop');
@@ -3377,7 +3377,7 @@ const ST_CFG = {
   tbl_armour: { key: 'armour', title: 'Armoury', sub: 'Health, defense and a shield', color: '#8ea6e8', icon: 'shield' },
   tbl_ammo: { key: 'ammo', title: 'Ammo Station', sub: 'How much you can shoot', color: '#ffd23f', icon: 'ammo' },
   tbl_forge: { key: 'forge', title: 'Forge', sub: 'Watchtower mounts and a Drone', color: '#ff5a4a', icon: 'flame' },
-  tbl_holo: { key: 'research', title: 'Research', sub: 'Paid in Cores. Kept forever', color: '#22d3ee', icon: 'atom' },
+  tbl_holo: { key: 'research', title: 'Research', sub: 'Paid in Cores. Lasts this run', color: '#22d3ee', icon: 'atom' },
   tbl_lab: { key: 'lab', title: 'Laboratory', sub: 'Wild perks. Pick 2 per run', color: '#3ddc84', icon: 'flask' },
   tbl_assembly: { key: 'crafting', title: 'Crafting', sub: 'Turn a weapon into something new. One way', color: '#ffedb3', icon: 'gear' },
   vending: { key: 'vending', title: 'Vending Machine', sub: 'Quick boosts between waves', color: '#4f8cff', icon: 'cup' },
@@ -3424,7 +3424,7 @@ function buyUp(id) { const c = upCost(id); if (!canPay(c)) return false; pay(c);
 function buyRes(id) {
   const it = RES_BY_ID[id], lvl = resLv(id); if (it.once && lvl) return false; if (!resUnlocked(it)) return false;
   if (it.cap !== undefined && levelTotal(it, lvl) >= it.cap - 1e-9) return false;
-  const c = resCost(it); if (SAVE.cores < c) return false; SAVE.cores -= c; GS.res[id] = lvl + 1; persist(); refreshStats(); return true;
+  const c = resCost(it); if (GS.cores < c) return false; GS.cores -= c; GS.res[id] = lvl + 1; refreshStats(); return true;
 }
 const resUnlocked = (it) => it.idx === 0 || resLv(it.list[it.idx - 1].id) > 0;
 function buyWeapon(id) { const d = WEAPONS[id]; if (GS.weapons.length >= GS.stats.slots || GS.weapons.some((w) => w.id === id) || !canPay(d.price)) return false; pay(d.price, 'w_' + id); GS.weapons.push(mkWeapon(id)); return true; }
@@ -3461,11 +3461,11 @@ function openChest() { if (!chestReady()) return 0; const n = Math.round(GS.stat
 function warp(st) {
   const dest = GS_ST.find((s) => s.key === 'portal' && s !== st); if (!dest || GS.warpCd > GS.t || !canPay(portalCost())) return false;
   const c = portalCost();
-  pay(c); SAVE.warpUses = (SAVE.warpUses || 0) + 1; persist(); GS.warpCd = GS.t + portalCooldown(); P.x = dest.x; P.y = dest.y; camX = P.x; camY = P.y; dest.blocked = true; st.blocked = false; return true;
+  pay(c); GS.warpUses = (GS.warpUses || 0) + 1; GS.warpCd = GS.t + portalCooldown(); P.x = dest.x; P.y = dest.y; camX = P.x; camY = P.y; dest.blocked = true; st.blocked = false; return true;
 }
 function useHatch() {
   if (GS.hatchCd > GS.t || GS.deck || !DECK) return false; const c = hatchCost(); if (!canPay(c)) return false;
-  pay(c); SAVE.hatchUses++; persist(); GS.hatchCd = GS.t + hatchCooldown() + GS.stats.deckStay;
+  pay(c); GS.hatchUses = (GS.hatchUses || 0) + 1; GS.hatchCd = GS.t + hatchCooldown() + GS.stats.deckStay;
   GS.deck = { x: DECK.x, y: DECK.y, end: GS.t + GS.stats.deckStay };
   P.x = DECK.x; P.y = DECK.y; camX = P.x; camY = P.y; return true; // you arrive in the middle of the deck and can walk around on it
 }
@@ -3577,7 +3577,7 @@ const fnum = (v) => (Math.round(v * 10) / 10).toString();
 /* ----- generic row ----- */
 function btn(o) { // o: {cost, cur:'sh'|'core', act, arg, label, ok, poor}
   if (o.status) return '<div class="max' + (o.dim ? ' dim' : '') + '">' + (o.check ? ico('check') : '') + esc(o.status) + '</div>';
-  const can = o.ok !== false && (o.cost === undefined || (o.cur === 'core' ? SAVE.cores >= o.cost : canPay(o.cost)));
+  const can = o.ok !== false && (o.cost === undefined || (o.cur === 'core' ? GS.cores >= o.cost : canPay(o.cost)));
   const money = o.cost !== undefined ? (o.cur === 'core' ? CORE_SVG : GLOW_SVG) + '<b>' + fmtN(o.cost) + '</b>' : '';
   return '<button class="buy' + (o.alt ? ' alt' : '') + (can ? '' : ' poor') + '" data-act="' + o.act + '" data-arg="' + esc(o.arg || '') + '"' + (o.cost !== undefined ? ' data-cost="' + o.cost + '" data-cur="' + (o.cur || 'sh') + '"' : '') + (o.ok === false ? ' data-lock="1"' : '') + '>' + (o.label ? '<span>' + esc(o.label) + '</span>' : '') + money + '</button>';
 }
@@ -3639,7 +3639,7 @@ function bodyHtml(st) {
     return h;
   }
   if (k === 'research') {
-    let h = '<div class="banner">' + CORE_SVG + '<b>' + fmtN(SAVE.cores) + '</b> Cores · mini boss 1 (+1 every 100 waves) · boss 5 (+1 every 50 waves) · Sovereign 15 (+3 every 50 waves)</div>';
+    let h = '<div class="banner">' + CORE_SVG + '<b>' + fmtN(GS.cores) + '</b> Cores · mini boss 1 (+1 every 100 waves) · boss 5 (+1 every 50 waves) · Sovereign 15 (+3 every 50 waves)</div>';
     for (const b of RESEARCH) {
       h += head(b.branch, 'unlocks top to bottom');
       for (const it0 of b.items) {
@@ -3690,11 +3690,11 @@ function bodyHtml(st) {
     return h;
   }
   if (k === 'portal') { const cd = GS.warpCd > GS.t; return row({ id: 'warp', icon: 'warp', name: 'Warp', desc: 'Jump to the ' + (st.pad === 0 ? 'East' : 'North') + ' Portal', fx: cd ? 'Cooling down · ' + fmtTime(GS.warpCd - GS.t) : 'Next cooldown ' + fmtTime(portalCooldown()), btns: btn({ cost: portalCost(), act: 'warp', ok: !cd }) }) +
-      '<div class="note">Used ' + (SAVE.warpUses || 0) + '× in total. Price ×' + fnum(PORTAL.growth) + ' and cooldown +' + PORTAL.cdAdd + ' s with every use, for good, just like the Hatch.</div>'; }
+      '<div class="note">Used ' + (GS.warpUses || 0) + '× this run. Price ×' + fnum(PORTAL.growth) + ' and cooldown +' + PORTAL.cdAdd + ' s with every use this run, just like the Hatch.</div>'; }
   if (k === 'hatch') {
     const cd = GS.hatchCd > GS.t, c = hatchCost();
     return row({ id: 'lift', icon: 'hatch', name: 'Lift to the Upper Deck', desc: 'Safe for ' + fnum(S.deckStay) + ' s: nothing can hit you, and you can still shoot. Then you drop back here.', fx: cd ? 'Cooling down · ' + fmtTime(GS.hatchCd - GS.t) : 'Next cooldown ' + fmtTime(hatchCooldown()), cls: 'running', btns: btn({ cost: c, act: 'hatch', ok: !cd && !GS.deck }) }) +
-      '<div class="note">Used ' + SAVE.hatchUses + '× in total. Price ×' + fnum(hatchGrowth().g) + ' and cooldown +' + Math.round(hatchGrowth().add) + ' s with every use, for good. An emergency save, not a habit.</div>';
+      '<div class="note">Used ' + (GS.hatchUses || 0) + '× this run. Price ×' + fnum(hatchGrowth().g) + ' and cooldown +' + Math.round(hatchGrowth().add) + ' s with every use this run. An emergency save, not a habit.</div>';
   }
   return '';
 }
@@ -3705,7 +3705,7 @@ function sigOf(st) { // re-render the menu when something it shows changes
 }
 function renderPop() {
   const st = UI.st; if (!st) return; const c = st.cfg, body = popEl.querySelector('.body'), top = body ? body.scrollTop : 0;
-  const bal = st.key === 'research' ? CORE_SVG + '<b data-live="cores">' + fmtN(SAVE.cores) + '</b>' : GLOW_SVG + '<b data-live="bal">' + fmtN(GS.shards) + '</b>';
+  const bal = st.key === 'research' ? CORE_SVG + '<b data-live="cores">' + fmtN(GS.cores) + '</b>' : GLOW_SVG + '<b data-live="bal">' + fmtN(GS.shards) + '</b>';
   popEl.innerHTML = '<header><div class="hi">' + ico(c.icon) + '</div><div class="ht"><h2>' + esc(st.key === 'portal' ? st.name : c.title) + '</h2><p>' + esc(c.sub) + '</p></div><button class="x" data-act="close" aria-label="Close">' + ico('close') + '</button></header>' +
     '<div class="body">' + bodyHtml(st) + '</div><footer><span>' + (SAVE.pauseShop ? 'Paused while you shop · Esc or move to close' : 'Step away or press Esc to close') + '</span><span class="fb">' + bal + '</span></footer>';
   popEl.querySelector('.body').scrollTop = top; UI.sig = sigOf(st); liveAfford();
@@ -3716,7 +3716,7 @@ function uiOpen(st) {
 }
 function uiClose() { if (!UI.st) return; if (UI.st.key === 'vending') vendVisitEnd(); UI.st = null; popEl.classList.remove('show'); UI.hideT = setTimeout(() => { popEl.classList.remove('on'); popEl.innerHTML = ''; }, 240); }
 function liveAfford() {
-  for (const b of popEl.querySelectorAll('.buy[data-cost]')) { const c = +b.dataset.cost, ok = !b.dataset.lock && (b.dataset.cur === 'core' ? SAVE.cores >= c : canPay(c)); b.classList.toggle('poor', !ok); }
+  for (const b of popEl.querySelectorAll('.buy[data-cost]')) { const c = +b.dataset.cost, ok = !b.dataset.lock && (b.dataset.cur === 'core' ? GS.cores >= c : canPay(c)); b.classList.toggle('poor', !ok); }
   const e = popEl.querySelector('[data-live="bal"]'); if (e) e.textContent = fmtN(GS.shards);
 }
 popEl.addEventListener('pointerdown', () => { UI.lastDown = performance.now(); });
@@ -3747,7 +3747,7 @@ const setT = (el, k, v) => { if (_t[k] !== v) { _t[k] = v; el.textContent = v; }
 const setW = (el, k, v) => { v = Math.round(v * 1000) / 10; if (_t[k] !== v) { _t[k] = v; el.style.width = v + '%'; } };
 function hudUpdate() {
   const S = GS.stats;
-  setT(H.bal, 'bal', fmtN(GS.shards)); { const ip = interestPayout(); setT(H.rate, 'rate', ip > 0 ? '+' + fmtN(ip) + ' Interest at wave end' : ''); } setT(H.core, 'core', fmtN(SAVE.cores));
+  setT(H.bal, 'bal', fmtN(GS.shards)); { const ip = interestPayout(); setT(H.rate, 'rate', ip > 0 ? '+' + fmtN(ip) + ' Interest at wave end' : ''); } setT(H.core, 'core', fmtN(GS.cores));
   setW(H.hp, 'hp', clamp(GS.hp / S.maxHp, 0, 1)); setW(H.sh, 'sh', S.shieldMax > 0 ? clamp(GS.shield / S.maxHp, 0, 1) : 0); setT(H.hpT, 'hpT', Math.min(Math.ceil(GS.hp), Math.round(S.maxHp)) + ' / ' + Math.round(S.maxHp));
   let bh = ''; for (const b of GS.buffs) bh += '<div class="chip">' + ico(b.icon) + '<b>' + Math.ceil(b.end - GS.t) + 's</b></div>';
   if (GS.deck) bh += '<div class="chip deck">' + ico('hatch') + '<b>Deck ' + Math.ceil(GS.deck.end - GS.t) + 's</b></div>';
@@ -3792,11 +3792,11 @@ function showMenu(kind) {
   UI.menuOn = true; menuEl.classList.add('on');
   const stat = (a, b) => '<div class="ms"><b>' + a + '</b><span>' + b + '</span></div>';
   if (kind === 'over') {
-    menuEl.innerHTML = '<div class="mcard"><div class="mt sm">Run over</div><div class="msub">You reached wave ' + GS.wave + '</div><div class="mstats">' + stat(GS.wave, 'wave') + stat(fmtN(GS.kills), 'kills') + stat(fmtN(GS.shardsEarned), 'Shards earned') + stat('+' + GS.coresRun, 'Cores kept') + '</div>' +
-      '<button class="go" data-m="play">Play again</button><div class="mfoot">Cores and Research carry over to every run.</div></div>';
+    menuEl.innerHTML = '<div class="mcard"><div class="mt sm">Run over</div><div class="msub">You reached wave ' + GS.wave + '</div><div class="mstats">' + stat(GS.wave, 'wave') + stat(fmtN(GS.kills), 'kills') + stat(fmtN(GS.shardsEarned), 'Shards earned') + stat(fmtN(GS.coresRun), 'Cores earned') + '</div>' +
+      '<button class="go" data-m="play">Play again</button><div class="mfoot">Every run starts fresh.</div></div>';
   } else {
     const rs = rsRead();
-    menuEl.innerHTML = '<div class="mcard"><div class="orb"></div><div class="mt">GLOW</div><div class="msub">Hold the station. Waves get heavier, then tougher.</div><div class="mstats">' + stat(SAVE.best, 'best wave') + stat(fmtN(SAVE.cores), 'Cores') + '</div>' +
+    menuEl.innerHTML = '<div class="mcard"><div class="orb"></div><div class="mt">GLOW</div><div class="msub">Hold the station. Waves get heavier, then tougher.</div><div class="mstats">' + stat(SAVE.best, 'best wave') + stat(SAVE.runs, 'runs') + '</div>' +
       (rs ? '<button class="go" data-m="continue">Continue · Wave ' + Math.max(1, rs.gs.wave) + '</button><button class="go alt" data-m="new">New Run</button>' : '<button class="go" data-m="play">Play</button>') +
       '<div class="mfoot">WASD or arrows to move · drag with your left thumb on a phone · weapons fire on their own · walk onto a station to shop</div></div>';
   }
@@ -4184,7 +4184,7 @@ function rsCapture() {
     const g = {}; for (const k in GS) if (!RS_SKIP[k]) g[k] = GS[k];
     const q = (GS.phase === 'wave' || GS.phase === 'resume') && WV.full ? WV.full : WV.queue;
     RUN_SNAP = rsClone({ v: RUN_VER, gs: g, px: P.x, py: P.y, queue: rsSlimQ(q), total: WV.total, gap: WV.gap,
-      save: { cores: SAVE.cores }, coresRun: GS.coresRun, at: Date.now() });
+      at: Date.now() });
     RS_STAT.lastT = GS.t;
   } catch (e) { RS_STAT.fails++; RS_STAT.lastErr = 'capture ' + e.message; return; }
   rsWrite();
@@ -4216,12 +4216,13 @@ function continueRun() {
   const s = rsRead(); if (!s) { showMenu('start'); return; }
   newRun();
   for (const k in s.gs) GS[k] = rsClone(s.gs[k]);
-  // Research is per run: kept on resume (stored in the snapshot); saves from before this change fall back to the old permanent research once
-  if (!s.gs.res) GS.res = rsClone(SAVE.res || {});
-  // permanent progression (Cores, Research, Hatch/Portal use counts) is left as saved; only Cores earned during the abandoned wave are removed
+  // Everything gameplay-related (Cores, Research, Hatch/Portal uses) is per run and lives inside GS
+  if (!GS.res) GS.res = {};
+  if (typeof GS.cores !== 'number') GS.cores = 0;
+  if (typeof GS.hatchUses !== 'number') GS.hatchUses = 0;
+  if (typeof GS.warpUses !== 'number') GS.warpUses = 0;
   EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; PORTALS = []; PORTAL_RECENT = [];
   P.x = s.px; P.y = s.py; const q = resolveCollisions(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; camX = P.x; camY = P.y;
-  if (typeof s.coresRun === 'number' && GS.coresRun > s.coresRun) { const d = GS.coresRun - s.coresRun; SAVE.cores = Math.max(0, SAVE.cores - d); GS.coresRun = s.coresRun; persist(); }
   refreshStats();
   WV.full = null; WV.queue = rsClone(s.queue); WV.total = s.total; WV.gap = s.gap; WV.killed = 0; WV.boss = null; WV.spawnT = 0.4; WV.groupLeft = 0; WV.t0 = GS.t;
   // countdown into the saved wave; when it ends the saved wave starts from its beginning with the saved spawn list
