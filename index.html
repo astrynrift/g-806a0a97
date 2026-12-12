@@ -2116,16 +2116,16 @@ const SPD_BOOST = 1.15;
 const BRUISER_SPD = 1.15;  // extra +15% for the Bruiser kind only (regular and mini boss Bruiser)
 const ALL_ENEMY_SPD = 1.2 * 0.95 * 1.05 * 0.92 * 0.9; // flat +20%, -5%, +5%, -8%, then -10% (2026-12-12) base move speed for every enemy; fixed charge/lunge/dash speeds are not touched
 /* ramps: late waves keep creeping faster; shooters fire more per wave (+50% by wave 30, towards +100%); and inside each wave everyone speeds up and shoots more the longer it runs (reset every wave) */
-const WAVE_RAMP = { per10: 0.0216, max: 0.3 }; // +20% faster ramp (Chase 2026-12-12)
-const BOSS_RAMP = { per10: 0.0432, max: 0.6 }; // +20% faster ramp (Chase 2026-12-12)
-function rampOf(e) { return e && e.boss ? Math.min(BOSS_RAMP.max, (e.bornRamp || 0) + BOSS_RAMP.per10 * Math.max(0, GS.t - (e.born === undefined ? GS.t : e.born)) / 10) : waveRamp(); }
-function waveRamp() { return GS.phase === 'wave' ? Math.min(WAVE_RAMP.max, WAVE_RAMP.per10 * Math.max(0, GS.t - (WV.t0 || 0)) / 10) : 0; }
-/* move-speed share of the within-wave ramp: 5% gentler than the fire-rate / shot-speed ramp above */
-const WAVE_SPD_RAMP = { per10: 0.02052, max: 0.285 }; // +20% faster ramp
-const BOSS_SPD_RAMP = { per10: 0.04104, max: 0.57 }; // +20% faster ramp
+const WAVE_RAMP = { per10: 0.0216 }; // +20% faster, uncapped (Chase 2026-12-12)
+const BOSS_RAMP = { per10: 0.0432 }; // +20% faster, uncapped (Chase 2026-12-12)
+function rampOf(e) { return e && e.boss ? (e.bornRamp || 0) + BOSS_RAMP.per10 * Math.max(0, GS.t - (e.born === undefined ? GS.t : e.born)) / 10 : waveRamp(); }
+function waveRamp() { return GS.phase === 'wave' ? WAVE_RAMP.per10 * Math.max(0, GS.t - (WV.t0 || 0)) / 10 : 0; }
+/* move-speed share of the within-wave ramp: 5% gentler than the fire-rate / shot-speed ramp above, uncapped */
+const WAVE_SPD_RAMP = { per10: 0.02052 }; // +20% faster, uncapped
+const BOSS_SPD_RAMP = { per10: 0.04104 }; // +20% faster, uncapped
 function spdRampOf(e) { const el = Math.max(0, GS.t - (e && e.boss ? (e.born === undefined ? GS.t : e.born) : (WV.t0 || 0)));
-  if (e && e.boss) return Math.min(BOSS_SPD_RAMP.max, (e.bornSpdRamp || 0) + BOSS_SPD_RAMP.per10 * el / 10);
-  return GS.phase === 'wave' ? Math.min(WAVE_SPD_RAMP.max, WAVE_SPD_RAMP.per10 * el / 10) : 0; }
+  if (e && e.boss) return (e.bornSpdRamp || 0) + BOSS_SPD_RAMP.per10 * el / 10;
+  return GS.phase === 'wave' ? WAVE_SPD_RAMP.per10 * el / 10 : 0; }
 function waveFireMul(w = GS.wave) { return 1 + (1 - Math.exp(-Math.max(0, w) / 43)); }
 function projMul(e) { return (1 + 0.4 * (1 - Math.exp(-Math.max(0, GS.wave) / 43.3))) * (1 + rampOf(e)); } // enemy shot flight speed: +20% by wave 30 (cap +40%), plus the within-wave ramp
 function fireMul(e) { return waveFireMul() * (1 + rampOf(e)); }
