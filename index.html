@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="en">
-<head><meta name="robots" content="noindex,nofollow">
+<head>
 <meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0a0c12">
@@ -1792,6 +1793,14 @@ const ETYPES = {
   charger:  { name: 'Charger', col: '#fff27a', hp: 45, spd: 70, dmg: 14, sh: 3, r: 13, from: 25, w: 3 },
   mender:   { name: 'Mender', col: '#3ddc84', hp: 70, spd: 55, dmg: 6, sh: 4, r: 14, from: 35, w: 1.5 },
   spitter:  { name: 'Spitter', col: '#aab6d6', hp: 50, spd: 60, dmg: 6, sh: 3, r: 13, from: 45, w: 2 },
+  /* late-game types (Chase 2026-12-12). slot = how many small-enemy slots of the wave budget each one uses, so they REPLACE smaller enemies
+     instead of piling on top; the wave budget (waveCount) keeps the same growth curve. Their spawn share is taken from Chaser/Dodger/Swarmlings. */
+  warden:   { name: 'Aegis Warden', col: '#e08a52', hp: 260, spd: 50, dmg: 14, sh: 8, r: 22, from: 30, w: 1.2, slot: 3, late: true },
+  sower:    { name: 'Mine Sower', col: '#9c8cff', hp: 150, spd: 50, dmg: 6, sh: 6, r: 17, from: 60, w: 1.2, slot: 3, late: true },
+  stalker:  { name: 'Veil Stalker', col: '#f2f5ff', hp: 120, spd: 105, dmg: 12, sh: 6, r: 13, from: 75, w: 1.2, slot: 2, late: true },
+  titan:    { name: 'Cradle Titan', col: '#ff2e63', hp: 900, spd: 38, dmg: 20, sh: 25, r: 34, from: 100, w: 0.5, slot: 8, late: true },
+  pod:      { name: 'Titan Pod', col: '#ff2e63', hp: 120, spd: 0, dmg: 7, sh: 2, r: 10, from: 1e9, w: 0, late: true },        // spawned by a Cradle Titan only
+  shardcore:{ name: 'Shard Core', col: '#ff2e63', hp: 360, spd: 55, dmg: 10, sh: 6, r: 16, from: 1e9, w: 0, late: true },   // 3 split off a dead Titan (40% HP each)
 };
 const BOSS = { hp: 720, dmg: 25, spd: 46, r: 44, col: '#ff4fa3', sh: 60, cores: 5, hpGrow: 0.15, dmgGrow: 0.10 };
 const SOV = { mult: 2.45, hpGrow: 0.5, dmgGrow: 0.25, r: 50, sh: 150, cores: 15, cols: ['#9a6bff', '#c93bff', '#ff2a4d', '#ff6b2a', '#6b8bff', '#ff3dd6', '#e0303a', '#8a3bff'] };
@@ -1802,7 +1811,7 @@ const CROWD_CAP = 200;
    toward a cap. Each group has its own cap on the multiplier. The Charger dash and Sovereign dash bursts are not scaled. */
 const ESPD = { start: 4, tau: 46.77804747387688, p: 1.3,   // stretched from 18 (Chase 2026-12-09) so the pacer, the regular Dodger, reaches T at wave 60; same caps
   cap: { normal: 3.565, fast: 2.425, heavy: 2.235, boss: 1.76 },   // 5% gentler than 3.7 / 2.5 / 2.3 / 1.8 (extra above 1 x 0.95)
-  group: { chaser: 'normal', splitter: 'normal', charger: 'normal', dodger: 'fast', swarm: 'fast', bruiser: 'heavy', mender: 'heavy', spitter: 'heavy', boss: 'boss', sov: 'boss' } };
+  group: { chaser: 'normal', splitter: 'normal', charger: 'normal', dodger: 'fast', swarm: 'fast', bruiser: 'heavy', mender: 'heavy', spitter: 'heavy', warden: 'heavy', sower: 'heavy', titan: 'heavy', pod: 'heavy', shardcore: 'heavy', stalker: 'fast', boss: 'boss', sov: 'boss' } };
 
 /* ---------- core state, diminishing curve, stats, saving ---------- */
 const SAVE_KEY = 'glowgame.v2';
@@ -2036,13 +2045,16 @@ function spawnMul(w) {
   return SPAWN_MUL[SPAWN_MUL.length - 1][1];
 }
 function waveCount(w) { return Math.round(waveCountBase(w) * spawnMul(w)); }
+const SMALL_FRY = { chaser: 1, dodger: 1, swarm: 1 };
 function typeWeights(w) {
-  const out = [];
+  const out = []; let late = 0;
   for (const k in ETYPES) {
     const t = ETYPES[k]; if (w < t.from) continue;
     let wt = k === 'chaser' ? t.w * Math.max(0.22, 1 - w / 90) : t.w * Math.min(3, 1 + (w - t.from) / 35);
-    out.push([k, wt]);
+    out.push([k, wt]); if (t.late) late += wt;
   }
+  // late types take their share from the small fry (never more than 65% of it), so waves get punchier, not bigger
+  if (late > 0) { let sw = 0; for (const p of out) if (SMALL_FRY[p[0]]) sw += p[1]; const take = Math.min(late, sw * 0.65); if (sw > 0) for (const p of out) if (SMALL_FRY[p[0]]) p[1] -= take * p[1] / sw; }
   return out;
 }
 function pickType(ws) { let s = 0; for (const p of ws) s += p[1]; let r = Math.random() * s; for (const p of ws) { r -= p[1]; if (r <= 0) return p[0]; } return ws[0][0]; }
@@ -2056,10 +2068,10 @@ function startWave(w) {
   GS.wave = w; GS.phase = 'wave'; WV.t0 = GS.t; if (w > 1) hideHint(); WV.queue = []; WV.killed = 0; WV.boss = null;
   const n = waveCount(w), ws = typeWeights(w);
   let slots = 0; const list = [];
-  while (slots < n) { const k = pickType(ws); list.push({ kind: k }); slots += k === 'swarm' ? 5 : 1; }
+  while (slots < n) { const k = pickType(ws); list.push({ kind: k }); slots += k === 'swarm' ? 5 : (ETYPES[k].slot || 1); }
   // mini bosses mixed into every wave (miniBossCount): 1 before wave 20, 2 at wave 20, +1 more every 20 waves, no cap.
   // Each is a bigger version of a type this wave already has (types vary when possible), spread evenly through the wave with a little jitter.
-  const regular = [...new Set(list.filter((q) => q.kind !== 'swarm').map((q) => q.kind))]; if (!regular.length) regular.push('chaser');
+  const regular = [...new Set(list.filter((q) => q.kind !== 'swarm' && !ETYPES[q.kind].late).map((q) => q.kind))];   // late types never become mini bosses if (!regular.length) regular.push('chaser');
   const nMini = miniBossCount(w), base = list.length;
   const spots = []; for (let i = 0; i < nMini; i++) spots.push(Math.min(base, Math.max(0, Math.round(base * ((i + 0.5) / nMini + (Math.random() - 0.5) * 0.5 / nMini)))));
   spots.sort((a, b) => b - a);
@@ -2130,7 +2142,7 @@ function mkEnemy(kind, x, y, o) {
   }
   Object.assign(e, { id: eid++, x, y, ang: Math.random() * TAU, hp: e.baseHp, armour: arm, hitCd: 0, slowT: 0, slowA: 0, freezeT: 0, burnT: 0, burnDps: 0, markT: 0, flashT: 0, crackT: 0, st: 'walk', stT: 0, cd: rnd(0.5, 2), healT: 0, phase: Math.random() * TAU, lane: (Math.random() - 0.5) * 0.9, dead: false, ttl: 0 });
   if (e.boss) { WV.boss = e; e.born = GS.t; }
-  EN.push(e); return e;
+  EN.push(e); if (ETYPES[kind] && ETYPES[kind].late) lateInit(e, o); return e;
 }
 /* ---------- portal spawns (Chase 2026-12-10): normal enemies and mini bosses come out of small telegraphed portals spread around the player ----------
    A portal opens PORTAL_LEAD seconds before its enemy would have spawned and the enemy emerges at the old spawn time, so pacing is unchanged.
@@ -2231,6 +2243,7 @@ function updateEnemies(dt) {
     let sm = 1; if (e.slowT > 0) { e.slowT -= dt; sm = 1 - e.slowA; } else e.slowA = 0;
     if (e.freezeT > 0) { e.freezeT -= dt; sm = e.boss ? Math.min(sm, 0.6) : 0; } else e.frzAmp = 0;
     if (e.brkT > 0) e.brkT -= dt;
+    if (e.kind === 'pod') { podUpdate(e, dt, hidden || onDeck); continue; }   // pods ride their Titan's orbit; no walking or contact
     const dx = px - e.x, dy = py - e.y, dist = Math.hypot(dx, dy) || 1;
     let mx = 0, my = 0, spd = e.spd * sm * enemySpeedMul(e) * (1 + spdRampOf(e));
     if (hidden) { mx = Math.cos(e.ang); my = Math.sin(e.ang); spd *= 0.5; }
@@ -2248,12 +2261,13 @@ function updateEnemies(dt) {
       e.cd -= dt * fireMul(e); if (dist < 230 && !hidden) { spd = 0; e.ang = Math.atan2(dy, dx); if (e.cd <= 0 && !onDeck) { e.cd = 2.2; enemyShot(e.x, e.y, Math.atan2(dy, dx), 165, e.dmg, 7, '#cfd8f0', 'spit', e); } }
     } else if (e.kind === 'mender') {
       e.healT -= dt; if (e.healT <= 0) { e.healT = 0.5; SH.query(e.x, e.y, 95, (o) => { if (o !== e && !o.boss && !o.dead && o.hp < o.baseHp) o.hp = Math.min(o.baseHp, o.hp + o.baseHp * 0.02); }); }
-    } else if (e.boss) bossBrain(e, dt, dx, dy, dist, hidden || onDeck);
+    } else if (LATE_KINDS[e.kind]) { spd *= lateBrain(e, dt, dx, dy, dist, hidden || onDeck); if (e.veiled) continue; }
+    else if (e.boss) bossBrain(e, dt, dx, dy, dist, hidden || onDeck);
     if (e.boss || e.mini) spd *= moveBrain(e, dt, dist, hidden || onDeck); // attack kits (13b-bossmoves.js)
     if (e.kind !== 'charger' || e.st !== 'wind') if (spd > 0 && (mx || my)) { const ta = Math.atan2(my, mx); let da = ((ta - e.ang + Math.PI * 3) % TAU) - Math.PI; e.ang += da * Math.min(1, dt * 8); }
     // separation: keep a little space so shapes don't sit fully on top of each other
     let sx = 0, sy = 0;
-    if (!e.boss) SH.query(e.x, e.y, e.r * 1.1, (o) => { if (o === e || o.boss) return; const ox = e.x - o.x, oy = e.y - o.y, d = Math.hypot(ox, oy) || 0.01, want = (e.r + o.r) * 0.92; if (d < want) { const k = (want - d) / want; sx += (ox / d) * k; sy += (oy / d) * k; } });
+    if (!e.boss) SH.query(e.x, e.y, e.r * 1.1, (o) => { if (o === e || o.boss || o.kind === 'pod' || o.veiled) return; const ox = e.x - o.x, oy = e.y - o.y, d = Math.hypot(ox, oy) || 0.01, want = (e.r + o.r) * 0.92; if (d < want) { const k = (want - d) / want; sx += (ox / d) * k; sy += (oy / d) * k; } });
     let nx = e.x + (mx * spd + sx * 90) * dt, ny = e.y + (my * spd + sy * 90) * dt;
     const ok = (x, y) => walkable(x, y) && !deckBlocks(x, y, e.r); // the Upper Deck edge is solid for enemies too
     const wx = Math.abs(nx - e.x) > Math.abs(ny - e.y) * 0.25, wy = Math.abs(ny - e.y) > Math.abs(nx - e.x) * 0.25; // an axis slide only counts if it really moves
@@ -2291,7 +2305,7 @@ function updateEnemies(dt) {
     if (b.dead) { if (EB_POOL.length < EB_CAP) EB_POOL.push(b); } else EBUL[j++] = b;
   }
   EBUL.length = j;
-  updateBossFx(dt);
+  updateBossFx(dt); updateLate(dt);
   // wave end
   if (GS.phase === 'wave' && !WV.queue.length && !EN.length) endWave();
 }
@@ -2307,6 +2321,7 @@ function targetPoint() { return GS.deck ? [GS.deck.x, GS.deck.y] : [P.x, P.y]; }
 /* ---------- damage to enemies: wave armour divides damage by (1 + armour) unless the source ignores armour ---------- */
 function hurt(e, amt, src) {
   if (e.dead || amt <= 0) return 0;
+  if (LATE_KINDS[e.kind]) { amt = lateHurt(e, amt, src); if (amt <= 0) return 0; }
   if (e.markT > 0) amt *= 1 + (e.markA || 0.25);
   if (e.freezeT > 0 && e.frzAmp) amt *= 1 + e.frzAmp;
   if (e.brkT > 0) amt *= 1.25;
@@ -2330,6 +2345,7 @@ function killEnemy(e, src) {
   if (e.boss) { WV.boss = null; sfx('bossdown'); toastBig(e.kind === 'sov' ? 'Sovereign defeated' : 'Boss defeated', e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : BOSS.col); }
   else sfx('pop');
   if (e.kind === 'splitter' && !e.small) for (let i = 0; i < 3; i++) { const a = e.ang + i * TAU / 3, x = e.x + Math.cos(a) * 10, y = e.y + Math.sin(a) * 10; if (walkable(x, y)) { mkEnemy('chaser', x, y, { small: true }); WV.total++; } }
+  if (e.kind === 'titan') titanSplit(e);
   if (hasPerk('chain') && !e.boss && !e.mini && !(src && src.spark)) {
     GS.chainN++; if (GS.chainN >= 5) { GS.chainN = 0; let best = null, bd = 1e9; SH.query(e.x, e.y, 170, (o) => { if (o.dead || o === e) return; const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < bd) { bd = d; best = o; } });
       if (best) { FX.push({ type: 'zap', pts: [[e.x, e.y], [best.x, best.y]], col: '#d8ccff', t: 0, life: 0.18 }); hurt(best, e.baseHp * 0.25, { spark: true }); } }
@@ -2337,6 +2353,7 @@ function killEnemy(e, src) {
 }
 function endWave() {
   payWaveEnd();   // wave-clear bonus + Interest, once per wave clear, at the moment the intermission starts
+  lateWaveEnd();
   GS.phase = 'break'; GS.phaseT = INTERMISSION; SAVE.best = Math.max(SAVE.best, GS.wave); persist(); WV.full = null; rsCapture();
   if (GS.vendLock > 0) GS.vendLock--;
   sfx('clear');
@@ -2527,7 +2544,7 @@ function updateBossFx(dt) {
     if (s.r >= s.R) { SHOCK[i] = SHOCK[SHOCK.length - 1]; SHOCK.pop(); } }
 }
 function bmLog(k, d) { if (GS.deck || GS.vanishT > 0) return; HITLOG[k] = (HITLOG[k] || 0) + d; }
-function resetBossFx() { TELE.length = 0; HAZ.length = 0; SHOCK.length = 0; }
+function resetBossFx() { TELE.length = 0; HAZ.length = 0; SHOCK.length = 0; MINES.length = 0; SIGILS.length = 0; }   // MINES/SIGILS (13c-late.js) are transient: never saved
 
 /* ---------- drawing (main canvas, under the bullets) ---------- */
 function drawBossFx(ctx) {
@@ -2589,6 +2606,174 @@ function deckSlide(e, mx, my, step, ok) {
   e.slideS = -e.slideS; return false;
 }
 
+/* ---------- late-game enemies (Chase 2026-12-12): Aegis Warden, Mine Sower, Veil Stalker, Cradle Titan ----------
+   Aegis Warden: a 120 deg front plate blocks 85% of direct projectile hits; it turns slowly (90 deg/s), so flank it. Blasts, burn/DoT, auras, arcs and beams bypass the plate.
+                 From wave 60 it adds a 0.6 s telegraphed shield bash (cone in front).
+   Mine Sower:   drops a proximity mine every 2.5 s (arms after 1 s, lasts 14 s, max 12 per Sower, 60 on the map). Player shots pop mines early.
+   Veil Stalker: vanishes and blinks to the far side of you; a sigil shows the landing spot for 0.7 s; it strikes on arrival, then is exposed 1.2 s (+40% damage taken).
+   Cradle Titan: 3 orbiting pods (real enemies, 120 HP) fire slow straight shots; each broken pod makes the core take +1/6 more damage (+50% with all 3 gone).
+                 On death it splits into 3 Shard Cores (40% of its HP). WV.total is bumped for every pod and core so waves always end.
+   MINES and SIGILS are transient (cleared in resetBossFx, never written into run saves). */
+const LATE_KINDS = { warden: 1, sower: 1, stalker: 1, titan: 1, shardcore: 1, pod: 1 };
+const MINES = [], SIGILS = [];
+const MINE = { every: 2.5, arm: 1, life: 14, perOwner: 12, cap: 60, r: 8, trig: 46, blast: 72, fuse: 0.3, dmgK: 2.5 };
+const WARDEN = { arc: Math.PI / 3, block: 0.85, turn: Math.PI / 2, bashWave: 60, bashTele: 0.6, bashR: 95, bashCone: 1.6, bashK: 1.6 };
+const STALK = { sigil: 0.7, exposed: 1.2, amp: 0.4, behind: 80, strikeR: 34, strikeK: 1.5 };
+const TITAN = { pods: 3, orbit: 24, spin: 0.7, podCd: 2.8, podShot: 115, coreHpK: 0.4 };
+const angDiff = (a, b) => Math.abs(((a - b) % TAU + TAU * 1.5) % TAU - Math.PI);
+let BLOCK_FX_T = 0;
+
+function lateInit(e, o) {
+  const a0 = Math.atan2(P.y - e.y, P.x - e.x);
+  if (e.kind === 'warden') { e.face = a0; e.cd = rnd(1.5, 3); }
+  else if (e.kind === 'sower') { e.mineT = rnd(0.8, 2); }
+  else if (e.kind === 'stalker') { e.cd = rnd(2.5, 4); e.st = 'walk'; }
+  else if (e.kind === 'titan') {
+    { const q = resolveCollisions(e.x, e.y, e.r * 0.7); if (walkable(q[0], q[1])) { e.x = q[0]; e.y = q[1]; } }   // big body: settle into open floor
+    e.pods = [];
+    for (let i = 0; i < TITAN.pods; i++) { const p = mkEnemy('pod', e.x, e.y); p.own = e; p.oa = i * TAU / TITAN.pods; p.cd = 1 + i * 0.8; e.pods.push(p); WV.total++; }
+    podPlace(e, 0);
+  }
+}
+function livePods(e) { let n = 0; if (e.pods) for (const p of e.pods) if (!p.dead) n++; return n; }
+function podPlace(t, dt) { t.spin = (t.spin || 0) + dt * TITAN.spin; if (t.pods) for (const p of t.pods) { const a = p.oa + t.spin, R = t.r + TITAN.orbit; p.x = t.x + Math.cos(a) * R; p.y = t.y + Math.sin(a) * R; } }
+function podUpdate(e, dt, blind) {
+  const t = e.own; if (!t || t.dead) { e.dead = true; WV.killed++; return; }   // orphaned pod: silently gone
+  if (e.freezeT > 0) return;
+  e.cd -= dt * fireMul(t);
+  if (e.cd <= 0 && !blind && Math.hypot(P.x - e.x, P.y - e.y) < 520) { e.cd = TITAN.podCd; enemyShot(e.x, e.y, Math.atan2(P.y - e.y, P.x - e.x), TITAN.podShot, e.dmg, 6, '#ff2e4c', 'pod', t); }
+}
+function titanSplit(e) {
+  if (e.pods) for (const p of e.pods) if (!p.dead) { p.dead = true; p.hp = 0; WV.killed++; FX.push({ type: 'ring', x: p.x, y: p.y, r: p.r, col: ETYPES.pod.col, t: 0, life: 0.3 }); }
+  for (let i = 0; i < 3; i++) { const a = e.ang + i * TAU / 3; let x = e.x + Math.cos(a) * 18, y = e.y + Math.sin(a) * 18; if (!walkable(x, y)) { x = e.x; y = e.y; }
+    const c = mkEnemy('shardcore', x, y); c.baseHp = c.hp = e.baseHp * TITAN.coreHpK; WV.total++; }
+}
+/* returns a move-speed multiplier for this frame; may teleport the enemy */
+function lateBrain(e, dt, dx, dy, dist, blind) {
+  if (e.kind === 'warden') {
+    const ta = Math.atan2(dy, dx), d = ((ta - e.face + Math.PI * 3) % TAU) - Math.PI, step = WARDEN.turn * dt * (e.freezeT > 0 || e.st === 'bash' ? 0 : 1);
+    e.face += clamp(d, -step, step);
+    if (GS.wave < WARDEN.bashWave) return 1;
+    e.stT -= dt;
+    if (e.st === 'walk') { e.cd -= dt; if (e.cd <= 0 && dist < WARDEN.bashR && !blind) { e.st = 'bash'; e.stT = WARDEN.bashTele; bmTele({ type: 'cone', x: e.x, y: e.y, a: e.face, cone: WARDEN.bashCone, r: WARDEN.bashR + 10, col: ETYPES.warden.col, life: WARDEN.bashTele, own: e, follow: true }); sfx('tele'); } return 1; }
+    if (e.st === 'bash') {
+      if (e.stT > 0) return 0;
+      e.st = 'walk'; e.cd = rnd(2.5, 3.5);
+      const pa = Math.atan2(P.y - e.y, P.x - e.x), pd = Math.hypot(P.x - e.x, P.y - e.y);
+      FX.push({ type: 'blast', x: e.x + Math.cos(e.face) * e.r, y: e.y + Math.sin(e.face) * e.r, r: 40, col: ETYPES.warden.col, t: 0, life: 0.3 });
+      if (!blind && pd < WARDEN.bashR + P.r && angDiff(pa, e.face) < WARDEN.bashCone / 2) { bmLog('bash', e.dmg * WARDEN.bashK); playerHit(e.dmg * WARDEN.bashK, e); }
+      return 0;
+    }
+    return 1;
+  }
+  if (e.kind === 'sower') {
+    e.mineT -= dt;
+    if (e.mineT <= 0) { e.mineT = MINE.every; let n = 0; for (const m of MINES) if (m.own === e.id) n++;
+      if (n < MINE.perOwner && MINES.length < MINE.cap) MINES.push({ x: e.x, y: e.y, t: 0, own: e.id, fuse: -1, dmg: e.dmg * MINE.dmgK }); }
+    return 1;
+  }
+  if (e.kind === 'stalker') {
+    e.stT -= dt;
+    if (e.st === 'walk') {
+      e.cd -= dt;
+      if (e.cd <= 0 && dist < 460 && !blind) {
+        const away = Math.atan2(P.y - e.y, P.x - e.x); let spot = null;   // land on the far side of the player
+        for (const off of [0, 0.6, -0.6, 1.2, -1.2]) { const a = away + off, x = P.x + Math.cos(a) * STALK.behind, y = P.y + Math.sin(a) * STALK.behind; if (walkable(x, y) && !deckBlocks(x, y, e.r)) { spot = [x, y]; break; } }
+        if (!spot) { e.cd = 1; return 1; }
+        for (let i = 1; i <= 4; i++) { const k = i / 5; FX.push({ type: 'ring', x: e.x + (spot[0] - e.x) * k, y: e.y + (spot[1] - e.y) * k, r: e.r * 0.7, col: 'rgba(242,245,255,0.45)', t: 0, life: 0.25 + 0.08 * i }); }   // faint ghost trail
+        e.veiled = true; e.st = 'sigil'; e.stT = STALK.sigil; e.x = spot[0]; e.y = spot[1]; e.ang = Math.atan2(P.y - e.y, P.x - e.x);
+        if (SIGILS.length < 40) SIGILS.push({ x: e.x, y: e.y, t: 0, life: STALK.sigil, own: e }); sfx('tele');
+      }
+      return 1;
+    }
+    if (e.st === 'sigil') {
+      if (e.stT > 0) return 0;
+      e.veiled = false; e.st = 'exposed'; e.stT = STALK.exposed; e.ang = Math.atan2(P.y - e.y, P.x - e.x);
+      FX.push({ type: 'ring', x: e.x, y: e.y, r: STALK.strikeR, col: ETYPES.stalker.col, t: 0, life: 0.3 });
+      if (!blind && Math.hypot(P.x - e.x, P.y - e.y) < STALK.strikeR + P.r) { bmLog('stalker', e.dmg * STALK.strikeK); playerHit(e.dmg * STALK.strikeK, e); e.hitCd = 0.8; }
+      return 0;
+    }
+    if (e.st === 'exposed') { if (e.stT <= 0) { e.st = 'walk'; e.cd = rnd(3.5, 5); } return 0.35; }
+    return 1;
+  }
+  if (e.kind === 'titan') { podPlace(e, dt); return 1; }
+  return 1;
+}
+/* damage changes; returns the new amount (0 = ignored) */
+function lateHurt(e, amt, src) {
+  if (e.veiled) return 0;
+  if (e.kind === 'stalker' && e.st === 'exposed') amt *= 1 + STALK.amp;
+  else if (e.kind === 'titan' && e.pods) amt *= 1 + (TITAN.pods - livePods(e)) / 6;
+  else if (e.kind === 'warden' && src && src.vx !== undefined && !src.blast && !src.dot) {
+    // a direct projectile: blocked if it comes in through the front 120 deg
+    const from = Math.atan2(-src.vy, -src.vx);
+    if (angDiff(from, e.face) < WARDEN.arc) { amt *= 1 - WARDEN.block; e.blockT = 0.12;
+      if (GS.t - BLOCK_FX_T > 0.05 && FX.length < 480) { BLOCK_FX_T = GS.t; FX.push({ type: 'ring', x: e.x + Math.cos(e.face) * (e.r + 6), y: e.y + Math.sin(e.face) * (e.r + 6), r: 5, col: '#ffffff', t: 0, life: 0.16 }); } }
+  }
+  return amt;
+}
+/* mines: arm, trigger on proximity, explode; player shots pop them early */
+function updateLate(dt) {
+  for (let i = MINES.length - 1; i >= 0; i--) {
+    const m = MINES[i]; m.t += dt; let boom = false;
+    if (m.fuse >= 0) { m.fuse -= dt; if (m.fuse <= 0) boom = true; }
+    else if (m.t >= MINE.arm && !GS.deck && GS.vanishT <= 0 && Math.hypot(P.x - m.x, P.y - m.y) < MINE.trig + P.r) { m.fuse = MINE.fuse; sfx('tele'); }
+    if (boom || m.pop) {
+      FX.push({ type: 'blast', x: m.x, y: m.y, r: MINE.blast, col: ETYPES.sower.col, t: 0, life: 0.35 });
+      if (!GS.deck && Math.hypot(P.x - m.x, P.y - m.y) < MINE.blast + P.r * 0.5) { bmLog('mine', m.dmg); playerHit(m.dmg, null); }
+      MINES[i] = MINES[MINES.length - 1]; MINES.pop(); continue;
+    }
+    if (m.t >= MINE.life) { MINES[i] = MINES[MINES.length - 1]; MINES.pop(); }
+  }
+  for (let i = SIGILS.length - 1; i >= 0; i--) { const s = SIGILS[i]; s.t += dt; if (s.t >= s.life || !s.own || s.own.dead) { SIGILS[i] = SIGILS[SIGILS.length - 1]; SIGILS.pop(); } }
+}
+/* called from updateBullets: a player shot touching an armed or arming mine pops it (the shot is used up unless it pierces) */
+function boltHitsMine(b, ox, oy, rad) {
+  if (!MINES.length || b.dead) return;
+  for (const m of MINES) {
+    if (m.pop || Math.abs(m.x - b.x) > 60 || Math.abs(m.y - b.y) > 60) continue;
+    if (segDist(ox, oy, b.x, b.y, m.x, m.y) < MINE.r + rad + 2) { m.pop = true; if (b.blast) { b.dead = true; explode(b, b.x, b.y); return; } if (!b.wave) { if (b.pierce > 0) b.pierce--; else b.dead = true; } return; }
+  }
+}
+function lateWaveEnd() { for (const m of MINES) FX.push({ type: 'ring', x: m.x, y: m.y, r: MINE.r, col: ETYPES.sower.col, t: 0, life: 0.3 }); MINES.length = 0; SIGILS.length = 0; }
+/* drawing: mines, landing sigils, Warden plates, exposed marks (main canvas, under the shots) */
+function drawLate(ctx) {
+  const d = V.dpr, s = V.s; ctx.lineCap = 'round';
+  for (const m of MINES) {
+    if (!onScreen(m.x, m.y, 100 * s)) continue; const X = sx(m.x), Y = sy(m.y), armed = m.t >= MINE.arm, k = 1 - Math.max(0, m.t - MINE.life + 1.5) / 1.5;
+    const blink = m.fuse >= 0 ? (Math.floor(GS.t * 16) % 2 ? 1 : 0.35) : 1;
+    ctx.globalAlpha = (armed ? 1 : 0.45) * k * blink;
+    if (armed) { ctx.strokeStyle = 'rgba(156,140,255,0.35)'; ctx.lineWidth = 1.5 * d; ctx.setLineDash([5 * d, 6 * d]); ctx.beginPath(); ctx.arc(X, Y, MINE.blast * s, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+    const R = MINE.r * s; ctx.strokeStyle = m.fuse >= 0 ? '#ffffff' : ETYPES.sower.col; ctx.lineWidth = 2.4 * d; ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * TAU; i ? ctx.lineTo(X + Math.cos(a) * R, Y + Math.sin(a) * R) : ctx.moveTo(X + Math.cos(a) * R, Y + Math.sin(a) * R); } ctx.closePath(); ctx.stroke();
+    ctx.fillStyle = armed ? '#e6e1ff' : 'rgba(230,225,255,0.5)'; ctx.beginPath(); ctx.arc(X, Y, R * 0.38, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  for (const g of SIGILS) {
+    if (!onScreen(g.x, g.y, 80 * s)) continue; const X = sx(g.x), Y = sy(g.y), k = clamp(g.t / g.life, 0, 1), R = STALK.strikeR * s;
+    ctx.globalAlpha = 0.16 + 0.2 * k; ctx.fillStyle = '#e8ecff'; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 0.95; ctx.strokeStyle = '#f2f5ff'; ctx.lineWidth = 2.4 * d; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke();
+    ctx.lineWidth = 3 * d; ctx.beginPath(); ctx.arc(X, Y, R * (1 - k) + 4 * s, 0, TAU); ctx.stroke();   // closing ring = time until it lands
+  }
+  ctx.globalAlpha = 1;
+}
+function drawLateOver(ctx, e) {   // per-enemy extras, drawn right after the body
+  const X = sx(e.x), Y = sy(e.y), d = V.dpr, s = V.s;
+  if (e.kind === 'warden') {
+    const R = (e.r + 6) * s, hit = e.blockT > 0 && (e.blockT -= 1 / 60) > 0;
+    ctx.lineCap = 'round'; ctx.strokeStyle = hit ? '#fff1e6' : ETYPES.warden.col; ctx.lineWidth = 6 * d; ctx.beginPath(); ctx.arc(X, Y, R, e.face - WARDEN.arc, e.face + WARDEN.arc); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,230,210,0.85)'; ctx.lineWidth = 1.6 * d; ctx.beginPath(); ctx.arc(X, Y, R + 2.5 * d, e.face - WARDEN.arc * 0.92, e.face + WARDEN.arc * 0.92); ctx.stroke();
+    const bx = X - Math.cos(e.face) * e.r * 0.45 * s, by = Y - Math.sin(e.face) * e.r * 0.45 * s; ctx.fillStyle = '#ffe2cc'; ctx.beginPath(); ctx.arc(bx, by, 3.6 * s, 0, TAU); ctx.fill();   // weak rear core
+  } else if (e.kind === 'stalker' && e.st === 'exposed') {
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.5 * d; ctx.setLineDash([3 * d, 4 * d]); ctx.beginPath(); ctx.arc(X, Y, (e.r + 8) * s, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  } else if (e.kind === 'titan' && e.pods) {
+    ctx.strokeStyle = 'rgba(255,46,99,0.28)'; ctx.lineWidth = 1.5 * d; ctx.setLineDash([2 * d, 6 * d]);
+    for (const p of e.pods) if (!p.dead) { ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(sx(p.x), sy(p.y)); ctx.stroke(); }
+    ctx.setLineDash([]);
+    const open = TITAN.pods - livePods(e); if (open) { ctx.strokeStyle = 'rgba(255,230,236,' + (0.35 + 0.2 * open) + ')'; ctx.lineWidth = 2 * d; ctx.beginPath(); ctx.arc(X, Y, e.r * 0.55 * s, 0, TAU); ctx.stroke(); }   // core shows through as pods break
+  }
+}
+
 /* ---------- combat: your weapons, Forge mounts, the Drone, Lab perks, damage to you ----------
    No homing anywhere: every shot flies straight where it was aimed. */
 let BUL = [], ZONES = [], BEAMS = [], LOBS = [], TRAIL = [];
@@ -2599,7 +2784,7 @@ let TOWERS = [], MAP_C = { x: 0, y: 0 }, TOWER_REACH = 700, DECK = null, HATCH_S
 function findTarget(x, y, range, mode, needLos, exclude) {
   let best = null, bv = 0;
   SH.query(x, y, range, (e) => {
-    if (e.dead || (exclude && exclude.has(e))) return;
+    if (e.dead || e.veiled || (exclude && exclude.has(e))) return;
     const d = Math.hypot(e.x - x, e.y - y);
     const v = mode === 'strongest' ? -e.hp : mode === 'weakest' ? e.hp : d;
     if (best && v >= bv) return;
@@ -2645,7 +2830,7 @@ function updateBullets(dt) {
     // swept hit test along this frame's movement
     const rad = b.wave ? b.w / 2 : b.r, qx = (ox + b.x) / 2, qy = (oy + b.y) / 2;
     SH.query(qx, qy, step / 2 + rad + 4, (e) => {
-      if (b.dead || e.dead) return;
+      if (b.dead || e.dead || e.veiled) return;
       if (b.grind) { if ((b.hitT.get(e) || 0) > b.t) return; } else if (b.hit && b.hit.has(e)) return;
       let d;
       if (b.wave) { // a flat line of light: test the enemy against the moving segment
@@ -2654,6 +2839,7 @@ function updateBullets(dt) {
       } else { d = segDist(ox, oy, b.x, b.y, e.x, e.y); if (d > e.r + rad) return; }
       onBoltHit(b, e);
     });
+    if (MINES.length && !b.dead) boltHitsMine(b, ox, oy, rad);
   }
   BUL = BUL.filter((b) => !b.dead);
 }
@@ -2990,9 +3176,23 @@ const SHAPES = {
   charger: { sil: center([[2.3, 0], [-1.5, -1.55], [-0.55, 0], [-1.5, 1.55]]), k: 2.0, ir: 0.75, rot: true },
   mender: { sil: plusPts(2, 0.72), k: 2, ir: 0.72, rot: false, det: [{ f: plusPts(0.85, 0.22), core: 0.75 }] },
   spitter: { sil: [[-1.55, -1.55], [1.55, -1.55], [1.55, 1.55], [-1.55, 1.55]], k: 1.9, ir: 1.55, rot: true, det: [{ s: [[-0.8, -0.8], [0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]], w: 0.42 }, { c: 0.36, core: 0.6 }] },
+  /* late-game types (2026-12-12) */
+  warden: { sil: reg(8, 2.4, 22.5), k: 2.4, ir: 2.0, rot: false, det: [{ s: reg(8, 1.4, 22.5), w: 0.32 }] },
+  sower: { sil: [0, 1, 2].flatMap((i) => [pol(2.6, -99 + 120 * i), pol(2.6, -81 + 120 * i), pol(0.95, -30 + 120 * i)]), k: 2.6, ir: 1.1, rot: false, det: [{ c: 0.36, core: 0.8 }] },
+  stalker: { sil: crescentPts(), k: 2.0, ir: 0.75, rot: true },   // simple: one clean crescent outline, no inner detail (like Chaser/Dodger)
+  titan: { sil: reg(10, 3.2, -90), k: 3.2, ir: 2.6, rot: false, det: [{ s: reg(10, 2.3, -90), w: 0.28 }, { s: reg(5, 1.3, -90), w: 0.42 }, { c: 0.52, core: 0.85 }] },
+  pod: { sil: reg(6, 2, 0), k: 2, ir: 1.5, rot: false, det: [{ c: 0.45, core: 0.7 }] },
+  shardcore: { sil: reg(5, 2, -90), k: 2, ir: 1.4, rot: false, det: [{ c: 0.5, core: 0.85 }] },
   boss: { sil: buildSpiky(reg(6, 3.1, -60), { 0: { r: 5, w: 0.56 }, 1: { r: 5, w: 0.56 }, 2: { r: 5, w: 0.56 }, 3: { r: 5, w: 0.56 }, 4: { r: 5, w: 0.56 }, 5: { r: 5, w: 0.56 } }), k: 3.4, ir: 1.35, rot: false,
     det: [{ s: reg(6, 2.15, -60), w: 0.42 }, { c: 0.8, core: 0.6 }] },
 };
+/* a crescent whose horns point forward (+x): outer circle R=2, inner circle r=1.65 offset +0.85 */
+function crescentPts() {
+  const R = 2, r = 1.65, d = 0.85, pts = [], tx = (R * R - r * r + d * d) / (2 * d), ty = Math.sqrt(Math.max(0, R * R - tx * tx)), ta = Math.atan2(ty, tx), ia = Math.atan2(ty, tx - d);
+  for (let i = 0; i <= 20; i++) { const t = ta + (Math.PI * 2 - 2 * ta) * i / 20; pts.push([R * Math.cos(t), R * Math.sin(t)]); }
+  for (let i = 1; i < 20; i++) { const t = Math.PI * 2 - ia - (Math.PI * 2 - 2 * ia) * i / 20; pts.push([d + r * Math.cos(t), r * Math.sin(t)]); }
+  const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length; return pts.map((p) => [p[0] - cx, p[1]]);
+}
 function plusPts(a, b) { return [[b, -a], [b, -b], [a, -b], [a, b], [b, b], [b, a], [-b, a], [-b, b], [-a, b], [-a, -b], [-b, -b], [-b, -a]]; }
 /* every Sovereign is unique: generated from its appearance number, wilder each time */
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -3124,6 +3324,7 @@ function glowDot(col, r) { // soft glow dot on black, for the max-blend glow lay
   dotCache.set(k, c); return c;
 }
 // enemy bullets only: own cached glow sprite, narrower and with an eased falloff (smoothstep curve, flat at 0 and at the edge so no ring)
+const EB_RED = '#ff2e4c'; // unified enemy-shot colour: red ring/streak, pale core, red glow
 const EB_GLOW_K = 0.55; // halo radius vs the original glowDot halo (v8: 0.65)
 const EB_GLOW_PEAK = 0.5; // v8: 0.75
 function enemyGlowDot(col, r) {
@@ -3152,13 +3353,13 @@ function renderGame(t) {
   const g = glowCtx; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, gw, gh); g.globalCompositeOperation = 'lighten';
   const phase = Math.floor(t * 6) % 4;
   for (const e of EN) {
-    if (!onScreen(e.x, e.y, e.r * 3 * V.s)) { e._vis = false; continue; } e._vis = true;
+    if (e.veiled || !onScreen(e.x, e.y, e.r * 3 * V.s)) { e._vis = false; continue; } e._vis = true;
     const sp = enemySprite(e, phase); e._sp = sp;
     const a = sprAngle(e); g.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(e.x) / 2, sy(e.y) / 2); g.drawImage(sp.g, -sp.gh, -sp.gh);
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
   for (const b of BUL) { if (!onScreen(b.x, b.y, 40)) continue; const r = (b.wave ? 10 * (1 + (b.gl || 0) * 0.6) : b.r * 3.2 + 3) * V.s / 2, d = glowDot(b.col, Math.max(4, r * 2)); g.drawImage(d, sx(b.x) / 2 - d.width / 2, sy(b.y) / 2 - d.height / 2); }
-  for (const b of EBUL) { if (!onScreen(b.x, b.y, 40)) continue; const d = enemyGlowDot(b.kind === 'spit' ? '#cfd8f0' : '#ffffff', Math.max(4, b.r * 3 * V.s * EB_GLOW_K)); g.drawImage(d, sx(b.x) / 2 - d.width / 2, sy(b.y) / 2 - d.height / 2); }
+  for (const b of EBUL) { if (!onScreen(b.x, b.y, 40)) continue; const d = enemyGlowDot(EB_RED, Math.max(4, b.r * 3 * V.s * EB_GLOW_K)); g.drawImage(d, sx(b.x) / 2 - d.width / 2, sy(b.y) / 2 - d.height / 2); }
   ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; ctx.drawImage(glowCv, 0, 0, gw, gh, 0, 0, gw * 2, gh * 2); ctx.globalCompositeOperation = 'source-over';
   // ----- trail, enemy bodies (bosses and mini bosses on top), shards -----
   drawTrail(ctx);
@@ -3168,6 +3369,7 @@ function renderGame(t) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (e.kind === 'mender') { ctx.strokeStyle = 'rgba(61,220,132,0.16)'; ctx.lineWidth = 1.5 * V.dpr; ctx.beginPath(); ctx.arc(sx(e.x), sy(e.y), 95 * V.s, 0, TAU); ctx.stroke(); }
     if (e.markT > 0) { ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.5 * V.dpr; ctx.setLineDash([4 * V.dpr, 4 * V.dpr]); ctx.beginPath(); ctx.arc(sx(e.x), sy(e.y), (e.r + 7) * V.s, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+    if (LATE_KINDS[e.kind]) drawLateOver(ctx, e);
     if (e.mini) drawMiniMarks(ctx, e);
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -3210,12 +3412,12 @@ function drawShots(ctx) {
     ctx.strokeStyle = b.col; ctx.lineWidth = Math.max(1.6 * V.dpr, w); ctx.beginPath(); ctx.moveTo(X - fx * len, Y - fy * len); ctx.lineTo(X, Y); ctx.stroke();
     if (b.rocket) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X, Y, 2.2 * V.s, 0, TAU); ctx.fill(); }
   }
-  drawBossFx(ctx);
-  for (const b of EBUL) {
+  drawBossFx(ctx); drawLate(ctx);
+  for (const b of EBUL) {   // every enemy shot is the same danger red (Chase 2026-12-12) so they read instantly in crowds
     if (!onScreen(b.x, b.y, 40)) continue; const X = sx(b.x), Y = sy(b.y), r = b.r * V.s;
-    if (b.kind === 'spit') { ctx.save(); ctx.translate(X, Y); ctx.rotate(b.t * 4); ctx.strokeStyle = b.col; ctx.lineWidth = 2 * V.dpr; ctx.fillStyle = 'rgba(170,182,214,0.25)'; ctx.fillRect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6); ctx.strokeRect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6); ctx.restore(); }
-    else if (b.kind === 'dart') { const s = Math.hypot(b.vx, b.vy) || 1, fx = b.vx / s, fy = b.vy / s, L = 11 * V.s; ctx.lineCap = 'round'; ctx.strokeStyle = b.col; ctx.lineWidth = r * 1.7; ctx.beginPath(); ctx.moveTo(X - fx * L, Y - fy * L); ctx.lineTo(X + fx * L * 0.35, Y + fy * L * 0.35); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = r * 0.7; ctx.stroke(); }
-    else { ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.arc(X, Y, r * 0.55, 0, TAU); ctx.fill(); ctx.strokeStyle = b.col; ctx.lineWidth = 2.2 * V.dpr; ctx.beginPath(); ctx.arc(X, Y, r, 0, TAU); ctx.stroke(); }
+    if (b.kind === 'spit') { ctx.save(); ctx.translate(X, Y); ctx.rotate(b.t * 4); ctx.strokeStyle = EB_RED; ctx.lineWidth = 2 * V.dpr; ctx.fillStyle = 'rgba(255,220,226,0.55)'; ctx.fillRect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6); ctx.strokeRect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6); ctx.restore(); }
+    else if (b.kind === 'dart') { const s = Math.hypot(b.vx, b.vy) || 1, fx = b.vx / s, fy = b.vy / s, L = 11 * V.s; ctx.lineCap = 'round'; ctx.strokeStyle = EB_RED; ctx.lineWidth = r * 1.7; ctx.beginPath(); ctx.moveTo(X - fx * L, Y - fy * L); ctx.lineTo(X + fx * L * 0.35, Y + fy * L * 0.35); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = r * 0.7; ctx.stroke(); }
+    else { ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.arc(X, Y, r * 0.55, 0, TAU); ctx.fill(); ctx.strokeStyle = EB_RED; ctx.lineWidth = 2.2 * V.dpr; ctx.beginPath(); ctx.arc(X, Y, r, 0, TAU); ctx.stroke(); }
   }
   ctx.lineCap = 'round';
   for (const m of BEAMS) {
