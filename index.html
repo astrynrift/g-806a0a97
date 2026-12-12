@@ -1714,7 +1714,7 @@ const CRAFT_TIERS = {
 const UPG = {
   // Weapon Bench
   dmg: { st: 'weapons', name: 'Damage', icon: 'burst', desc: "of each weapon's base damage", v: 0.04, mile: 25, fl: 0.001, u: 'pct', c: 30, g: 1.13 },
-  rate: { st: 'weapons', name: 'Fire Rate', icon: 'rate', desc: "of each weapon's base fire rate", v: 0.024, mile: 20, fl: 0.0008, u: 'pct', c: 45, g: 1.14 },
+  rate: { st: 'weapons', name: 'Fire Rate', icon: 'rate', desc: "of each weapon's base fire rate", v: 0.0216, mile: 20, fl: 0.00072, u: 'pct', c: 45, g: 1.14 },
   crit: { st: 'weapons', name: 'Crit Chance', icon: 'crit', desc: 'chance to crit', v: 0.02, mile: 15, fl: 0.001, u: 'pct', c: 90, g: 1.16 },
   critd: { st: 'weapons', name: 'Crit Damage', icon: 'critd', desc: 'crit damage (crits start at 2x)', v: 0.10, mile: 10, fl: 0.001, u: 'pct', c: 100, g: 1.16 },
   pierce: { st: 'weapons', name: 'Piercing', icon: 'pierce', desc: 'enemy each projectile passes through (and +1 Arc Coil jump)', v: 1, mile: 3, fl: 1, u: 'int', c: 150, g: 1.6 },
@@ -1770,7 +1770,7 @@ const LAB_MAX = 2;
 /* ---------- Vending: boosts, intermission only ---------- */
 const VEND = [
   { id: 'soda', name: 'Speed Soda', icon: 'bolt', price: 40, secs: 30, stat: 'speed', mul: 0.3, desc: '+30% speed for 30 s' },
-  { id: 'clar', name: 'Clarity Can', icon: 'rate', price: 50, secs: 30, stat: 'rate', mul: 0.3, desc: '+30% fire rate for 30 s' },
+  { id: 'clar', name: 'Clarity Can', icon: 'rate', price: 50, secs: 30, stat: 'rate', mul: 0.27, desc: '+27% fire rate for 30 s' },
   { id: 'vita', name: 'Vitality Bottle', icon: 'heart', price: 60, secs: 45, stat: 'maxHp', mul: 0.3, desc: '+30% max health for 45 s' },
   { id: 'bite', name: 'Big Bite', icon: 'burst', price: 60, secs: 20, stat: 'dmg', mul: 0.15, desc: '+15% damage for 20 s' },
 ];
@@ -1843,14 +1843,16 @@ function newRun() {
   GS.chestAt = 0;
 }
 function mkWeapon(id) { const w = { id, craft: null, ammo: 0, rl: 0, cd: 0, target: 'closest', shotN: 0, spin: 0, burstLeft: 0, sweepT: 0, overT: 0, regenAcc: 0, pulseN: 0 }; w.ammo = weaponDef(w).mag; return w; }
+const PLAYER_ATK_SPD = 0.9; // -10% player attack speed across weapons, crafts, mounts, and drone (2026-12-12); enemies untouched
 function weaponDef(w) {
-  const b = WEAPONS[w.id]; if (!w.craft) return b;
-  const d = Object.assign({}, b, CRAFTS[w.craft], { crafts: null }), tl = CRAFT_TIERS[w.craft], n = Math.min(5, w.tier || 0);
-  if (tl) for (let i = 0; i < n; i++) tl[i][1](d);
+  const b = WEAPONS[w.id];
+  const d = w.craft ? Object.assign({}, b, CRAFTS[w.craft], { crafts: null }) : Object.assign({}, b);
+  if (w.craft) { const tl = CRAFT_TIERS[w.craft], n = Math.min(5, w.tier || 0); if (tl) for (let i = 0; i < n; i++) tl[i][1](d); }
+  d.rate *= PLAYER_ATK_SPD;
   d.mag = Math.round(d.mag); return d;
 }
-function mountDef(m) { const b = MOUNTS[m.id]; return m.craft ? Object.assign({}, b, CRAFTS[m.craft], { crafts: null }) : b; }
-function droneDef(d) { return d.craft ? Object.assign({}, DRONE, CRAFTS[d.craft]) : DRONE; }
+function mountDef(m) { const b = MOUNTS[m.id], d = m.craft ? Object.assign({}, b, CRAFTS[m.craft], { crafts: null }) : Object.assign({}, b); d.rate *= PLAYER_ATK_SPD; return d; }
+function droneDef(d) { const o = d.craft ? Object.assign({}, DRONE, CRAFTS[d.craft]) : Object.assign({}, DRONE); o.rate *= PLAYER_ATK_SPD; return o; }
 const L = (id) => GS.lv[id] || 0;
 const up = (id) => levelTotal(UPG[id], L(id));
 
