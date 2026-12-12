@@ -3701,7 +3701,7 @@ function bodyHtml(st) {
 function sigOf(st) { // re-render the menu when something it shows changes
   if (!st) return ''; const k = st.key;
   const tick = (k === 'treasury' || k === 'portal' || k === 'hatch' || k === 'vending' || k === 'ammo') ? Math.ceil(GS.t) : 0;
-  return k + '|' + tick + '|' + GS.phase + '|' + GS.vendLock + '|' + GS.weapons.map((w) => w.id + w.craft + (w.tier || 0) + w.target + (k === 'ammo' ? w.ammo + ':' + (w.rl > 0) : '')).join() + '|' + GS.mounts.map((m) => m && m.id + m.craft).join() + '|' + (GS.drone && GS.drone.craft) + '|' + GS.perks.join() + '|' + SAVE.cores + "|" + waveArmour(GS.wave);
+  return k + '|' + tick + '|' + GS.phase + '|' + GS.vendLock + '|' + GS.weapons.map((w) => w.id + w.craft + (w.tier || 0) + w.target + (k === 'ammo' ? w.ammo + ':' + (w.rl > 0) : '')).join() + '|' + GS.mounts.map((m) => m && m.id + m.craft).join() + '|' + (GS.drone && GS.drone.craft) + '|' + GS.perks.join() + '|' + GS.cores + "|" + waveArmour(GS.wave);
 }
 function renderPop() {
   const st = UI.st; if (!st) return; const c = st.cfg, body = popEl.querySelector('.body'), top = body ? body.scrollTop : 0;
