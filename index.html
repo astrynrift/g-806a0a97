@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -201,6 +200,11 @@ body:has(#pop.on) #ammo{opacity:0}
 /* v46 cutscenes: HUD steps aside while a cinematic plays */
 #hud,#wavebox,#bossbar,#tr,#ammo,#joy,#toast,#big,#hint{transition:opacity .25s}
 #app.cs #hud,#app.cs #wavebox,#app.cs #bossbar,#app.cs #tr,#app.cs #ammo,#app.cs #joy,#app.cs #toast,#app.cs #big,#app.cs #hint{opacity:0!important;pointer-events:none!important}
+/* v51: last-3-seconds countdown: bigger crisp number with a scale-pop that settles and an ice-blue glow pulse; two identical keyframes alternate so each tick restarts it */
+#waveTxt.cd{font-size:calc(var(--fs)*1.5);color:#ffffff;transform-origin:50% 55%;will-change:transform}
+#waveTxt.cd.a{animation:cdPopA .62s cubic-bezier(.2,.9,.25,1) both}#waveTxt.cd.b{animation:cdPopB .62s cubic-bezier(.2,.9,.25,1) both}
+@keyframes cdPopA{0%{transform:scale(1.35);opacity:.35;text-shadow:0 0 18px rgba(142,166,232,.95),0 0 4px #fff}45%{opacity:1}100%{transform:scale(1);opacity:1;text-shadow:0 0 8px rgba(142,166,232,.55),0 1px 6px #000}}
+@keyframes cdPopB{0%{transform:scale(1.35);opacity:.35;text-shadow:0 0 18px rgba(142,166,232,.95),0 0 4px #fff}45%{opacity:1}100%{transform:scale(1);opacity:1;text-shadow:0 0 8px rgba(142,166,232,.55),0 1px 6px #000}}
 
 </style>
 </head>
@@ -1574,7 +1578,7 @@ function drawPlayer(ctx) {
    never below `floor` (0.1% for percentages, 1 for whole numbers, 0.1 for fractional units).
    World units: the player circle has radius 14.
    ===================================================================================== */
-const START_SHARDS = 600, INTERMISSION = 3, FIRST_PREP = 15;
+const START_SHARDS = 600, INTERMISSION = 5, FIRST_PREP = 15;
 /* Interest (Chase 2026-12-09): paid once when a wave is cleared, as rate x min(held Shards, heldCap(wave)).
    rate = the Interest upgrade total (+1% of held per level to Lv 10, diminishing after). Kills are not affected (Golden Touch covers per-kill Shards).
    heldCap grows with the wave (~2.5 waves' worth of kill income), so Lv 10 Interest adds about 20-30% on top of a wave's kill income when holding a lot. */
@@ -1662,9 +1666,10 @@ const CRAFTS = {
   splitthud: { from: 'thud', name: 'Split Thud', price: 500, desc: 'Breaks into 3 on impact, 52 each', dmg: 52, splitThud: 3 },
   quickthud: { from: 'thud', name: 'Quick Thud', price: 480, desc: 'Every 2.5 s for 120 damage', dmg: 120, rate: 0.4 },
   craterthud: { from: 'thud', name: 'Crater Thud', price: 480, desc: '200 damage and a slowing crater', dmg: 200, crater: true },
-  twindrone: { from: 'drone', name: 'Twin Drone', price: 450, desc: 'Two drones, 3 damage each', dmg: 3, twin: true },
-  guarddrone: { from: 'drone', name: 'Guard Drone', price: 450, desc: 'Stays close, only guards you, 9 damage', dmg: 9, guard: true, range: RANGE.shortmed },
-  heavydrone: { from: 'drone', name: 'Heavy Drone', price: 450, desc: 'Slower shots, 10 damage', dmg: 10, rate: 1.5, size: 1.5 },
+  // v51 (Chase): Drone crafts redone in the clean drone style. Straight shots only (no homing, no knockback, no bouncing)
+  twindrone: { from: 'drone', name: 'Twin Interceptors', price: 450, desc: 'Two swept-wing drones flank you on both sides and fire together, 3 damage each', dmg: 3, twin: true, model: 'wing', col: '#7fe3ff' },
+  guarddrone: { from: 'drone', name: 'Aegis Drone', price: 450, desc: 'A tri-rotor guard that hovers tight beside you and only shoots what comes close, 9 damage', dmg: 9, guard: true, range: RANGE.shortmed, model: 'tri', col: '#a8b8ff' },
+  heavydrone: { from: 'drone', name: 'Vanguard Drone', price: 450, desc: 'A heavy coaxial-rotor drone: slower twin-barrel volleys, 6 damage per barrel, with a visible recoil kick', dmg: 6, rate: 1.5, size: 1.5, model: 'heavy', col: '#ffc48a' },
 };
 /* Forge mounts: reach is in "tower reach" (watchtower to map centre) */
 const MOUNTS = {
@@ -1675,7 +1680,7 @@ const MOUNTS = {
   cinder: { name: 'Cinder Spray', icon: 'flame', price: 320, desc: 'Sets enemies burning, 4 x 5/s', type: 'cinder', dmg: 4, rate: 5, reach: 1.1, cone: 0.3, burn: 2, col: '#ff8a4a', crafts: ['longcinder', 'hotcinder', 'cindercloud'] },
   thud: { name: 'Thud Mortar', icon: 'thud', price: 380, desc: 'One heavy slug every 4 s, 120 damage', type: 'thud', dmg: 120, rate: 0.25, reach: 1.8, col: '#e7d4ff', crafts: ['splitthud', 'quickthud', 'craterthud'] },
 };
-const DRONE = { name: 'Drone', icon: 'drone', price: 350, desc: 'Follows you and fires quick Motes, 4 dmg at 3/s', dmg: 4, rate: 3, range: RANGE.med, crafts: ['twindrone', 'guarddrone', 'heavydrone'] };
+const DRONE = { name: 'Drone', icon: 'drone', price: 350, desc: 'A quad-rotor drone that hovers at your side and fires quick straight shots, 4 dmg at 3/s', dmg: 4, rate: 3, range: RANGE.med, model: 'quad', col: '#bfe8ff', crafts: ['twindrone', 'guarddrone', 'heavydrone'] };
 const MOUNT_ARMOUR_BONUS = 0.5;   // Forge mounts: +50% damage per +100% enemy armour (was +40% per plate tier), so mounts keep pace with the armour ramp
 /* ---------- craft tiers (Chase 2026-12-09): 5 per weapon craft, bought per run at the Crafting station, applied in order ---------- */
 const TIER_COSTS = [600, 1500, 3500, 8000, 18000];
@@ -1946,15 +1951,45 @@ function newRun() {
 function mkWeapon(id) { const w = { id, craft: null, ammo: 0, rl: 0, cd: 0, target: 'closest', shotN: 0, spin: 0, burstLeft: 0, sweepT: 0, overT: 0, regenAcc: 0, pulseN: 0 }; w.ammo = weaponDef(w).mag; return w; }
 const PLAYER_ATK_SPD = 0.9; // -10% player attack speed across weapons, crafts, mounts, and drone (2026-12-12); enemies untouched
 const RELOAD_MUL = 1.25; // v47 (Chase): every personal weapon and craft reloads 25% slower
+/* ---------- tiers for everything (v51, Chase 2026-12-13): every base weapon, every weapon craft, the Drone and every Drone craft has 5 tiers ---------- */
+const _dmx = (k) => (d) => { for (const f of ['dmg', 'burst', 'pool', 'pulse', 'blastDmg', 'shardDmg', 'burnDps']) if (typeof d[f] === 'number') d[f] *= k; if (d.trail && d.trail.dps) d.trail = Object.assign({}, d.trail, { dps: d.trail.dps * k }); };
+const _sc = (f, k) => (d) => { if (typeof d[f] === 'number') d[f] *= k; };
+/* each base weapon's signature stat: what its 3rd tier grows */
+const TIER_SIG = {
+  blaster: ['spd', 1.25, 'Shots fly 25% faster'], spread: ['arc', 1.15, 'Spread fans 15% wider'], rapid: ['size', 1.25, 'Shots are 25% bigger'], sniper: ['spd', 1.3, 'Shots fly 30% faster'],
+  rocket: ['blast', 1.25, 'Blast radius +25%'], wave: ['w1', 1.25, 'The wave grows 25% wider'], flame: ['cone', 1.2, 'Flame cone 20% wider'], pellet: ['range', 1.2, 'Pellets reach 20% farther'],
+  frost: ['slowT', 1.4, 'Chill lasts 40% longer'], arc: ['jumpR', 1.25, 'Arc jumps 25% farther'], focusbeam: ['bw', 1.25, 'The beam is 25% thicker'], returndisc: ['spd', 1.2, 'Discs fly 20% faster'],
+  slashblade: ['arc', 1.15, 'Slash arc 15% wider'], lobmortar: ['blast', 1.25, 'Blast radius +25%'], tripwire: ['life', 1.4, 'Wires last 40% longer'], orbitalring: ['range', 1.2, 'Reach +20%'],
+  chargerail: ['len', 1.2, 'The rail reaches 20% farther'], twinscythe: ['spd', 1.2, 'Scythes fly 20% faster'], acidlob: ['plife', 1.4, 'Acid pools last 40% longer'], needlewhip: ['range', 1.2, 'The whip reaches 20% farther'],
+  pulselance: ['pr', 1.25, 'Pulses are 25% wider'], crossprism: ['armLen', 1.2, 'Prism arms 20% longer'], riftslash: ['range', 1.2, 'Rifts open 20% farther out'], mirrorshot: ['spd', 1.2, 'Shots fly 20% faster'],
+  scattermines: ['blast', 1.25, 'Mine blasts +25% radius'], haloring: ['range', 1.2, 'Halos reach 20% farther'], flarestar: ['sparkR', 1.25, 'Sparks reach 25% farther'], siphonlash: ['siphon', 1.3, 'Siphons 30% more'],
+  spikedrop: ['life', 1.4, 'Spikes last 40% longer'], surgedet: ['blast', 1.25, 'Blast radius +25%'], drone: ['range', 1.2, 'Targets from 20% farther away'],
+};
+function autoTiers(base, craft) {
+  const sg = TIER_SIG[base] || ['range', 1.2, 'Reach +20%'], sig = [sg[2], _sc(sg[0], sg[1])];
+  if (base === 'drone') return craft
+    ? [['+15% damage', _dmx(1.15)], ['+15% fire rate', _rt(1.15)], sig, ['+20% fire rate', _rt(1.2)], ['Overdrive: +30% damage and shots pierce 1 enemy', (d) => { _dmx(1.3)(d); d.pierce = (d.pierce || 0) + 1; }]]
+    : [['+10% damage', _dmx(1.1)], ['+10% fire rate', _rt(1.1)], sig, ['+15% fire rate', _rt(1.15)], ['+20% damage', _dmx(1.2)]];
+  const mr = ['+25% magazine and 20% faster reload', (d) => { if (d.mag) d.mag *= 1.25; if (d.reload) d.reload *= 0.8; }];
+  return craft
+    ? [['+15% damage', _dmx(1.15)], ['+15% fire rate', _rt(1.15)], sig, mr, ['+30% damage', _dmx(1.3)]]
+    : [['+10% damage', _dmx(1.1)], ['+10% fire rate', _rt(1.1)], sig, mr, ['+20% damage', _dmx(1.2)]];
+}
+const BASE_TIERS = {};
+for (const id in WEAPONS) { BASE_TIERS[id] = autoTiers(id, false); for (const c of WEAPONS[id].crafts || []) if (!CRAFT_TIERS[c] || CRAFT_TIERS[c].length < 5) CRAFT_TIERS[c] = autoTiers(id, true); }
+BASE_TIERS.drone = autoTiers('drone', false);
+for (const c of DRONE.crafts) if (!CRAFT_TIERS[c]) CRAFT_TIERS[c] = autoTiers('drone', true);
+function applyTiers(d, list, n) { if (list) for (let i = 0; i < Math.min(5, n || 0); i++) list[i][1](d); }
 function weaponDef(w) {
   const b = WEAPONS[w.id];
   const d = w.craft ? Object.assign({}, b, CRAFTS[w.craft], { crafts: null }) : Object.assign({}, b);
-  if (w.craft) { const tl = CRAFT_TIERS[w.craft], n = Math.min(5, w.tier || 0); if (tl) for (let i = 0; i < n; i++) tl[i][1](d); }
+  applyTiers(d, BASE_TIERS[w.id], w.btier);
+  if (w.craft) applyTiers(d, CRAFT_TIERS[w.craft], w.tier);
   d.rate *= PLAYER_ATK_SPD; if (d.reload) d.reload *= RELOAD_MUL;
   d.mag = Math.round(d.mag); return d;
 }
 function mountDef(m) { const b = MOUNTS[m.id], d = m.craft ? Object.assign({}, b, CRAFTS[m.craft], { crafts: null }) : Object.assign({}, b); d.rate *= PLAYER_ATK_SPD; return d; }
-function droneDef(d) { const o = d.craft ? Object.assign({}, DRONE, CRAFTS[d.craft]) : Object.assign({}, DRONE); o.rate *= PLAYER_ATK_SPD; return o; }
+function droneDef(d) { const o = d.craft ? Object.assign({}, DRONE, CRAFTS[d.craft]) : Object.assign({}, DRONE); applyTiers(o, BASE_TIERS.drone, d.btier); if (d.craft) applyTiers(o, CRAFT_TIERS[d.craft], d.tier); o.rate *= PLAYER_ATK_SPD; return o; }
 const L = (id) => GS.lv[id] || 0;
 const up = (id) => levelTotal(UPG[id], L(id));
 
@@ -3200,14 +3235,44 @@ function updateTimers(dt) { for (const g of GT) { g.t -= dt; if (g.t <= 0) { g.d
 /* ---------- the Drone ---------- */
 function updateDrone(dt) {
   const D = GS.drone; if (!D) return; const d = droneDef(D), n = d.twin ? 2 : 1;
-  if (!D.bots || D.bots.length !== n) D.bots = Array.from({ length: n }, (_, i) => ({ x: P.x + 20, y: P.y, cd: i * 0.15 }));
-  const range = d.range, leash = range * 2, sc = mountScale();
+  if (!D.bots || D.bots.length !== n) D.bots = Array.from({ length: n }, (_, i) => ({ x: P.x + (i ? -24 : 24), y: P.y - 20, vx: 0, vy: 0, cd: i * 0.15, ang: -Math.PI / 2, bank: 0, pitch: 0, kick: 0, ph: Math.random() * TAU, spin: 0, vant: 0, vx0: 0, vy0: 0 }));
+  const range = d.range, leash = range * 1.8, sc = mountScale(), heavy = d.model === 'heavy';
+  /* spring-damper flight: stiffness/damping per chassis give each drone its own personality (light wings dart, heavy hauls, guard hugs you) */
+  const K = d.guard ? 26 : heavy ? 9 : d.twin ? 20 : 14, C = d.guard ? 9 : heavy ? 5.2 : d.twin ? 7 : 6.2, VMAX = heavy ? 300 : d.twin ? 520 : 420;
   D.bots.forEach((b, i) => {
-    const home = { x: P.x + Math.cos(GS.t * 1.4 + i * Math.PI) * 30, y: P.y - 26 + Math.sin(GS.t * 1.4 + i * Math.PI) * 12 };
-    let tgt = findTarget(P.x, P.y, d.guard ? range : range, 'closest', false), goal = home;
-    if (!tgt && !d.guard) { const far = findTarget(P.x, P.y, leash, 'closest', false); if (far) { tgt = Math.hypot(far.x - b.x, far.y - b.y) < range ? far : null; const a = Math.atan2(far.y - P.y, far.x - P.x); goal = { x: far.x - Math.cos(a) * range * 0.6, y: far.y - Math.sin(a) * range * 0.6 }; if (Math.hypot(goal.x - P.x, goal.y - P.y) > leash) goal = home; } }
-    const k = 1 - Math.exp(-dt * 5); b.x += (goal.x - b.x) * k; b.y += (goal.y - b.y) * k;
-    b.cd -= dt; if (tgt && b.cd <= 0 && Math.hypot(tgt.x - b.x, tgt.y - b.y) <= range * 1.05) { b.cd = 1 / d.rate; const a = Math.atan2(tgt.y - b.y, tgt.x - b.x); bolt({ x: b.x, y: b.y, a, spd: 608, dmg: d.dmg * sc, range: range * 1.1, r: 2.6 * (d.size || 1), col: '#d9f2ff', ghost: true, scale: sc }); }
+    if (b.vx === undefined) Object.assign(b, { vx: 0, vy: 0, ang: -Math.PI / 2, bank: 0, pitch: 0, kick: 0, ph: Math.random() * TAU, spin: 0, vant: 0 });
+    const side = n === 2 ? (i ? -1 : 1) : 1, idleT = GS.t * 0.9 + b.ph;
+    /* idle: a slow micro figure-8 at the shoulder */
+    let home = d.guard ? { x: P.x + Math.cos(idleT * 1.3) * 22, y: P.y - 20 + Math.sin(idleT * 2.6) * 6 }
+      : { x: P.x + side * (30 + Math.sin(idleT) * 6), y: P.y - 24 + Math.sin(idleT * 2) * 5 };
+    let tgt = findTarget(P.x, P.y, range, 'closest', false), goal = home;
+    if (!d.guard) {
+      const far = tgt || findTarget(P.x, P.y, leash, 'closest', false);
+      if (far) { // flank: hold a vantage point offset to the side of the enemy line, re-picked every couple of seconds
+        b.vant -= dt; if (b.vant <= 0) { b.vant = 1.6 + Math.random(); b.flank = (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.35); }
+        const a = Math.atan2(far.y - P.y, far.x - P.x) + side * (b.flank || 0.5), dist = Math.min(range * 0.55, Math.hypot(far.x - P.x, far.y - P.y) * 0.5);
+        goal = { x: P.x + Math.cos(a) * dist, y: P.y + Math.sin(a) * dist };
+        if (!tgt && Math.hypot(far.x - b.x, far.y - b.y) < range) tgt = far;
+      }
+    }
+    const ax = (goal.x - b.x) * K - b.vx * C, ay = (goal.y - b.y) * K - b.vy * C;
+    b.vx += ax * dt; b.vy += ay * dt; const sp = Math.hypot(b.vx, b.vy); if (sp > VMAX) { b.vx *= VMAX / sp; b.vy *= VMAX / sp; }
+    b.vx *= Math.exp(-dt * 0.8); b.vy *= Math.exp(-dt * 0.8); // air drag
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    if (Math.hypot(b.x - P.x, b.y - P.y) > leash * 1.4) { b.x = P.x + side * 30; b.y = P.y - 24; b.vx = b.vy = 0; } // fell far behind (portal/deck)
+    /* bank into lateral acceleration, pitch into forward speed: both eased */
+    const fa = tgt ? Math.atan2(tgt.y - b.y, tgt.x - b.x) : sp > 30 ? Math.atan2(b.vy, b.vx) : b.ang;
+    let da = Math.atan2(Math.sin(fa - b.ang), Math.cos(fa - b.ang)); b.ang += da * (1 - Math.exp(-dt * (heavy ? 6 : 10)));
+    const lat = (-Math.sin(b.ang) * ax + Math.cos(b.ang) * ay) / 900, fwd = (Math.cos(b.ang) * b.vx + Math.sin(b.ang) * b.vy) / VMAX;
+    b.bank += (clamp(lat, -0.45, 0.45) - b.bank) * (1 - Math.exp(-dt * 8)); b.pitch += (clamp(fwd, -0.4, 0.4) - b.pitch) * (1 - Math.exp(-dt * 6));
+    b.kick *= Math.exp(-dt * 14); b.spin += dt * (38 + sp * 0.06);
+    b.cd -= dt;
+    if (tgt && b.cd <= 0 && Math.hypot(tgt.x - b.x, tgt.y - b.y) <= range * 1.05 && Math.abs(da) < 0.5) {
+      b.cd = 1 / d.rate; const a = Math.atan2(tgt.y - b.y, tgt.x - b.x), r = 2.6 * (d.size || 1);
+      const fire = (o) => bolt({ x: b.x + Math.cos(a) * 9 - Math.sin(a) * o, y: b.y + Math.sin(a) * 9 + Math.cos(a) * o, a, spd: heavy ? 520 : 640, dmg: d.dmg * sc * (d.pierce ? 1 : 1), range: range * 1.1, r, col: d.col || '#d9f2ff', ghost: true, scale: sc, pierce: d.pierce || 0 });
+      if (heavy) { fire(-3); fire(3); } else fire(0);
+      b.kick = heavy ? 1 : 0.55; b.vx -= Math.cos(a) * (heavy ? 70 : 28); b.vy -= Math.sin(a) * (heavy ? 70 : 28); // recoil pushes the airframe back, spring settles it
+    }
     if (b.cd < 0) b.cd = 0;
   });
 }
@@ -3947,10 +4012,51 @@ function drawMounts(ctx, t) {
     ctx.save(); ctx.translate(X, Y); ctx.fillStyle = 'rgba(20,24,40,0.9)'; ctx.strokeStyle = d.col; ctx.lineWidth = 2.2 * V.dpr; ctx.shadowColor = d.col; ctx.shadowBlur = 12 * V.dpr;
     ctx.beginPath(); ctx.arc(0, 0, 16 * V.s, 0, TAU); ctx.fill(); ctx.stroke(); ctx.rotate(a); ctx.lineCap = 'round'; ctx.lineWidth = 5 * V.s; ctx.beginPath(); ctx.moveTo(4 * V.s, 0); ctx.lineTo(26 * V.s, 0); ctx.stroke(); ctx.restore(); });
 }
+/* drone airframes (v51): compact dark chassis with an ice-blue outline, slim rotor arms, spinning rotor discs, a forward sensor lens, hover bob + ground shadow */
+function droneRotor(ctx, x, y, r, spin, col) {
+  ctx.fillStyle = 'rgba(190,230,255,0.10)'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(214,240,255,0.55)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = 'rgba(235,248,255,0.85)'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+  for (let k = 0; k < 2; k++) { const q = spin + k * Math.PI; ctx.beginPath(); ctx.moveTo(x + Math.cos(q) * r * 0.9, y + Math.sin(q) * r * 0.9); ctx.lineTo(x - Math.cos(q) * r * 0.9, y - Math.sin(q) * r * 0.9); ctx.stroke(); }
+  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, 1.4, 0, TAU); ctx.fill();
+}
+function drawDroneBody(ctx, m, col, spin, kick) {
+  const DARK = '#0e1526', LINE = '#9fd8ff'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const arm = (ax, ay, w) => { ctx.strokeStyle = LINE; ctx.lineWidth = w + 1.6; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(ax, ay); ctx.stroke(); ctx.strokeStyle = DARK; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(ax, ay); ctx.stroke(); };
+  const hull = (path) => { ctx.beginPath(); path(); ctx.closePath(); ctx.fillStyle = DARK; ctx.fill(); ctx.strokeStyle = LINE; ctx.lineWidth = 1.4; ctx.stroke(); };
+  const lens = (x, r) => { ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 6 * V.dpr; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, 0, r, 0, TAU); ctx.fill(); ctx.restore(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x + r * 0.3, -r * 0.3, r * 0.35, 0, TAU); ctx.fill(); };
+  ctx.translate(-kick * 2.5, 0);
+  if (m === 'wing') { // swept-wing interceptor: delta hull, two ducted rotors in the wings
+    hull(() => { ctx.moveTo(10, 0); ctx.lineTo(-6, -9); ctx.lineTo(-3.5, -2.5); ctx.lineTo(-7, 0); ctx.lineTo(-3.5, 2.5); ctx.lineTo(-6, 9); });
+    droneRotor(ctx, -3, -6.5, 3.6, spin, col); droneRotor(ctx, -3, 6.5, 3.6, -spin, col);
+    ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-5, -7); ctx.lineTo(2, -2.6); ctx.moveTo(-5, 7); ctx.lineTo(2, 2.6); ctx.stroke(); lens(5, 1.7);
+  } else if (m === 'tri') { // tri-rotor guard: rounded triangle shell with a shield arc in front
+    for (const q of [0, 2.094, -2.094]) arm(Math.cos(q + Math.PI) * 10, Math.sin(q + Math.PI) * 10, 2);
+    for (const q of [0, 2.094, -2.094]) droneRotor(ctx, Math.cos(q + Math.PI) * 10, Math.sin(q + Math.PI) * 10, 4.4, q ? spin : -spin, col);
+    hull(() => { ctx.arc(0, 0, 5.2, 0, TAU); });
+    ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(0, 0, 8, -0.75, 0.75); ctx.stroke(); lens(2.4, 1.8);
+  } else if (m === 'heavy') { // coaxial heavy: one big stacked rotor over an armoured body, twin barrels
+    ctx.strokeStyle = LINE; ctx.lineWidth = 1; ctx.fillStyle = DARK; for (const o of [-3, 3]) { ctx.beginPath(); ctx.roundRect(3, o - 1.2, 9, 2.4, 1.2); ctx.fill(); ctx.stroke(); }
+    hull(() => { ctx.roundRect(-7, -6.5, 13, 13, 4); });
+    ctx.fillStyle = col; ctx.globalAlpha = 0.85; ctx.fillRect(-5, -6.5, 1.6, 13); ctx.globalAlpha = 1;
+    droneRotor(ctx, -1, 0, 9.5, spin, col); droneRotor(ctx, -1, 0, 7.5, -spin * 1.2, col); lens(4.2, 1.6);
+  } else { // quad X-frame
+    for (const q of [0.785, 2.356, -0.785, -2.356]) arm(Math.cos(q) * 10, Math.sin(q) * 10, 1.8);
+    for (const q of [0.785, 2.356, -0.785, -2.356]) droneRotor(ctx, Math.cos(q) * 10, Math.sin(q) * 10, 4.6, q > 0 ? spin : -spin, col);
+    hull(() => { ctx.roundRect(-5.5, -4, 11, 8, 3); });
+    ctx.fillStyle = col; ctx.globalAlpha = 0.8; ctx.fillRect(-3.5, -4, 1.4, 8); ctx.globalAlpha = 1; lens(3.6, 1.7);
+  }
+}
 function drawDrone(ctx) {
-  const D = GS.drone; if (!D || !D.bots) return;
-  for (const b of D.bots) { const X = sx(b.x), Y = sy(b.y), r = 6 * V.s * (droneDef(D).size || 1); ctx.save(); ctx.shadowColor = '#bfe8ff'; ctx.shadowBlur = 10 * V.dpr; ctx.strokeStyle = '#d9f2ff'; ctx.lineWidth = 2 * V.dpr; ctx.fillStyle = 'rgba(190,230,255,0.2)';
-    ctx.beginPath(); ctx.moveTo(X, Y - r); ctx.lineTo(X + r, Y); ctx.lineTo(X, Y + r); ctx.lineTo(X - r, Y); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
+  const D = GS.drone; if (!D || !D.bots) return; const d = droneDef(D), m = d.model || 'quad', col = d.col || '#bfe8ff', sz = (m === 'heavy' ? 1.45 : 1.3) * V.s;
+  for (const b of D.bots) {
+    const alt = 12 + Math.sin(GS.t * 2.6 + (b.ph || 0)) * 1.6, X = sx(b.x), Y = sy(b.y);
+    // ground shadow: drifts with the bank, shrinks and fades as the drone rises
+    ctx.save(); ctx.globalAlpha = 0.28 - (alt - 12) * 0.02; ctx.fillStyle = '#02040a'; ctx.beginPath(); ctx.ellipse(X + (b.bank || 0) * 6 * sz, Y + alt * 0.35 * sz, 10 * sz * (1 - (alt - 12) * 0.015), 4.2 * sz, 0, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 0.18; ctx.strokeStyle = '#9fd8ff'; ctx.lineWidth = 1 * V.dpr; ctx.beginPath(); ctx.ellipse(X, Y + alt * 0.35 * sz, 13 * sz, 5.2 * sz, 0, 0, TAU); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.translate(X, Y - alt * 0.55 * sz); ctx.rotate(b.ang || 0); ctx.scale(sz * (1 - Math.abs(b.pitch || 0) * 0.18), sz * (1 - Math.abs(b.bank || 0) * 0.35));
+    drawDroneBody(ctx, m, col, b.spin || GS.t * 40, b.kick || 0); ctx.restore();
+  }
 }
 function drawTrail(ctx) {
   if (TRAIL.length < 2) return; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -4676,7 +4782,7 @@ const ST_CFG = {
   tbl_weapon: { key: 'weapons', title: 'Weapon Bench', sub: 'Your weapons and how hard they hit', color: '#ffb36b', icon: 'burst' },
   tbl_armour: { key: 'armour', title: 'Armoury', sub: 'Health, defense and a shield', color: '#8ea6e8', icon: 'shield' },
   tbl_ammo: { key: 'ammo', title: 'Ammo Station', sub: 'How much you can shoot', color: '#ffd23f', icon: 'ammo' },
-  tbl_forge: { key: 'forge', title: 'Forge', sub: 'Watchtower mounts and a Drone', color: '#ff5a4a', icon: 'flame' },
+  tbl_forge: { key: 'forge', title: 'Forge', sub: 'Your combat Drone', color: '#ff5a4a', icon: 'flame' },
   tbl_holo: { key: 'research', title: 'Research', sub: 'Paid in Cores. Lasts this run', color: '#22d3ee', icon: 'atom' },
   tbl_lab: { key: 'lab', title: 'Laboratory', sub: 'Wild perks. Pick 2 per run', color: '#3ddc84', icon: 'flask' },
   tbl_assembly: { key: 'crafting', title: 'Crafting', sub: 'Turn a weapon into something new. One way', color: '#ffedb3', icon: 'gear' },
@@ -4730,7 +4836,8 @@ const resUnlocked = (it) => it.idx === 0 || resLv(it.list[it.idx - 1].id) > 0;
 function buyWeapon(id) { const d = WEAPONS[id]; if (GS.weapons.length >= GS.stats.slots || GS.weapons.some((w) => w.id === id) || !canPay(d.price)) return false; pay(d.price, 'w_' + id); GS.weapons.push(mkWeapon(id)); return true; }
 function sellWeapon(id) { const i = GS.weapons.findIndex((w) => w.id === id); if (i < 0 || GS.weapons.length <= 1) return false; earnRefund('w_' + id); GS.weapons.splice(i, 1); return true; }
 function earnRefund(key) { const n = Math.floor((GS.spent[key] || 0) * GS.stats.refund); GS.shards += n; delete GS.spent[key]; toast('Sold for ' + fmtN(n) + ' Shards'); }
-function buyMount(id) { const slot = GS.mounts.indexOf(null), d = MOUNTS[id]; if (slot < 0 || GS.mounts.some((m) => m && m.id === id) || !canPay(d.price)) return false; pay(d.price, 'm_' + id); GS.mounts[slot] = { id, craft: null, cd: 0 }; return true; }
+function buyMount(id) { return false; /* v51 (Chase): Forge mounts removed, Drone only */ }
+function buyMountOld(id) { const slot = GS.mounts.indexOf(null), d = MOUNTS[id]; if (slot < 0 || GS.mounts.some((m) => m && m.id === id) || !canPay(d.price)) return false; pay(d.price, 'm_' + id); GS.mounts[slot] = { id, craft: null, cd: 0 }; return true; }
 function sellMount(id) { const i = GS.mounts.findIndex((m) => m && m.id === id); if (i < 0) return false; earnRefund('m_' + id); GS.mounts[i] = null; return true; }
 function buyDrone() { if (GS.drone || !canPay(DRONE.price)) return false; pay(DRONE.price, 'drone'); GS.drone = { craft: null }; return true; }
 function sellDrone() { if (!GS.drone) return false; earnRefund('drone'); GS.drone = null; return true; }
@@ -4743,6 +4850,8 @@ function craftItem(cid) {
 }
 function buyPerk(id) { const p = LAB.find((x) => x.id === id); if (hasPerk(id) || GS.perks.length >= LAB_MAX || !canPay(p.price)) return false; pay(p.price); GS.perks.push(id); return true; }
 function buyCraftTier(wid) { const w = GS.weapons.find((x) => x.id === wid); if (!w || !w.craft || !CRAFT_TIERS[w.craft]) return false; const t = w.tier || 0; if (t >= 5 || !canPay(TIER_COSTS[t])) return false; pay(TIER_COSTS[t], 'w_' + wid); w.tier = t + 1; w.ammo = Math.min(magOf(weaponDef(w)), w.ammo); return true; }
+function buyBaseTier(wid) { const w = GS.weapons.find((x) => x.id === wid); if (!w) return false; const t = w.btier || 0; if (t >= 5 || !canPay(TIER_COSTS[t])) return false; pay(TIER_COSTS[t], 'w_' + wid); w.btier = t + 1; w.ammo = Math.min(magOf(weaponDef(w)), w.ammo); return true; }
+function buyDroneTier(kind) { const D = GS.drone; if (!D) return false; const f = kind === 'craft' ? 'tier' : 'btier'; if (f === 'tier' && !D.craft) return false; const t = D[f] || 0; if (t >= 5 || !canPay(TIER_COSTS[t])) return false; pay(TIER_COSTS[t], 'drone'); D[f] = t + 1; return true; }
 function reUp() { if (!canPay(REUP)) return false; pay(REUP); for (const w of GS.weapons) { w.ammo = magOf(weaponDef(w)); w.rl = 0; } return true; }
 /* vending: intermissions only; always online right before a boss wave; lockout counted in waves and growing */
 function vendOnline() { if (GS.phase === 'wave') return false; const next = GS.wave + 1; return isBossWave(next) || GS.vendLock <= 0; }
@@ -4946,16 +5055,11 @@ function bodyHtml(st) {
     for (const id of ['mag', 'reload', 'regammo']) h += upRow(id);
     return h;
   }
-  if (k === 'forge') {
-    const sc = mountScale(); let h = head('Watchtower mounts', (GS.mounts.filter(Boolean).length) + ' / 2 towers' + (sc > 1 ? ' · toughness bonus ×' + fnum(sc) : ''));
-    for (const id in MOUNTS) {
-      const d = MOUNTS[id], own = GS.mounts.find((m) => m && m.id === id), dd = own ? mountDef(own) : d, slot = own ? GS.mounts.indexOf(own) + 1 : 0;
-      h += row({ id: 'm' + id, icon: d.icon, name: dd.name, tag: own ? 'Tower ' + (slot === 1 ? 'West' : 'East') : '', desc: esc(dd.desc), fx: 'reach ' + fnum(dd.reach) + '× tower reach', cls: own ? 'running' : '',
-        btns: own ? btn({ act: 'sellm', arg: id, label: 'Sell ' + fmtN((GS.spent['m_' + id] || 0) * S.refund), alt: true }) : GS.mounts.indexOf(null) < 0 ? btn({ status: 'TOWERS FULL', dim: true }) : btn({ cost: d.price, act: 'buym', arg: id }) });
-    }
-    h += head('Drone', 'its own slot, follows you');
+  if (k === 'forge') {   // v51 (Chase): the Forge sells the Drone only
+    let h = head('Drone', 'its own slot, hovers at your side');
+
     const dd = GS.drone ? droneDef(GS.drone) : DRONE;
-    h += row({ id: 'drone', icon: 'drone', name: dd.name, desc: esc(dd.desc), fx: 'protects you first, leashed to 2× its range', cls: GS.drone ? 'running' : '', btns: GS.drone ? btn({ act: 'selld', label: 'Sell ' + fmtN((GS.spent.drone || 0) * S.refund), alt: true }) : btn({ cost: DRONE.price, act: 'buyd' }) });
+    h += row({ id: 'drone', icon: 'drone', name: dd.name, desc: esc(dd.desc), fx: GS.drone && GS.drone.craft ? 'Crafted at the Crafting station' : 'Protects you first. Craft it into one of 3 models at the Crafting station', cls: GS.drone ? 'running' : '', btns: GS.drone ? btn({ act: 'selld', label: 'Sell ' + fmtN((GS.spent.drone || 0) * S.refund), alt: true }) : btn({ cost: DRONE.price, act: 'buyd' }) });
     return h;
   }
   if (k === 'research') {
@@ -4978,17 +5082,19 @@ function bodyHtml(st) {
     return h;
   }
   if (k === 'crafting') {
-    let h = '<div class="note top">One step, one way: a crafted item can\u2019t be reverted or crafted again. Damage and Fire Rate upgrades carry over.</div>';
+    let h = '<div class="note top">One step, one way: a crafted item can\u2019t be reverted or crafted again. Damage and Fire Rate upgrades and base tiers carry over.</div>';
     const groups = [];
     for (const w of GS.weapons) groups.push({ name: weaponDef(w).name, done: w.craft, list: WEAPONS[w.id].crafts, icon: WEAPONS[w.id].icon, w });
-    GS.mounts.forEach((m) => { if (m) groups.push({ name: mountDef(m).name + ' (Forge)', done: m.craft, list: MOUNTS[m.id].crafts, icon: MOUNTS[m.id].icon }); });
     if (GS.drone) groups.push({ name: droneDef(GS.drone).name, done: GS.drone.craft, list: DRONE.crafts, icon: 'drone' });
+    const tierRow = (id, icon, name, desc, t, tl, act, arg) => row({ id, icon, name, tag: 'Tier ' + t + ' / 5', desc: esc(desc), fx: t >= 5 ? 'All 5 tiers bought' : '<b class="nx">Next, Tier ' + (t + 1) + ':</b> ' + esc(tl[t][0]), cls: 'running',
+      btns: t >= 5 ? btn({ status: 'MAX', check: true }) : btn({ cost: TIER_COSTS[t], act, arg }) });
     for (const g of groups) {
       h += head(g.name, g.done ? 'crafted' : 'pick one');
-      if (g.done && g.w && CRAFT_TIERS[g.done]) {
-        const t = Math.min(5, g.w.tier || 0), tl = CRAFT_TIERS[g.done];
-        h += row({ id: 'c' + g.done, icon: g.icon, name: CRAFTS[g.done].name, tag: 'Tier ' + t + ' / 5', desc: esc(CRAFTS[g.done].desc), fx: t >= 5 ? 'All 5 tiers bought' : '<b class="nx">Next, Tier ' + (t + 1) + ':</b> ' + esc(tl[t][0]), cls: 'running',
-          btns: t >= 5 ? btn({ status: 'MAX', check: true }) : btn({ cost: TIER_COSTS[t], act: 'ctier', arg: g.w.id }) });
+      const bt = Math.min(5, (g.w ? g.w.btier : GS.drone && GS.drone.btier) || 0), bid = g.w ? g.w.id : 'drone', base = g.w ? WEAPONS[g.w.id] : DRONE;
+      h += tierRow('t' + bid, g.icon, base.name + ' tiers', 'Base tiers stay with the weapon after crafting', bt, BASE_TIERS[bid], g.w ? 'btier' : 'dtier', g.w ? g.w.id : 'base');
+      if (g.done && CRAFT_TIERS[g.done]) {
+        const t = Math.min(5, (g.w ? g.w.tier : GS.drone.tier) || 0);
+        h += tierRow('c' + g.done, g.icon, CRAFTS[g.done].name, CRAFTS[g.done].desc, t, CRAFT_TIERS[g.done], g.w ? 'ctier' : 'dtier', g.w ? g.w.id : 'craft');
         continue;
       }
       if (g.done) { h += row({ id: 'c' + g.done, icon: g.icon, name: CRAFTS[g.done].name, desc: esc(CRAFTS[g.done].desc), cls: 'running', btns: btn({ status: 'CRAFTED', check: true }) }); continue; }
@@ -4998,7 +5104,7 @@ function bodyHtml(st) {
   }
   if (k === 'vending') {
     const on = vendOnline(), nb = isBossWave(GS.wave + 1);
-    const why = GS.phase === 'wave' ? 'Offline during waves. Open in the 10 s break between waves.' : on ? (nb && GS.vendLock > 0 ? 'Online: always open before a boss wave.' : 'Online now. Each visit you buy in starts a lockout of ' + (GS.vendUses + 2) + ' waves.') : 'Locked for ' + GS.vendLock + ' more wave' + (GS.vendLock > 1 ? 's' : '') + '. Always open before boss waves.';
+    const why = GS.phase === 'wave' ? 'Offline during waves. Open in the break between waves.' : on ? (nb && GS.vendLock > 0 ? 'Online: always open before a boss wave.' : 'Online now. Each visit you buy in starts a lockout of ' + (GS.vendUses + 2) + ' waves.') : 'Locked for ' + GS.vendLock + ' more wave' + (GS.vendLock > 1 ? 's' : '') + '. Always open before boss waves.';
     let h = '<div class="banner' + (on ? ' ok' : '') + '">' + why + '</div>';
     for (const it of VEND) { const b = GS.buffs.find((x) => x.id === it.id); h += row({ id: it.id, icon: it.icon, name: it.name, desc: esc(it.desc), fx: b ? 'Active · ' + fmtTime(b.end - GS.t) + ' left' : (GS.vendBuys[it.id] ? 'bought ' + GS.vendBuys[it.id] + '× · price ×1.3 each buy' : ''), btns: btn({ cost: vendPrice(it), act: 'vend', arg: it.id, ok: on }) }); }
     return h;
@@ -5049,7 +5155,7 @@ popEl.addEventListener('click', (ev) => {
     case 'tgt': { const [id, m] = arg.split(':'); const w = GS.weapons.find((x) => x.id === id); if (w) w.target = m; ok = true; break; }
     case 'buym': ok = buyMount(arg); break; case 'sellm': ok = sellMount(arg); break;
     case 'buyd': ok = buyDrone(); break; case 'selld': ok = sellDrone(); break;
-    case 'craft': ok = craftItem(arg); break; case 'ctier': ok = buyCraftTier(arg); break; case 'perk': ok = buyPerk(arg); break;
+    case 'craft': ok = craftItem(arg); break; case 'ctier': ok = buyCraftTier(arg); break; case 'btier': ok = buyBaseTier(arg); break; case 'dtier': ok = buyDroneTier(arg); break; case 'perk': ok = buyPerk(arg); break;
     case 'vend': ok = buyVend(arg); break;
     case 'chest': { const n = openChest(); ok = n > 0; if (ok) toast('+' + fmtN(n) + ' Shards from the chest'); break; }
     case 'warp': ok = warp(UI.st); if (ok) { closeStation('away'); flash(); sfx('warp'); return; } break;
@@ -5073,8 +5179,8 @@ function hudUpdate() {
   if (GS.deck) bh += '<div class="chip deck">' + ico('hatch') + '<b>Deck ' + Math.ceil(GS.deck.end - GS.t) + 's</b></div>';
   if (bh !== _t.bh) { _t.bh = bh; H.buffs.innerHTML = bh; }
   // wave
-  if (GS.phase === 'wave') { const pct = WV.total ? Math.ceil(clamp((WV.total - WV.killed) / WV.total, 0, 1) * 100) : 100; setT(H.wave, 'wv', 'Wave ' + GS.wave + '  ·  ' + pct + '%  ·  Ramp +' + Math.round(waveRamp() * 100) + '%' + armourTxt()); const wr = Math.round(waveRamp() / WAVE_RAMP.max * 10); if (_t.wr !== wr) { _t.wr = wr; H.wave.style.color = wr ? 'rgb(' + Math.round(255) + ',' + Math.round(255 - wr * 6.5) + ',' + Math.round(255 - wr * 14) + ')' : ''; } }
-  else { if (_t.wr) { _t.wr = 0; H.wave.style.color = ''; } const n = Math.max(1, Math.ceil(GS.phaseT)); if (_t.cd !== n) { _t.cd = n; if (n <= 3 && GS.running !== false) sfx('tick', { go: n === 1 }); } setT(H.wave, 'wv', String(n)); }
+  if (GS.phase === 'wave') { if (_t.cd) { _t.cd = 0; H.wave.classList.remove('cd', 'a', 'b'); } const pct = WV.total ? Math.ceil(clamp((WV.total - WV.killed) / WV.total, 0, 1) * 100) : 100; setT(H.wave, 'wv', 'Wave ' + GS.wave + '  ·  ' + pct + '%  ·  Ramp +' + Math.round(waveRamp() * 100) + '%' + armourTxt()); const wr = Math.round(waveRamp() / WAVE_RAMP.max * 10); if (_t.wr !== wr) { _t.wr = wr; H.wave.style.color = wr ? 'rgb(' + Math.round(255) + ',' + Math.round(255 - wr * 6.5) + ',' + Math.round(255 - wr * 14) + ')' : ''; } }
+  else { if (_t.wr) { _t.wr = 0; H.wave.style.color = ''; } const n = Math.max(1, Math.ceil(GS.phaseT)); if (_t.cd !== n) { _t.cd = n; const c3 = n <= 3; H.wave.classList.toggle('cd', c3); H.wave.classList.remove('a', 'b'); if (c3) { _t.cdk = !_t.cdk; H.wave.classList.add(_t.cdk ? 'a' : 'b'); } if (c3 && GS.running !== false) sfx('tick', { go: n === 1 }); } setT(H.wave, 'wv', String(n)); }
   const B = WV.boss && !WV.boss.dead ? WV.boss : null;
   H.bossbar.classList.toggle('on', !!B);
   if (B) {
@@ -5157,7 +5263,7 @@ function nz(t0, dur, f, q, g, type) { const s = AC.createBufferSource(); s.buffe
 function sweep(t0, dur, f0, f1, g, type) { const o = AC.createOscillator(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur); const a = AC.createGain(); a.gain.setValueAtTime(0.0001, t0); a.gain.exponentialRampToValueAtTime(g, t0 + 0.006); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(a); a.connect(SFXB || MASTER); o.start(t0); o.stop(t0 + dur + 0.02); }
 const SFX_GAP = { shot: 0.05, pop: 0.04, crack: 0.06, hurt: 0.12, boom: 0.07, zap: 0.08, flame: 0.12, pulse: 0.1, mount: 0.09, volley: 0.2 };
 Object.assign(SFX_GAP, { tele: 0.15, dart: 0.07, lunge: 0.2, charge: 0.3, slam: 0.3, enrage: 1 });
-function sfx(k, d) {
+function sfx(k, d) { if (window.__sfxLog) window.__sfxLog.push([k, GS && +GS.phaseT.toFixed(2)]);
   if (!AC || !SAVE.sound || AC.state !== 'running') return;
   const t = AC.currentTime; if (SFX_GAP[k] && t - (SFX_LAST[k] || 0) < SFX_GAP[k]) return; SFX_LAST[k] = t;
   switch (k) {
@@ -5561,7 +5667,7 @@ window.Game = {
   get music() { return MUS; }, musicLevel, sfxLevel, get sfxBus() { return SFXB; },
   get GS() { return GS; }, P, M, V, SAVE, WG, get EN() { return EN; }, get BUL() { return BUL; }, get TOWERS() { return TOWERS; }, get ST() { return GS_ST; }, joy, keysDown,
   startRun, startWave, mkEnemy, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
-  get CS() { return CS; }, csSkip, csCancel, csIntro, continueRun, rsCapture, weaponDef, WEAPONS, CRAFTS, FIRST_PREP,
+  get CS() { return CS; }, csSkip, csCancel, csIntro, continueRun, rsCapture, weaponDef, WEAPONS, CRAFTS, CRAFT_TIERS, BASE_TIERS, DRONE, buyBaseTier, buyDroneTier, buyCraftTier, craftItem, droneDef, buyDrone, bodyHtml, endWave, INTERMISSION, FIRST_PREP,
   get cols() { return cols; }, get npInfo() { return { voices: MUS && MUS.info ? MUS.info() : null, track: MUS && MUS.track, failed: MUS && MUS.failed || '', state: typeof NP_STATE === 'string' ? NP_STATE : null, ac: AC ? AC.state : null, bus: MUS && MUS.bus ? MUS.bus.gain.value : null, dur: MUS && MUS.buf ? MUS.buf.duration : null, loop: MUS && MUS.src ? [MUS.src.loop, MUS.src.loopStart, MUS.src.loopEnd] : null, fallback: !!(MUS && !MUS.src && !MUS.buf && MUS.lay) }; }, musicApply, renderGame, drawStationsLive, get STA() { return STA; }, get mainCtx() { return mainCtx; }, get camX() { return camX; }, get camY() { return camY; },
   setCam(x, y) { camX = x; camY = y; }, setSpeed(k) { SPEED = k; }, tick, inputVec, get WV() { return WV; }, get EBUL() { return EBUL; }, get TELE() { return TELE; }, get HAZ() { return HAZ; }, get SHOCK() { return SHOCK; }, MOVES, playerHit, HITLOG, deckBlocks, get DECK() { return DECK; }, flowDir,
 };
@@ -5621,6 +5727,11 @@ function continueRun() {
   for (const k in s.gs) GS[k] = rsClone(s.gs[k]);
   // Everything gameplay-related (Cores, Research, Hatch/Portal uses) is per run and lives inside GS
   if (!GS.res) GS.res = {};
+  // v51: Forge mounts were removed. Refund what a legacy save spent on them and clear the slots
+  if (Array.isArray(GS.mounts)) for (const m of GS.mounts) if (m && m.id) { const k = 'm_' + m.id; GS.shards += GS.spent && GS.spent[k] || 0; if (GS.spent) delete GS.spent[k]; }
+  GS.mounts = [null, null];
+  if (GS.drone && GS.drone.craft && !CRAFTS[GS.drone.craft]) GS.drone.craft = null;
+  if (GS.drone) GS.drone.bots = null;
   if (typeof GS.cores !== 'number') GS.cores = 0;
   if (typeof GS.hatchUses !== 'number') GS.hatchUses = 0;
   if (typeof GS.warpUses !== 'number') GS.warpUses = 0;
