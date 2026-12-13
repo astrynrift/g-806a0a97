@@ -1574,7 +1574,7 @@ function drawPlayer(ctx) {
    never below `floor` (0.1% for percentages, 1 for whole numbers, 0.1 for fractional units).
    World units: the player circle has radius 14.
    ===================================================================================== */
-const START_SHARDS = 600, INTERMISSION = 3, FIRST_PREP = 20;
+const START_SHARDS = 600, INTERMISSION = 3, FIRST_PREP = 15;
 /* Interest (Chase 2026-12-09): paid once when a wave is cleared, as rate x min(held Shards, heldCap(wave)).
    rate = the Interest upgrade total (+1% of held per level to Lv 10, diminishing after). Kills are not affected (Golden Touch covers per-kill Shards).
    heldCap grows with the wave (~2.5 waves' worth of kill income), so Lv 10 Interest adds about 20-30% on top of a wave's kill income when holding a lot. */
@@ -1836,7 +1836,7 @@ Object.assign(WEAPONS, {
   riftslash: { name: 'Rift Slash', icon: 'xrift', price: 290, desc: 'Cuts a tear along your aim; 0.6 s later it snaps shut on everything still on it', type: 'x_rift', dmg: 30, rate: 0.7, mag: 6, reload: 2, range: RANGE.long, delay: 0.6, col: '#d79bff', crafts: ['crossrift', 'echorift', 'riftscar'] },
   mirrorshot: { name: 'Mirror Shot', icon: 'xmirror', price: 210, desc: 'Two bolts split outward and meet again ahead; double damage where they cross', type: 'x_mirror', dmg: 9, rate: 1.2, mag: 12, reload: 1.6, range: RANGE.medlong, spd: 560, amp: 34, col: '#a6ffef', crafts: ['triplemirror', 'focalburst', 'longfocus'] },
   scattermines: { name: 'Scatter Mines', icon: 'xmines', price: 230, desc: 'Lobs 3 small mines ahead that arm fast and blast enemies who step near', type: 'x_pmine', dmg: 18, rate: 0.6, mag: 6, reload: 2.2, range: RANGE.med, n: 3, blast: 46, lob: true, col: '#ffcf6b', crafts: ['chainmines', 'frostmines', 'heavymine'] },
-  haloring: { name: 'Halo Ring', icon: 'xhalo', price: 220, desc: 'A hollow ring flies out and shrinks to a point, bursting as it collapses', type: 'x_halo', dmg: 7, burst: 22, rate: 0.8, mag: 8, reload: 2, range: RANGE.medlong, spd: 260, R0: 42, col: '#fff0a8', crafts: ['twinhalo', 'bloomhalo', 'echohalo'] },
+  haloring: { name: 'Halo Ring', icon: 'xhalo', price: 220, desc: 'A hollow ring flies out and shrinks to a point, bursting as it collapses', type: 'x_halo', dmg: 6.3, burst: 20, rate: 0.5, mag: 8, reload: 2, range: RANGE.medlong, spd: 162, R0: 42, col: '#fff0a8', crafts: ['twinhalo', 'bloomhalo', 'echohalo'] },
   flarestar: { name: 'Flare Star', icon: 'xflare', price: 250, desc: 'A slow bright star drifts down a lane, throwing heavy sparks in four directions', type: 'x_flare', dmg: 4, rate: 0.55, mag: 5, reload: 2, range: RANGE.long, spd: 120, every: 0.42, sparkR: 75, col: '#ffe066', crafts: ['supernova', 'twinstars', 'emberstar'] },
   siphonlash: { name: 'Siphon Lash', icon: 'xsiphon', price: 260, desc: 'A short tether to the first enemy on your aim; a sliver of the damage becomes shield (capped)', type: 'x_siphon', dmg: 10, rate: 1.4, mag: 14, reload: 1.8, range: RANGE.med, siphon: 0.06, col: '#7dffb0', crafts: ['forksiphon', 'drainburst', 'lifeline'] },
   spikedrop: { name: 'Spike Drop', icon: 'xspike', price: 180, desc: 'Drops sharp caltrops where you stand; they burst when enemies run over them', type: 'x_spike', dmg: 16, rate: 1.1, mag: 12, reload: 2, range: RANGE.medlong, life: 8, uses: 1, col: '#e6e9ff', crafts: ['spikering', 'venomspikes', 'lastingspikes'] },
@@ -1888,8 +1888,8 @@ Object.assign(CRAFTS, {
   chainmines: { from: 'scattermines', name: 'Chain Mines', price: 450, desc: 'A blast sets off nearby mines, each one 20% stronger', chain: true },
   frostmines: { from: 'scattermines', name: 'Frost Mines', price: 440, desc: 'Blasts freeze enemies for 0.8 s', frost: true },
   heavymine: { from: 'scattermines', name: 'Heavy Mine', price: 470, desc: 'One big mine: double the blast size and triple the damage', n: 1, heavy: true },
-  twinhalo: { from: 'haloring', name: 'Twin Halo', price: 420, desc: 'A second ring follows right behind the first', twinHalo: true },
-  bloomhalo: { from: 'haloring', name: 'Bloom Halo', price: 450, desc: 'The ring grows instead of shrinking, bursting wide at the end', bloom: true },
+  twinhalo: { from: 'haloring', name: 'Twin Halo', price: 420, desc: 'A second ring follows right behind the first', twinHalo: true, dmg: 5.4, burst: 17 },
+  bloomhalo: { from: 'haloring', name: 'Bloom Halo', price: 450, desc: 'The ring grows instead of shrinking, bursting wide at the end', bloom: true, dmg: 15.5, burst: 60 },
   echohalo: { from: 'haloring', name: 'Echo Halo', price: 460, desc: 'Each collapse throws out a smaller ring that keeps going', echoHalo: true },
   supernova: { from: 'flarestar', name: 'Supernova', price: 480, desc: 'At the end the star bursts into 7 heavy sparks', nova: true },
   twinstars: { from: 'flarestar', name: 'Twin Stars', price: 470, desc: 'Two stars drift side by side', twinStar: true },
@@ -1945,11 +1945,12 @@ function newRun() {
 }
 function mkWeapon(id) { const w = { id, craft: null, ammo: 0, rl: 0, cd: 0, target: 'closest', shotN: 0, spin: 0, burstLeft: 0, sweepT: 0, overT: 0, regenAcc: 0, pulseN: 0 }; w.ammo = weaponDef(w).mag; return w; }
 const PLAYER_ATK_SPD = 0.9; // -10% player attack speed across weapons, crafts, mounts, and drone (2026-12-12); enemies untouched
+const RELOAD_MUL = 1.25; // v47 (Chase): every personal weapon and craft reloads 25% slower
 function weaponDef(w) {
   const b = WEAPONS[w.id];
   const d = w.craft ? Object.assign({}, b, CRAFTS[w.craft], { crafts: null }) : Object.assign({}, b);
   if (w.craft) { const tl = CRAFT_TIERS[w.craft], n = Math.min(5, w.tier || 0); if (tl) for (let i = 0; i < n; i++) tl[i][1](d); }
-  d.rate *= PLAYER_ATK_SPD;
+  d.rate *= PLAYER_ATK_SPD; if (d.reload) d.reload *= RELOAD_MUL;
   d.mag = Math.round(d.mag); return d;
 }
 function mountDef(m) { const b = MOUNTS[m.id], d = m.craft ? Object.assign({}, b, CRAFTS[m.craft], { crafts: null }) : Object.assign({}, b); d.rate *= PLAYER_ATK_SPD; return d; }
@@ -3242,7 +3243,7 @@ function playerHit(dmg, src) {
    cleared on wave end and run reset (resetBossFx), never written into run saves. Per-weapon state lives in a
    WeakMap (XW), not on the saved weapon object. */
 const XO = [], XO_CAP = 320;
-const XO_PER = { disc: 8, mortar: 10, stake: 10, scythe: 12, pool: 8, lance: 8, prism: 6, rift: 8, mirror: 12, pmine: 18, halo: 5, flare: 3, spike: 14, charge: 16, line: 10 };
+const XO_PER = { disc: 8, mortar: 10, stake: 10, scythe: 12, pool: 8, lance: 8, prism: 6, rift: 8, mirror: 12, pmine: 18, halo: 3, flare: 3, spike: 14, charge: 16, line: 10 };
 const XW = new WeakMap();
 const XSRC = Object.freeze({});
 const xIgn = Object.freeze({ ignoreArmour: true });
@@ -3354,7 +3355,7 @@ function xFire(w, d, a, tgt, scale, o, range, spd) {
     case 'x_halo': {
       const mk = (R0, life, echo, x, y) => xAdd({ k: 'halo', w, d, x, y, a, spd, R0, life, echo, scale, col, hit: new Map(), r: R0 });
       mk(d.R0, range / spd, !!d.echoHalo, o.x, o.y);
-      if (d.twinHalo) setTimeoutGame(() => { if (GS.phase !== 'over') mk(d.R0, range / spd, !!d.echoHalo, P.x, P.y); }, 0.18);
+      if (d.twinHalo) setTimeoutGame(() => { if (GS.phase !== 'over') mk(d.R0, range / spd, !!d.echoHalo, P.x, P.y); }, 0.32);
       break;
     }
     case 'x_flare': { for (const da of d.twinStar ? [-0.2, 0.2] : [0]) xAdd({ k: 'flare', w, d, x: o.x, y: o.y, a: a + da, spd, life: range / spd, em: 0, rot: 0, scale, col }); break; }
@@ -3515,7 +3516,7 @@ function updateExt(dt) {
       }
       case 'halo': {
         const life = o.life; if (o.t >= life) {
-          o.dead = true; const R = o.d.bloom ? o.R0 * 1.7 : 30; xCircle(o.x, o.y, R, (e) => xHit(e, xRoll(o.d.burst, o.scale) * (o.R0 < o.d.R0 ? 0.6 : 1))); xMinesCircle(o.x, o.y, R); xFx({ f: 'ring', x: o.x, y: o.y, r: R, col: o.col, life: 0.18 }); // one thin collapse ring, no blast glow
+          o.dead = true; const R = o.d.bloom ? o.R0 * 1.7 : 30; xCircle(o.x, o.y, R, (e) => xHit(e, xRoll(o.d.burst, o.scale) * (o.R0 < o.d.R0 ? 0.6 : 1))); xMinesCircle(o.x, o.y, R); xFx({ f: 'ring', x: o.x, y: o.y, r: R, col: o.col, life: 0.3, soft: 1 }); // one thin, soft collapse ring, no blast glow
           if (o.echo) xAdd({ k: 'halo', w: o.w, d: o.d, x: o.x, y: o.y, a: o.a, spd: o.spd, R0: o.R0 * 0.6, life: life * 0.6, echo: false, scale: o.scale, col: o.col, hit: new Map(), r: o.R0 * 0.6 });
           break; }
         o.x += Math.cos(o.a) * o.spd * dt; o.y += Math.sin(o.a) * o.spd * dt;
@@ -3569,7 +3570,7 @@ function drawExt(ctx) {
       ctx.globalAlpha = 0.18; ctx.strokeStyle = d.col; ctx.lineWidth = 1.5 * dpr; ctx.beginPath(); ctx.arc(X, Y, ob.r * s, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
       for (let i = 0; i < d.blades; i++) { const aa = ob.spin + i * TAU / d.blades, x = X + Math.cos(aa) * ob.r * s, y = Y + Math.sin(aa) * ob.r * s;
         ctx.save(); ctx.translate(x, y); ctx.rotate(aa + Math.PI / 2); ctx.fillStyle = hexa(d.col, 0.3); ctx.strokeStyle = d.col; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.moveTo(0, -br * 1.3); ctx.lineTo(br * 0.6, 0); ctx.lineTo(0, br * 1.3); ctx.lineTo(-br * 0.6, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); } }
-    else if (W.type === 'x_rail' && !(w.rl > 0)) { const d = weaponDef(w), rate = d.rate * GS.stats.rateMul, k = clamp(1 - (w.cd || 0) * rate, 0, 1); if (k > 0.05) { ctx.globalAlpha = 0.85; ctx.strokeStyle = k >= 0.99 ? '#ffffff' : d.col; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.arc(sx(P.x), sy(P.y), (P.r + 10) * s, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke(); ctx.globalAlpha = 1; } }
+    // v47 (Chase): no charge/loading ring around the player
   }
   for (const o of XO) {
     if (o.dead) continue;
@@ -3581,7 +3582,7 @@ function drawExt(ctx) {
         else if (o.f === 'whip') { const X0 = sx(o.x0), Y0 = sy(o.y0), X1 = sx(o.x1), Y1 = sy(o.y1), dx = X1 - X0, dy = Y1 - Y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l; ctx.globalAlpha = a; ctx.strokeStyle = o.col; ctx.lineWidth = 2.4 * dpr; ctx.beginPath();
           for (let i = 0; i <= 16; i++) { const t = i / 16, w = Math.sin(t * Math.PI * 3 + o.ph) * 6 * s * (1 - t) * a; const x = X0 + dx * t + nx * w, y = Y0 + dy * t + ny * w; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X1, Y1, 3 * s, 0, TAU); ctx.fill(); }
         else if (o.f === 'arc') { ctx.globalAlpha = a * 0.3; ctx.fillStyle = o.col; ctx.beginPath(); ctx.moveTo(sx(o.x), sy(o.y)); ctx.arc(sx(o.x), sy(o.y), o.r * s, o.a0, o.a1); ctx.closePath(); ctx.fill(); ctx.globalAlpha = a; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3 * dpr; ctx.beginPath(); ctx.arc(sx(o.x), sy(o.y), o.r * s, o.a0, o.a1); ctx.stroke(); }
-        else if (o.f === 'ring') { ctx.globalAlpha = a * 0.8; ctx.strokeStyle = o.col; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.arc(sx(o.x), sy(o.y), o.r * (1 - a * 0.4) * s, 0, TAU); ctx.stroke(); }
+        else if (o.f === 'ring') { ctx.globalAlpha = a * (o.soft ? 0.45 : 0.8); ctx.strokeStyle = o.col; ctx.lineWidth = (o.soft ? 1.3 : 2) * dpr; ctx.beginPath(); ctx.arc(sx(o.x), sy(o.y), o.r * (1 - a * 0.4) * s, 0, TAU); ctx.stroke(); }
         break;
       }
       case 'disc': case 'charge': case 'scythe': case 'mirror': case 'lance': case 'flare': {
@@ -3624,7 +3625,7 @@ function drawExt(ctx) {
         ctx.globalAlpha = armed ? 1 : 0.55; ctx.strokeStyle = o.col; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.rect(X - R, Y - R, R * 2, R * 2); ctx.stroke(); ctx.fillStyle = armed && Math.floor(o.t * 3) % 2 ? '#ffffff' : o.col; ctx.beginPath(); ctx.arc(X, Y, R * 0.4, 0, TAU); ctx.fill();
         break;
       }
-      case 'halo': { const X = sx(o.x), Y = sy(o.y), R = Math.max(1, o.r) * s; ctx.globalAlpha = 1; ctx.strokeStyle = o.col; ctx.lineWidth = 2.2 * dpr; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke(); if (R > 8 * s) { ctx.globalAlpha = 0.3; ctx.lineWidth = 1 * dpr; ctx.beginPath(); ctx.arc(X, Y, R - 4 * s, 0, TAU); ctx.stroke(); } ctx.globalAlpha = 1; break; } // one crisp ring + faint inner line
+      case 'halo': { const X = sx(o.x), Y = sy(o.y), R = Math.max(1, o.r) * s; ctx.globalAlpha = 1; ctx.globalAlpha = 0.85; ctx.strokeStyle = o.col; ctx.lineWidth = 1.5 * dpr; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke(); if (R > 8 * s) { ctx.globalAlpha = 0.16; ctx.lineWidth = 1 * dpr; ctx.beginPath(); ctx.arc(X, Y, R - 4 * s, 0, TAU); ctx.stroke(); } ctx.globalAlpha = 1; break; } // one crisp ring + faint inner line
       case 'spike': { const X = sx(o.x), Y = sy(o.y), R = 6 * s; ctx.globalAlpha = Math.min(1, (o.life - o.t) / 0.5); ctx.strokeStyle = o.col; ctx.lineWidth = 2 * dpr; ctx.beginPath(); for (let i = 0; i < 3; i++) { const t = -Math.PI / 2 + i * TAU / 3; ctx.moveTo(X, Y); ctx.lineTo(X + Math.cos(t) * R, Y + Math.sin(t) * R); } ctx.stroke(); break; }
     }
   }
@@ -3968,6 +3969,7 @@ function drawStationRings(ctx, t) {
   }
 }
 function drawPlayerGame(ctx, t) {
+  if (csHidePlayer()) return;
   const pos = shooterPos(), x = sx(pos.x), y = sy(pos.y), r = P.r * V.s * (GS.deck ? DECK_DRAW : 1), d = V.dpr;
   const R = r * 3.2, g = ctx.createRadialGradient(x, y, r * 0.6, x, y, R);
   const hurtK = clamp((GS.hurtT || 0) / 0.25, 0, 1), van = GS.vanishT > 0;
@@ -4045,9 +4047,8 @@ function drawGroupArrow(ctx, dt) {
     ctx.quadraticCurveTo(p1[0], p1[1], bx, by);
   }
   ctx.closePath();
-  ctx.shadowColor = 'rgba(170,200,255,0.5)'; ctx.shadowBlur = 8 * d;
-  ctx.fillStyle = 'rgba(228,236,255,0.95)'; ctx.fill();
-  ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(110,140,215,0.6)'; ctx.lineWidth = 1.3 * d; ctx.stroke();
+  // v47: same look as the map: dark indigo core + crisp Armoury ice-blue outline, no glow
+  ctx.fillStyle = 'rgba(11,15,28,0.9)'; ctx.fill(); ctx.strokeStyle = '#8ea6e8'; ctx.lineWidth = 1.8 * d; ctx.stroke();
   ctx.restore(); ctx.globalAlpha = 1;
 }
 
@@ -4072,6 +4073,7 @@ function drawPortals(ctx) {
    - static art (pads, bodies, details, labels, arrows) is painted ONCE into the map cache (cacheA), so it costs nothing per frame
    - a light live layer adds idle animation and the proximity highlight (no shadowBlur; additive glow sprites only) */
 const STA = { hide: new Set(), labels: [], ver: -1 };
+const STA_COL = '#8ea6e8'; // v47 (Chase): every station, label, arrow and highlight uses the Armoury colour
 const STA_NAME = { weapons: 'Weapon Bench', armour: 'Armoury', ammo: 'Ammo', forge: 'Forge', research: 'Research', lab: 'Laboratory', crafting: 'Crafting', vending: 'Vending Machine', portal: 'Portal', treasury: 'Treasury', hatch: 'Hatch', deck: 'Upper Deck' };
 const STA_FONT = 19, STA_PH = 24; // painted floor word: font size and its box height (for spacing checks), world units
 const STA_FF = '600 ' + STA_FONT + 'px "Avenir Next","SF Pro Rounded","SF Pro Display",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
@@ -4161,7 +4163,7 @@ const STA_ICON = { // drawn upright, unit size u (about a third of the station's
   hatch(c, u) { circ(c, 0, 0, u * 0.6); c.stroke(); ln(c, -u * 0.6, 0, u * 0.6, 0); ln(c, 0, -u * 0.6, 0, u * 0.6); },
 };
 function staPaintStation(ctx, st, snap) {
-  const W = st.w, H = st.h, c = st.col, round = staRound(st);
+  const W = st.w, H = st.h, c = STA_COL, round = staRound(st);
   const R = round ? Math.min(W, H) / 2 - 2 : 0;
   const body = () => { if (round) circ(ctx, 0, 0, R); else rr(ctx, -W / 2 + 2, -H / 2 + 2, W - 4, H - 4, Math.min(W, H) * 0.16); };
   // soft glow under a crisp outline (painted once into the map cache, so the blur costs nothing per frame)
@@ -4175,7 +4177,7 @@ function staPaintStation(ctx, st, snap) {
 
 /* ---------- painted floor words + curved arrows (like Chase's hand-drawn ones, just clean) ---------- */
 function staLabel(ctx, L, snap) {
-  const c = L.st.col, x = L.x, y = L.y;
+  const c = STA_COL, x = L.x, y = L.y;
   ctx.save(); ctx.font = STA_FF; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
   const tw = staTextW(L.name); let tx = x - tw / 2; const sp = STA_FONT * 0.04;
   const paint = (fill, blur, a) => { ctx.shadowColor = hexa(c, a); ctx.shadowBlur = blur * snap.s; ctx.fillStyle = fill; let px = tx; for (const ch of L.name) { ctx.fillText(ch, px, y + 1); px += _staM.measureText(ch).width + sp; } };
@@ -4262,7 +4264,7 @@ function drawStationsLive(ctx) {
     if (!near && !notReady) continue;
     ctx.save(); ctx.setTransform(s, 0, 0, s, sx(st.x), sy(st.y)); ctx.rotate(st.r || 0);
     if (notReady) { ctx.fillStyle = 'rgba(12,15,24,0.55)'; if (round) circ(ctx, 0, 0, Math.min(W, H) / 2 - 1); else rr(ctx, -W / 2 + 1, -H / 2 + 1, W - 2, H - 2, Math.min(W, H) * 0.16); ctx.fill(); }
-    if (near) { const P = 9; ctx.strokeStyle = hexa(st.col, 0.9); ctx.lineWidth = 1.6; if (round) circ(ctx, 0, 0, Math.min(W, H) / 2 + P); else rr(ctx, -W / 2 - P, -H / 2 - P, W + P * 2, H + P * 2, Math.min(W, H) * 0.16 + P); ctx.stroke(); }
+    if (near) { const P = 9; ctx.strokeStyle = hexa(STA_COL, 0.9); ctx.lineWidth = 1.6; if (round) circ(ctx, 0, 0, Math.min(W, H) / 2 + P); else rr(ctx, -W / 2 - P, -H / 2 - P, W + P * 2, H + P * 2, Math.min(W, H) * 0.16 + P); ctx.stroke(); }
     ctx.restore();
   }
 }
@@ -4274,6 +4276,7 @@ function drawStationsLive(ctx) {
    tap/click/key after 0.35 s skips straight to the return. Everything is drawn with plain strokes/fills (no shadowBlur). */
 const CS_T = {
   boss: { dur: 2.55, glide: 0.55, impact: 1.05, title: [1.15, 2.1], ret: 2.1, zoom: 1.25, bar: 0.105, dim: 0.42 },
+  intro: { dur: 2.4, glide: 1.5, impact: 0.95, title: [1.1, 2.05], ret: 2.05, zoom: 0.72, bar: 0.1, dim: 0.34 },
   sov: { dur: 3.5, glide: 0.7, impact: 1.6, title: [1.6, 2.95], ret: 2.95, zoom: 1.35, bar: 0.125, dim: 0.62 },
 };
 const CS = { on: false, k: null, t: 0, e: null, base: 1, cx: 0, cy: 0, sx0: 0, sy0: 0, shakeT: 0, shakeA: 0, col: '#fff', rgb: '255,255,255', title: '', sub: '', hit: false, skipped: false, n: 0 };
@@ -4294,9 +4297,21 @@ function csStart(e) {
   try { musicTick(); } catch (err) { }
   csStinger(k);
 }
+/* v47 (Chase): run-start drop-in. Plays on New Run only (not Continue); the prep timer is frozen until it hands over */
+function csIntro() {
+  if (UI.menuOn || GS.over) return;
+  if (CS.on) csFinish();
+  const T = CS_T.intro, e = { kind: 'intro', x: P.x, y: P.y, r: 15, csHide: true };
+  CS.on = true; CS.k = 'intro'; CS.T = T; CS.t = 0; CS.e = e; CS.base = V.s; CS.sx0 = P.x; CS.sy0 = P.y; CS.hit = false; CS.skipped = false; CS.shakeT = 0; CS.n++;
+  CS.col = '#8ea6e8'; CS.rgb = '142,166,232'; CS.title = 'GLOW'; CS.sub = 'ARENA ONLINE  ·  WAVE 1';
+  clearCache(cacheZ); const app = document.getElementById('app'); if (app) app.classList.add('cs');
+  keysDown && keysDown.clear && keysDown.clear(); if (typeof joy === 'object' && joy) { joy.x = 0; joy.y = 0; joy.id = null; }
+  csStinger('intro');
+}
+const csHidePlayer = () => CS.on && CS.k === 'intro' && !CS.hit;
 function csArrive() {
   if (CS.hit) return; CS.hit = true; const e = CS.e; if (e) e.csHide = false;
-  CS.shakeT = CS.k === 'sov' ? 0.42 : 0.26; CS.shakeA = CS.k === 'sov' ? 12 : 7;
+  CS.shakeT = CS.k === 'sov' ? 0.42 : CS.k === 'intro' ? 0 : 0.26; CS.shakeA = CS.k === 'sov' ? 12 : 7;
 }
 function csFinish() {
   if (!CS.on) return;
@@ -4321,6 +4336,7 @@ function csUpdate(dt) {
   if (CS.t >= T.dur) { csFinish(); return false; }
   const e = CS.e, pos = shooterPos(), fy = e.y + V.H * (V.H > V.W ? 0.1 : 0.13) / (CS.base * T.zoom); // frame the arrival in the upper middle so the title never covers it
   let cx, cy, z;
+  if (CS.k === 'intro') { const k = csEase(csSeg(CS.t, 0, T.glide)); cx = e.x; cy = e.y; z = k >= 1 ? 1 : T.zoom + (1 - T.zoom) * k; camX = cx; camY = cy; V.s = CS.base * z; V.ox = Math.round(V.W / 2 - cx * V.s); V.oy = Math.round(V.H / 2 - cy * V.s); return true; }
   if (CS.t < T.ret) { const k = csEase(CS.t / T.glide); cx = CS.sx0 + (e.x - CS.sx0) * k; cy = CS.sy0 + (fy - CS.sy0) * k; z = k >= 1 ? T.zoom : 1 + (T.zoom - 1) * k; }
   else { const k = csEase((CS.t - T.ret) / (T.dur - T.ret)); cx = e.x + (pos.x - e.x) * k; cy = fy + (pos.y - fy) * k; z = k >= 1 ? 1 : k <= 0 ? T.zoom : T.zoom + (1 - T.zoom) * k; }
   CS.cx = cx; CS.cy = cy; camX = cx; camY = cy;
@@ -4340,6 +4356,7 @@ function csBlitScaled(c, ctx) {
 }
 function csMap(ctx, ckey) {
   const zs = CS.base * CS.T.zoom;
+  if (CS.k === 'intro') { if (cacheA.key === ckey && cacheA.s >= V.s && csBlitScaled(cacheA, ctx)) return; ensureCache(cacheA, null, ckey, arPaint); blitCache(cacheA, ctx); return; }
   if (V.s === zs) { ensureCache(cacheZ, null, ckey, arPaint); blitCache(cacheZ, ctx); return; }
   if (cacheZ.key === ckey && cacheZ.s === zs && csBlitScaled(cacheZ, ctx)) return;
   if (cacheA.key === ckey && csBlitScaled(cacheA, ctx)) return;
@@ -4368,7 +4385,22 @@ function drawCutscene(c) {
   { const g = c.createRadialGradient(X, Y, R * 1.6, W / 2, H / 2, Math.hypot(W, H) * 0.62); g.addColorStop(0, 'rgba(3,4,9,0)'); g.addColorStop(1, 'rgba(3,4,9,' + (T.dim * env) + ')');
     c.fillStyle = g; c.fillRect(0, 0, W, H); if (sov) { c.fillStyle = 'rgba(3,4,9,' + (0.22 * env) + ')'; c.fillRect(0, 0, W, H); } }
   // build-up
-  if (!sov) {
+  if (CS.k === 'intro') {
+    const a = csSeg(t, 0.2, 0.36) * (1 - csSeg(t, T.impact, T.impact + 0.14));
+    if (a > 0) {
+      const lk = csOut(csSeg(t, 0.25, T.impact)), rr = R * (4.2 - 2.2 * lk), rot = (1 - lk) * 1.6;
+      c.globalAlpha = a; c.strokeStyle = 'rgba(' + rgb + ',0.95)'; c.lineWidth = 1.5 * d;
+      c.beginPath(); for (let i = 0; i < 6; i++) { const an = rot + i * TAU / 6, px = X + Math.cos(an) * rr, py = Y + Math.sin(an) * rr; i ? c.lineTo(px, py) : c.moveTo(px, py); } c.closePath(); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 1 * d; c.beginPath(); c.arc(X, Y, rr * 0.62, 0, TAU); c.stroke();
+      for (let i = 0; i < 6; i++) { const an = rot + i * TAU / 6, r0 = rr + 5 * d, r1 = rr + 12 * d; c.strokeStyle = 'rgba(' + rgb + ',0.8)'; c.beginPath(); c.moveTo(X + Math.cos(an) * r0, Y + Math.sin(an) * r0); c.lineTo(X + Math.cos(an) * r1, Y + Math.sin(an) * r1); c.stroke(); }
+      const bk = csEase(csSeg(t, 0.35, T.impact)), Rb = R * 14;
+      for (let i = 0; i < 6; i++) { const an = i * TAU / 6 + TAU / 12, r0 = Rb * (1 - bk) + R * 0.4, r1 = Math.max(R * 0.3, r0 - R * 4);
+        c.strokeStyle = 'rgba(' + rgb + ',0.75)'; c.lineWidth = 1.6 * d; c.beginPath(); c.moveTo(X + Math.cos(an) * r0, Y + Math.sin(an) * r0); c.lineTo(X + Math.cos(an) * r1, Y + Math.sin(an) * r1); c.stroke();
+        c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 0.8 * d; c.stroke(); }
+      const ck = csSeg(t, 0.7, T.impact); if (ck > 0) { c.fillStyle = 'rgba(255,255,255,' + 0.9 * ck + ')'; c.beginPath(); c.arc(X, Y, R * 0.45 * ck + d, 0, TAU); c.fill(); }
+      c.globalAlpha = 1;
+    }
+  } else if (!sov) {
     const a = csSeg(t, 0.5, 0.62) * (1 - csSeg(t, T.impact, T.impact + 0.12));
     if (a > 0) {
       const lk = csOut(csSeg(t, 0.55, T.impact)), rr = R * (2.6 - 1.1 * lk), rot = t * 2.4;
@@ -4414,11 +4446,11 @@ function drawCutscene(c) {
     const it = t - T.impact;
     if (it >= 0 && it < 0.75) {
       const waves = sov ? [0, 0.12] : [0];
-      for (const w0 of waves) { const k = csSeg(it, w0, w0 + (sov ? 0.62 : 0.5)); if (k <= 0 || k >= 1) continue; const rr = R * (1.1 + (sov ? 6 : 4.2) * csOut(k));
+      for (const w0 of waves) { const k = csSeg(it, w0, w0 + (sov ? 0.62 : 0.5)); if (k <= 0 || k >= 1) continue; const rr = R * (1.1 + (sov ? 6 : CS.k === 'intro' ? 5 : 4.2) * csOut(k));
         c.globalAlpha = 1 - k; c.strokeStyle = w0 ? 'rgba(255,255,255,0.9)' : 'rgba(' + rgb + ',1)'; c.lineWidth = (sov ? 3 : 2.4) * d * (1 - k * 0.6); c.beginPath(); c.arc(X, Y, rr, 0, TAU); c.stroke(); }
-      const sk = csSeg(it, 0, 0.32); if (sk < 1) { c.globalAlpha = 1 - sk; c.strokeStyle = '#fff'; c.lineWidth = 1.4 * d; const n = sov ? 16 : 12;
+      const sk = csSeg(it, 0, 0.32); if (sk < 1) { c.globalAlpha = (1 - sk) * (CS.k === 'intro' ? 0.6 : 1); c.strokeStyle = '#fff'; c.lineWidth = 1.4 * d; const n = sov ? 16 : CS.k === 'intro' ? 8 : 12;
         for (let i = 0; i < n; i++) { const an = i * TAU / n + (i % 2) * 0.09, r0 = R * (1.2 + 2.2 * csOut(sk)), r1 = r0 + R * (i % 2 ? 0.5 : 0.9) * (1 - sk); c.beginPath(); c.moveTo(X + Math.cos(an) * r0, Y + Math.sin(an) * r0); c.lineTo(X + Math.cos(an) * r1, Y + Math.sin(an) * r1); c.stroke(); } }
-      const fk = csSeg(it, 0, sov ? 0.3 : 0.16); if (fk < 1) { c.globalAlpha = (sov ? 0.3 : 0.16) * (1 - fk) * (1 - fk); c.fillStyle = sov ? '#f4f1ff' : 'rgba(' + rgb + ',1)'; c.fillRect(0, 0, W, H); }
+      const fk = csSeg(it, 0, sov ? 0.3 : 0.16); if (fk < 1) { c.globalAlpha = (sov ? 0.3 : CS.k === 'intro' ? 0.07 : 0.16) * (1 - fk) * (1 - fk); c.fillStyle = sov ? '#f4f1ff' : 'rgba(' + rgb + ',1)'; c.fillRect(0, 0, W, H); }
       c.globalAlpha = 1;
     }
   }
@@ -4457,6 +4489,11 @@ function csStinger(k) {
   if (!AC || !SAVE.sound || AC.state !== 'running') return;
   const t0 = AC.currentTime, out = SFXB || MASTER, sov = k === 'sov', T = CS_T[k], hit = t0 + T.impact;
   const env = (node, t, a, peak, hold, rel) => { node.gain.setValueAtTime(0.0001, t); node.gain.exponentialRampToValueAtTime(peak, t + a); node.gain.setValueAtTime(peak, t + a + hold); node.gain.exponentialRampToValueAtTime(0.0001, t + a + hold + rel); };
+  if (k === 'intro') { // soft airy whoosh in, a gentle low thump and a short soft air-burst on arrival (no tones, no chimes)
+    { const s = AC.createBufferSource(); s.buffer = NOISE; s.loop = true; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.6; f.frequency.setValueAtTime(380, t0 + 0.1); f.frequency.exponentialRampToValueAtTime(2200, hit); const g = AC.createGain(); env(g, t0 + 0.1, T.impact - 0.2, 0.05, 0.02, 0.08); s.connect(f); f.connect(g); g.connect(out); s.start(t0 + 0.1); s.stop(hit + 0.2); }
+    { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(120, hit); o.frequency.exponentialRampToValueAtTime(42, hit + 0.35); env(g, hit, 0.006, 0.2, 0.01, 0.38); o.connect(g); g.connect(out); o.start(hit); o.stop(hit + 0.5); }
+    { const s = AC.createBufferSource(); s.buffer = NOISE; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(3000, hit); f.frequency.exponentialRampToValueAtTime(300, hit + 0.5); const g = AC.createGain(); env(g, hit, 0.004, 0.09, 0.0, 0.45); s.connect(f); f.connect(g); g.connect(out); s.start(hit); s.stop(hit + 0.6); }
+    return; }
   // sub rumble
   { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(sov ? 46 : 54, t0); o.frequency.exponentialRampToValueAtTime(sov ? 30 : 38, hit + 0.6); env(g, t0, 0.35, sov ? 0.3 : 0.22, T.impact - 0.35, 0.9); o.connect(g); g.connect(out); o.start(t0); o.stop(hit + 1.6); }
   // rising tension: filtered noise sweep + soft rising tone
@@ -4483,6 +4520,33 @@ function arBuild() {
   AR.walls = M.shapes.filter((sh) => !sh.hid && sh.kind !== 'prop' && (sh.type === 'wall' || (sh.kind === 'path' && sh.type === 'floor' && !sh.closed && (sh.lw || 0) >= 8 && /^#cfd6ee$/i.test(sh.fill || ''))))  // + Chase's wall-coloured floor stroke (render only); AR.wallIds = new Set(AR.walls.map((w) => w.id));
   AR.outer = M.shapes.filter((sh) => sh.kind === 'prop' && AR_OUTER_PROPS[sh.prop] && !sh.hid);
   for (const sh of AR.outer) STA.hide.add(sh.id);
+  AR.inner = M.shapes.filter((sh) => sh.kind === 'prop' && AR_INNER_PROPS[sh.prop] && !sh.hid);
+  for (const sh of AR.inner) STA.hide.add(sh.id);
+}
+/* v47 (Chase): every interior prop redrawn like the walls: dark indigo core + crisp Armoury ice-blue outline, static, baked in the map cache */
+const AR_INNER_PROPS = { chair: 1, sofa: 1, bed: 1, floor_vent: 1, concrete_barrier: 1, fan_weapon_rack: 1, urb_park_bench: 1, rui_broken_statue: 1, urb_crosswalk: 1, urb_drain_grate: 1 };
+const AR_ICE = '#8ea6e8', AR_ICE_D = 'rgba(142,166,232,0.42)';
+function arInnerProps(c, snap) {
+  const s = snap.s;
+  const box = (x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2))); c.fillStyle = AR_COL.core; c.fill(); c.strokeStyle = AR_ICE; c.lineWidth = 1.7; c.stroke(); };
+  const ln = (x0, y0, x1, y1) => { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.strokeStyle = AR_ICE_D; c.lineWidth = 1.2; c.stroke(); };
+  for (const o of AR.inner) {
+    c.setTransform(s, 0, 0, s, o.x * s + snap.ox, o.y * s + snap.oy); c.rotate(o.r || 0); c.lineJoin = 'round'; c.lineCap = 'round';
+    const w = o.w, h = o.h, hw = w / 2, hh = h / 2;
+    switch (o.prop) {
+      case 'urb_crosswalk': { const n = 5, gap = w / (n * 2 - 1); for (let i = 0; i < n; i++) box(-hw + i * 2 * gap, -hh, gap, h, 2.5); break; }
+      case 'floor_vent': case 'urb_drain_grate': { box(-hw, -hh, w, h, Math.min(w, h) * 0.18); const long = w >= h, n = Math.max(3, Math.round((long ? w : h) / 16)); for (let i = 1; i < n; i++) { const k = -0.5 + i / n; if (long) ln(k * w, -hh + 6, k * w, hh - 6); else ln(-hw + 6, k * h, hw - 6, k * h); } break; }
+      case 'concrete_barrier': box(-hw, -hh, w, h, h * 0.3); ln(-hw + 12, 0, hw - 12, 0); break;
+      case 'bed': box(-hw, -hh, w, h, 8); box(-hw + 8, -hh + 8, w - 16, h * 0.2, 5); ln(-hw + 6, -hh + h * 0.42, hw - 6, -hh + h * 0.42); break;
+      case 'sofa': box(-hw, -hh, w, h, 8); ln(-hw + 8, -hh + h * 0.3, hw - 8, -hh + h * 0.3); ln(0, -hh + h * 0.3, 0, hh - 7); break;
+      case 'chair': box(-hw, -hh, w, h, 6); ln(-hw + 5, -hh + h * 0.28, hw - 5, -hh + h * 0.28); break;
+      case 'urb_park_bench': box(-hw, -hh, w, h, 6); ln(-hw + 7, -h / 6, hw - 7, -h / 6); ln(-hw + 7, h / 6, hw - 7, h / 6); break;
+      case 'fan_weapon_rack': box(-hw, -hh, w, h, 4); for (const k of [-0.25, 0, 0.25]) ln(k * w, -hh + 3, k * w, hh - 3); break;
+      case 'rui_broken_statue': { const r = Math.min(w, h) * 0.42; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fillStyle = AR_COL.core; c.fill(); c.strokeStyle = AR_ICE; c.lineWidth = 1.7; c.stroke(); c.beginPath(); c.rect(-r * 0.4, -r * 0.4, r * 0.8, r * 0.8); c.strokeStyle = AR_ICE_D; c.lineWidth = 1.2; c.stroke(); break; }
+      default: box(-hw, -hh, w, h, 6);
+    }
+  }
+  c.setTransform(1, 0, 0, 1, 0, 0);
 }
 /* the whole map-cache painter: void -> (floor | props | walls in Chase's layer order) -> outer props -> stations + labels */
 function arPaint(c, snap, cw, ch) {
@@ -4497,6 +4561,7 @@ function arPaint(c, snap, cw, ch) {
   }
   if (!wallsDone) arWalls(c, snap);
   c.setTransform(s, 0, 0, s, snap.ox, snap.oy); arOuterProps(c, px);
+  arInnerProps(c, snap);
   c.setTransform(1, 0, 0, 1, 0, 0);
   staPaintStatic(c, snap);
 }
@@ -4856,7 +4921,7 @@ function bodyHtml(st) {
   }
   if (k === 'armour') { let h = ''; for (const id of ['hp', 'def', 'regen', 'shield', 'thorns']) h += upRow(id); return h + '<div class="note">Shield soaks damage before health and recharges after 5 s without a hit.</div>'; }
   if (k === 'ammo') {
-    let h = row({ id: 'reup', icon: 'reload', name: 'Re-Up', desc: 'Fill every magazine now and cancel reloads', fx: GS.weapons.map((w) => esc(weaponDef(w).name) + ' <b>' + (w.rl > 0 ? 'reloading' : w.ammo + '/' + magOf(weaponDef(w))) + '</b>').join(' · '), btns: btn({ cost: REUP, act: 'reup' }), cls: 'running' });
+    let h = '';   // v47: Re-Up removed
     for (const id of ['mag', 'reload', 'regammo']) h += upRow(id);
     return h;
   }
@@ -4964,7 +5029,7 @@ popEl.addEventListener('click', (ev) => {
     case 'buym': ok = buyMount(arg); break; case 'sellm': ok = sellMount(arg); break;
     case 'buyd': ok = buyDrone(); break; case 'selld': ok = sellDrone(); break;
     case 'craft': ok = craftItem(arg); break; case 'ctier': ok = buyCraftTier(arg); break; case 'perk': ok = buyPerk(arg); break;
-    case 'reup': ok = reUp(); break; case 'vend': ok = buyVend(arg); break;
+    case 'vend': ok = buyVend(arg); break;
     case 'chest': { const n = openChest(); ok = n > 0; if (ok) toast('+' + fmtN(n) + ' Shards from the chest'); break; }
     case 'warp': ok = warp(UI.st); if (ok) { closeStation('away'); flash(); sfx('warp'); return; } break;
     case 'hatch': ok = useHatch(); if (ok) { closeStation('away'); flash(); sfx('warp'); toast('Up on the Upper Deck: you are safe'); return; } break;
@@ -5387,6 +5452,7 @@ function startRun() {
   SAVE.runs++; persist(); UI.menuOn = false; menuEl.classList.remove('on'); $('#hint').classList.remove('gone'); clearTimeout(hintTO); hintTO = setTimeout(hideHint, 12000);
   WG.tx = -1; refreshStats(); GS.hp = GS.stats.maxHp;
   rsCapture();   // snapshot for the prep before wave 1
+  csIntro();     // v47: run-start drop-in cutscene (New Run only)
 }
 let hintTO = 0; function hideHint() { clearTimeout(hintTO); $('#hint').classList.add('gone'); }
 function resumeWave() {
@@ -5472,7 +5538,7 @@ window.Game = {
   get music() { return MUS; }, musicLevel, sfxLevel, get sfxBus() { return SFXB; },
   get GS() { return GS; }, P, M, V, SAVE, WG, get EN() { return EN; }, get BUL() { return BUL; }, get TOWERS() { return TOWERS; }, get ST() { return GS_ST; }, joy, keysDown,
   startRun, startWave, mkEnemy, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
-  get CS() { return CS; }, csSkip, csCancel,
+  get CS() { return CS; }, csSkip, csCancel, csIntro, continueRun, rsCapture, weaponDef, WEAPONS, CRAFTS, FIRST_PREP,
   get cols() { return cols; }, get npInfo() { return { voices: MUS && MUS.info ? MUS.info() : null, track: MUS && MUS.track, failed: MUS && MUS.failed || '', state: typeof NP_STATE === 'string' ? NP_STATE : null, ac: AC ? AC.state : null, bus: MUS && MUS.bus ? MUS.bus.gain.value : null, dur: MUS && MUS.buf ? MUS.buf.duration : null, loop: MUS && MUS.src ? [MUS.src.loop, MUS.src.loopStart, MUS.src.loopEnd] : null, fallback: !!(MUS && !MUS.src && !MUS.buf && MUS.lay) }; }, musicApply, renderGame, drawStationsLive, get STA() { return STA; }, get mainCtx() { return mainCtx; }, get camX() { return camX; }, get camY() { return camY; },
   setCam(x, y) { camX = x; camY = y; }, setSpeed(k) { SPEED = k; }, tick, inputVec, get WV() { return WV; }, get EBUL() { return EBUL; }, get TELE() { return TELE; }, get HAZ() { return HAZ; }, get SHOCK() { return SHOCK; }, MOVES, playerHit, HITLOG, deckBlocks, get DECK() { return DECK; }, flowDir,
 };
