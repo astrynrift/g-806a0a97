@@ -4527,6 +4527,8 @@ function arBuild() {
   AR.outer = M.shapes.filter((sh) => sh.kind === 'prop' && AR_OUTER_PROPS[sh.prop] && !sh.hid);
   for (const sh of AR.outer) STA.hide.add(sh.id);
   AR.inner = M.shapes.filter((sh) => sh.kind === 'prop' && AR_INNER_PROPS[sh.prop] && !sh.hid);
+  for (const sh of M.shapes) if (sh.kind === 'prop' && sh.prop === 'chair' && !sh.hid) { sh.hid = true; STA.hide.add(sh.id); }   // v50 (Chase): the angled chair in the starting room's upper-right corner, above Treasury, is removed
+  AR.inner = AR.inner.filter((sh) => sh.prop !== 'chair');
   for (const sh of AR.inner) STA.hide.add(sh.id);
 }
 /* v47 (Chase): every interior prop redrawn like the walls: dark indigo core + crisp Armoury ice-blue outline, static, baked in the map cache */
