@@ -4012,48 +4012,49 @@ function drawMounts(ctx, t) {
     ctx.save(); ctx.translate(X, Y); ctx.fillStyle = 'rgba(20,24,40,0.9)'; ctx.strokeStyle = d.col; ctx.lineWidth = 2.2 * V.dpr; ctx.shadowColor = d.col; ctx.shadowBlur = 12 * V.dpr;
     ctx.beginPath(); ctx.arc(0, 0, 16 * V.s, 0, TAU); ctx.fill(); ctx.stroke(); ctx.rotate(a); ctx.lineCap = 'round'; ctx.lineWidth = 5 * V.s; ctx.beginPath(); ctx.moveTo(4 * V.s, 0); ctx.lineTo(26 * V.s, 0); ctx.stroke(); ctx.restore(); });
 }
-/* drone airframes (v51): compact dark chassis with an ice-blue outline, slim rotor arms, spinning rotor discs, a forward sensor lens, hover bob + ground shadow */
-function droneRotor(ctx, x, y, r, spin, col) {
-  ctx.fillStyle = 'rgba(190,230,255,0.10)'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
-  ctx.strokeStyle = 'rgba(214,240,255,0.55)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
-  ctx.strokeStyle = 'rgba(235,248,255,0.85)'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
-  for (let k = 0; k < 2; k++) { const q = spin + k * Math.PI; ctx.beginPath(); ctx.moveTo(x + Math.cos(q) * r * 0.9, y + Math.sin(q) * r * 0.9); ctx.lineTo(x - Math.cos(q) * r * 0.9, y - Math.sin(q) * r * 0.9); ctx.stroke(); }
-  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, 1.4, 0, TAU); ctx.fill();
+/* drone airframes v52 (Chase: too many overlapping lines): draw order = arms first, opaque hull on top, rotor rings fully outside the hull,
+   one faint spinning arc per rotor, soft filled shadow with no outline */
+const DR_DARK = '#0c1222';
+function droneRotor(ctx, x, y, r, spin, col, heavy) {
+  ctx.fillStyle = 'rgba(160,205,255,0.07)'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  ctx.strokeStyle = heavy ? 'rgba(222,234,255,0.75)' : 'rgba(214,236,255,0.6)'; ctx.lineWidth = heavy ? 1.5 : 1; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, r * 0.68, spin, spin + 1.5); ctx.stroke();
+  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, heavy ? 1.6 : 1.2, 0, TAU); ctx.fill();
 }
+function droneArm(ctx, x0, y0, x1, y1, w) { ctx.strokeStyle = '#8fc4ee'; ctx.lineWidth = w; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+function droneHull(ctx, pts, line, lw) { ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fillStyle = DR_DARK; ctx.fill(); ctx.strokeStyle = line; ctx.lineWidth = lw || 1.4; ctx.lineJoin = 'round'; ctx.stroke(); }
+function dronePoly(n, r, rot) { return Array.from({ length: n }, (_, i) => { const q = rot + i * TAU / n; return [Math.cos(q) * r, Math.sin(q) * r]; }); }
+function droneGlow(ctx, x, y, r, col) { ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 5 * V.dpr; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.restore(); }
 function drawDroneBody(ctx, m, col, spin, kick) {
-  const DARK = '#0e1526', LINE = '#9fd8ff'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  const arm = (ax, ay, w) => { ctx.strokeStyle = LINE; ctx.lineWidth = w + 1.6; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(ax, ay); ctx.stroke(); ctx.strokeStyle = DARK; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(ax, ay); ctx.stroke(); };
-  const hull = (path) => { ctx.beginPath(); path(); ctx.closePath(); ctx.fillStyle = DARK; ctx.fill(); ctx.strokeStyle = LINE; ctx.lineWidth = 1.4; ctx.stroke(); };
-  const lens = (x, r) => { ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 6 * V.dpr; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, 0, r, 0, TAU); ctx.fill(); ctx.restore(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x + r * 0.3, -r * 0.3, r * 0.35, 0, TAU); ctx.fill(); };
-  ctx.translate(-kick * 2.5, 0);
-  if (m === 'wing') { // swept-wing interceptor: delta hull, two ducted rotors in the wings
-    hull(() => { ctx.moveTo(10, 0); ctx.lineTo(-6, -9); ctx.lineTo(-3.5, -2.5); ctx.lineTo(-7, 0); ctx.lineTo(-3.5, 2.5); ctx.lineTo(-6, 9); });
-    droneRotor(ctx, -3, -6.5, 3.6, spin, col); droneRotor(ctx, -3, 6.5, 3.6, -spin, col);
-    ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-5, -7); ctx.lineTo(2, -2.6); ctx.moveTo(-5, 7); ctx.lineTo(2, 2.6); ctx.stroke(); lens(5, 1.7);
-  } else if (m === 'tri') { // tri-rotor guard: rounded triangle shell with a shield arc in front
-    for (const q of [0, 2.094, -2.094]) arm(Math.cos(q + Math.PI) * 10, Math.sin(q + Math.PI) * 10, 2);
-    for (const q of [0, 2.094, -2.094]) droneRotor(ctx, Math.cos(q + Math.PI) * 10, Math.sin(q + Math.PI) * 10, 4.4, q ? spin : -spin, col);
-    hull(() => { ctx.arc(0, 0, 5.2, 0, TAU); });
-    ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(0, 0, 8, -0.75, 0.75); ctx.stroke(); lens(2.4, 1.8);
-  } else if (m === 'heavy') { // coaxial heavy: one big stacked rotor over an armoured body, twin barrels
-    ctx.strokeStyle = LINE; ctx.lineWidth = 1; ctx.fillStyle = DARK; for (const o of [-3, 3]) { ctx.beginPath(); ctx.roundRect(3, o - 1.2, 9, 2.4, 1.2); ctx.fill(); ctx.stroke(); }
-    hull(() => { ctx.roundRect(-7, -6.5, 13, 13, 4); });
-    ctx.fillStyle = col; ctx.globalAlpha = 0.85; ctx.fillRect(-5, -6.5, 1.6, 13); ctx.globalAlpha = 1;
-    droneRotor(ctx, -1, 0, 9.5, spin, col); droneRotor(ctx, -1, 0, 7.5, -spin * 1.2, col); lens(4.2, 1.6);
-  } else { // quad X-frame
-    for (const q of [0.785, 2.356, -0.785, -2.356]) arm(Math.cos(q) * 10, Math.sin(q) * 10, 1.8);
-    for (const q of [0.785, 2.356, -0.785, -2.356]) droneRotor(ctx, Math.cos(q) * 10, Math.sin(q) * 10, 4.6, q > 0 ? spin : -spin, col);
-    hull(() => { ctx.roundRect(-5.5, -4, 11, 8, 3); });
-    ctx.fillStyle = col; ctx.globalAlpha = 0.8; ctx.fillRect(-3.5, -4, 1.4, 8); ctx.globalAlpha = 1; lens(3.6, 1.7);
+  const LINE = '#a6dcff'; ctx.translate(-kick * 2.2, 0);
+  if (m === 'wing') { // twin interceptor: one sleek delta wing, thin centre spine, nose sensor, two soft rear thruster dots
+    droneHull(ctx, [[11, 0], [-6, -8.5], [-3.2, -2.6], [-5, 0], [-3.2, 2.6], [-6, 8.5]], '#8fe9ff');
+    ctx.fillStyle = 'rgba(143,233,255,0.75)'; for (const o of [-2.6, 2.6]) { ctx.beginPath(); ctx.arc(-3.6, o, 1, 0, TAU); ctx.fill(); }
+    droneGlow(ctx, 7, 0, 1.5, col);
+  } else if (m === 'tri') { // aegis: hex core, 3 arms out to 3 separated outer rotors, central eye dot
+    const rot = [0, TAU / 3, -TAU / 3];
+    for (const q of rot) droneArm(ctx, -Math.cos(q) * 4, -Math.sin(q) * 4, -Math.cos(q) * 7.3, -Math.sin(q) * 7.3, 1.8);
+    for (const q of rot) droneRotor(ctx, -Math.cos(q) * 11.5, -Math.sin(q) * 11.5, 4.3, q ? spin : -spin, col);
+    droneHull(ctx, dronePoly(6, 5.6, 0), LINE);
+    droneGlow(ctx, 0, 0, 1.9, col);
+  } else if (m === 'heavy') { // vanguard gunship: wide armoured hex chassis, 4 chunky rotor pods at the corners, a recessed front emitter slit (no barrels)
+    const pods = [[8.5, -9], [8.5, 9], [-8.5, -9], [-8.5, 9]];
+    for (const [x, y] of pods) droneArm(ctx, Math.sign(x) * 5, Math.sign(y) * 3.5, x - Math.sign(x) * 3.16, y - Math.sign(y) * 3.34, 2.6);
+    for (const [x, y] of pods) droneRotor(ctx, x, y, 4.6, x > 0 ? spin : -spin, col, true);
+    droneHull(ctx, [[-8.5, -3.4], [-6, -6], [6, -6], [9, -3.4], [9, 3.4], [6, 6], [-6, 6], [-8.5, 3.4]], '#ffd2a0', 1.6);
+    ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 5 * V.dpr; ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(5.2, -2.6, 1.8, 5.2, 0.9); ctx.fill(); ctx.restore();
+  } else { // base quad X-frame: small octagon core, 4 arms out to 4 separated outer rotors, front lens dot
+    const rot = [0.785, 2.356, -0.785, -2.356];
+    for (const q of rot) droneArm(ctx, Math.cos(q) * 3, Math.sin(q) * 3, Math.cos(q) * 6.9, Math.sin(q) * 6.9, 1.6);
+    for (const q of rot) droneRotor(ctx, Math.cos(q) * 11, Math.sin(q) * 11, 4.2, q > 0 ? spin : -spin, col);
+    droneHull(ctx, dronePoly(8, 5.2, Math.PI / 8), LINE);
+    droneGlow(ctx, 2.6, 0, 1.6, col);
   }
 }
 function drawDrone(ctx) {
   const D = GS.drone; if (!D || !D.bots) return; const d = droneDef(D), m = d.model || 'quad', col = d.col || '#bfe8ff', sz = (m === 'heavy' ? 1.45 : 1.3) * V.s;
   for (const b of D.bots) {
     const alt = 12 + Math.sin(GS.t * 2.6 + (b.ph || 0)) * 1.6, X = sx(b.x), Y = sy(b.y);
-    // ground shadow: drifts with the bank, shrinks and fades as the drone rises
-    ctx.save(); ctx.globalAlpha = 0.28 - (alt - 12) * 0.02; ctx.fillStyle = '#02040a'; ctx.beginPath(); ctx.ellipse(X + (b.bank || 0) * 6 * sz, Y + alt * 0.35 * sz, 10 * sz * (1 - (alt - 12) * 0.015), 4.2 * sz, 0, 0, TAU); ctx.fill();
-    ctx.globalAlpha = 0.18; ctx.strokeStyle = '#9fd8ff'; ctx.lineWidth = 1 * V.dpr; ctx.beginPath(); ctx.ellipse(X, Y + alt * 0.35 * sz, 13 * sz, 5.2 * sz, 0, 0, TAU); ctx.stroke(); ctx.restore();
     ctx.save(); ctx.translate(X, Y - alt * 0.55 * sz); ctx.rotate(b.ang || 0); ctx.scale(sz * (1 - Math.abs(b.pitch || 0) * 0.18), sz * (1 - Math.abs(b.bank || 0) * 0.35));
     drawDroneBody(ctx, m, col, b.spin || GS.t * 40, b.kick || 0); ctx.restore();
   }
