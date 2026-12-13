@@ -1976,21 +1976,18 @@ function autoTiers(base, craft) {
     ? [['+15% damage', _dmx(1.15)], ['+15% fire rate', _rt(1.15)], sig, mr, ['+30% damage', _dmx(1.3)]]
     : [['+10% damage', _dmx(1.1)], ['+10% fire rate', _rt(1.1)], sig, mr, ['+20% damage', _dmx(1.2)]];
 }
-const BASE_TIERS = {};
-for (const id in WEAPONS) { BASE_TIERS[id] = autoTiers(id, false); for (const c of WEAPONS[id].crafts || []) if (!CRAFT_TIERS[c] || CRAFT_TIERS[c].length < 5) CRAFT_TIERS[c] = autoTiers(id, true); }
-BASE_TIERS.drone = autoTiers('drone', false);
+for (const id in WEAPONS) { for (const c of WEAPONS[id].crafts || []) if (!CRAFT_TIERS[c] || CRAFT_TIERS[c].length < 5) CRAFT_TIERS[c] = autoTiers(id, true); }
 for (const c of DRONE.crafts) if (!CRAFT_TIERS[c]) CRAFT_TIERS[c] = autoTiers('drone', true);
 function applyTiers(d, list, n) { if (list) for (let i = 0; i < Math.min(5, n || 0); i++) list[i][1](d); }
 function weaponDef(w) {
   const b = WEAPONS[w.id];
   const d = w.craft ? Object.assign({}, b, CRAFTS[w.craft], { crafts: null }) : Object.assign({}, b);
-  applyTiers(d, BASE_TIERS[w.id], w.btier);
   if (w.craft) applyTiers(d, CRAFT_TIERS[w.craft], w.tier);
   d.rate *= PLAYER_ATK_SPD; if (d.reload) d.reload *= RELOAD_MUL;
   d.mag = Math.round(d.mag); return d;
 }
 function mountDef(m) { const b = MOUNTS[m.id], d = m.craft ? Object.assign({}, b, CRAFTS[m.craft], { crafts: null }) : Object.assign({}, b); d.rate *= PLAYER_ATK_SPD; return d; }
-function droneDef(d) { const o = d.craft ? Object.assign({}, DRONE, CRAFTS[d.craft]) : Object.assign({}, DRONE); applyTiers(o, BASE_TIERS.drone, d.btier); if (d.craft) applyTiers(o, CRAFT_TIERS[d.craft], d.tier); o.rate *= PLAYER_ATK_SPD; return o; }
+function droneDef(d) { const o = d.craft ? Object.assign({}, DRONE, CRAFTS[d.craft]) : Object.assign({}, DRONE); if (d.craft) applyTiers(o, CRAFT_TIERS[d.craft], d.tier); o.rate *= PLAYER_ATK_SPD; return o; }
 const L = (id) => GS.lv[id] || 0;
 const up = (id) => levelTotal(UPG[id], L(id));
 
@@ -3090,6 +3087,7 @@ function updateWeapons(dt) {
     if (!tgt) { w.cd = 0; continue; }
     let rate = d.rate * S.rateMul; if (d.spin) { w.spin = Math.min(3, w.spin + 1 / rate * 2 * (d.spinUp || 1)); w.lastShot = GS.t; rate *= 1 + (d.spinMax || 0.5) * Math.min(1, w.spin / 3); }
     if (w.finT > GS.t) rate *= 1.3;
+    rate = fireRateCap(w.id, d, rate);   // v66 (Chase): nothing fires too fast, however fire-rate bonuses stack
     w.aim = Math.atan2(tgt.y - origin.y, tgt.x - origin.x);
     if (d.burst) { w.burstLeft = d.burst; w.bt = 0; w.cd = 1 / rate; continue; }
     w.cd += 1 / rate; if (w.cd < 0) w.cd = 0; fireWeapon(w, d, w.aim, tgt); w.ammo--;
@@ -3303,6 +3301,10 @@ function playerHit(dmg, src) {
     GS.hp = 0; gameOver();
   }
 }
+
+/* v66 (Chase): fire-rate ceiling. Fast automatics stay brisk but readable; heavy / melee / deployed weapons keep their pace. */
+const RATE_CAP_FAST = 11, RATE_CAP_STD = 6;
+function fireRateCap(id, d, rate) { const fast = id === 'rapid' || d.type === 'flame' || d.type === 'x_beam'; return Math.min(rate, fast ? RATE_CAP_FAST : RATE_CAP_STD); }
 
 /* ---------- the 20 open-space weapons (10b-weapons-ext-data.js): firing, live objects, drawing ----------
    No homing, no lock-on, no knockback, nothing bounces off walls. Shots go where they were aimed when fired.
@@ -4922,8 +4924,7 @@ function craftItem(cid) {
 }
 function buyPerk(id) { const p = LAB.find((x) => x.id === id); if (hasPerk(id) || GS.perks.length >= LAB_MAX || !canPay(p.price)) return false; pay(p.price); GS.perks.push(id); return true; }
 function buyCraftTier(wid) { const w = GS.weapons.find((x) => x.id === wid); if (!w || !w.craft || !CRAFT_TIERS[w.craft]) return false; const t = w.tier || 0; if (t >= 5 || !canPay(TIER_COSTS[t])) return false; pay(TIER_COSTS[t], 'w_' + wid); w.tier = t + 1; w.ammo = Math.min(magOf(weaponDef(w)), w.ammo); return true; }
-function buyBaseTier(wid) { const w = GS.weapons.find((x) => x.id === wid); if (!w) return false; const t = w.btier || 0; if (t >= 5 || !canPay(TIER_COSTS[t])) return false; pay(TIER_COSTS[t], 'w_' + wid); w.btier = t + 1; w.ammo = Math.min(magOf(weaponDef(w)), w.ammo); return true; }
-function buyDroneTier(kind) { const D = GS.drone; if (!D) return false; const f = kind === 'craft' ? 'tier' : 'btier'; if (f === 'tier' && !D.craft) return false; const t = D[f] || 0; if (t >= 5 || !canPay(TIER_COSTS[t])) return false; pay(TIER_COSTS[t], 'drone'); D[f] = t + 1; return true; }
+function buyDroneTier(kind) { const D = GS.drone; if (!D || !D.craft) return false; const t = D.tier || 0; if (t >= 5 || !canPay(TIER_COSTS[t])) return false; pay(TIER_COSTS[t], 'drone'); D.tier = t + 1; return true; }   // v66: tiers only on crafted drone paths
 function reUp() { if (!canPay(REUP)) return false; pay(REUP); for (const w of GS.weapons) { w.ammo = magOf(weaponDef(w)); w.rl = 0; } return true; }
 /* vending: intermissions only; always online right before a boss wave; lockout counted in waves and growing */
 function vendOnline() { if (GS.phase === 'wave') return false; const next = GS.wave + 1; return isBossWave(next) || GS.vendLock <= 0; }
@@ -5154,7 +5155,7 @@ function bodyHtml(st) {
     return h;
   }
   if (k === 'crafting') {
-    let h = '<div class="note top">One step, one way: a crafted item can\u2019t be reverted or crafted again. Damage and Fire Rate upgrades and base tiers carry over.</div>';
+    let h = '<div class="note top">One step, one way: a crafted item can\u2019t be reverted or crafted again. Damage and Fire Rate upgrades carry over.</div>';
     const groups = [];
     for (const w of GS.weapons) groups.push({ name: weaponDef(w).name, done: w.craft, list: WEAPONS[w.id].crafts, icon: WEAPONS[w.id].icon, w });
     if (GS.drone) groups.push({ name: droneDef(GS.drone).name, done: GS.drone.craft, list: DRONE.crafts, icon: 'drone' });
@@ -5162,8 +5163,6 @@ function bodyHtml(st) {
       btns: t >= 5 ? btn({ status: 'MAX', check: true }) : btn({ cost: TIER_COSTS[t], act, arg }) });
     for (const g of groups) {
       h += head(g.name, g.done ? 'crafted' : 'pick one');
-      const bt = Math.min(5, (g.w ? g.w.btier : GS.drone && GS.drone.btier) || 0), bid = g.w ? g.w.id : 'drone', base = g.w ? WEAPONS[g.w.id] : DRONE;
-      h += tierRow('t' + bid, g.icon, base.name + ' tiers', 'Base tiers stay with the weapon after crafting', bt, BASE_TIERS[bid], g.w ? 'btier' : 'dtier', g.w ? g.w.id : 'base');
       if (g.done && CRAFT_TIERS[g.done]) {
         const t = Math.min(5, (g.w ? g.w.tier : GS.drone.tier) || 0);
         h += tierRow('c' + g.done, g.icon, CRAFTS[g.done].name, CRAFTS[g.done].desc, t, CRAFT_TIERS[g.done], g.w ? 'ctier' : 'dtier', g.w ? g.w.id : 'craft');
@@ -5227,7 +5226,7 @@ popEl.addEventListener('click', (ev) => {
     case 'tgt': { const [id, m] = arg.split(':'); const w = GS.weapons.find((x) => x.id === id); if (w) w.target = m; ok = true; break; }
     case 'buym': ok = buyMount(arg); break; case 'sellm': ok = sellMount(arg); break;
     case 'buyd': ok = buyDrone(); break; case 'selld': ok = sellDrone(); break;
-    case 'craft': ok = craftItem(arg); break; case 'ctier': ok = buyCraftTier(arg); break; case 'btier': ok = buyBaseTier(arg); break; case 'dtier': ok = buyDroneTier(arg); break; case 'perk': ok = buyPerk(arg); break;
+    case 'craft': ok = craftItem(arg); break; case 'ctier': ok = buyCraftTier(arg); break; case 'dtier': ok = buyDroneTier(arg); break; case 'perk': ok = buyPerk(arg); break;
     case 'vend': ok = buyVend(arg); break;
     case 'chest': { const n = openChest(); ok = n > 0; if (ok) toast('+' + fmtN(n) + ' Shards from the chest'); break; }
     case 'warp': ok = warp(UI.st); if (ok) { closeStation('away'); flash(); sfx('warp'); return; } break;
@@ -5794,7 +5793,7 @@ window.Game = {
   get music() { return MUS; }, musicLevel, sfxLevel, get sfxBus() { return SFXB; },
   get GS() { return GS; }, P, M, V, SAVE, WG, get EN() { return EN; }, get BUL() { return BUL; }, get TOWERS() { return TOWERS; }, get ST() { return GS_ST; }, joy, keysDown,
   startRun, startWave, mkEnemy, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
-  get CS() { return CS; }, csSkip, csCancel, csIntro, continueRun, rsCapture, weaponDef, WEAPONS, CRAFTS, CRAFT_TIERS, BASE_TIERS, DRONE, buyBaseTier, buyDroneTier, buyCraftTier, craftItem, droneDef, buyDrone, bodyHtml, endWave, get GARR() { return GARR; }, get XO() { return XO; }, hurt, audioInit, nz, get AC() { return AC; }, set AC(v) { AC = v; }, get SFXB() { return SFXB; }, set SFXB(v) { SFXB = v; }, get SAVE() { return SAVE; }, get WSFX_LAST() { return WSFX_LAST; }, wsfxPlay, weaponSfx, get WSFX_FAM() { return WSFX_FAM; }, get PORTALS() { return PORTALS; }, get WV() { return WV; }, isBossWave, isSovWave, get MINES() { return MINES; }, MINE, INTERMISSION, FIRST_PREP,
+  get CS() { return CS; }, csSkip, csCancel, csIntro, continueRun, rsCapture, weaponDef, WEAPONS, CRAFTS, CRAFT_TIERS, DRONE, buyDroneTier, buyCraftTier, craftItem, droneDef, buyDrone, bodyHtml, endWave, get GARR() { return GARR; }, get XO() { return XO; }, hurt, audioInit, nz, get AC() { return AC; }, set AC(v) { AC = v; }, get SFXB() { return SFXB; }, set SFXB(v) { SFXB = v; }, get SAVE() { return SAVE; }, get WSFX_LAST() { return WSFX_LAST; }, wsfxPlay, weaponSfx, get WSFX_FAM() { return WSFX_FAM; }, get PORTALS() { return PORTALS; }, get WV() { return WV; }, isBossWave, isSovWave, get MINES() { return MINES; }, MINE, INTERMISSION, FIRST_PREP,
   get cols() { return cols; }, get npInfo() { return { voices: MUS && MUS.info ? MUS.info() : null, track: MUS && MUS.track, failed: MUS && MUS.failed || '', state: typeof NP_STATE === 'string' ? NP_STATE : null, ac: AC ? AC.state : null, bus: MUS && MUS.bus ? MUS.bus.gain.value : null, dur: MUS && MUS.buf ? MUS.buf.duration : null, loop: MUS && MUS.src ? [MUS.src.loop, MUS.src.loopStart, MUS.src.loopEnd] : null, fallback: !!(MUS && !MUS.src && !MUS.buf && MUS.lay) }; }, musicApply, renderGame, drawStationsLive, get STA() { return STA; }, get mainCtx() { return mainCtx; }, get camX() { return camX; }, get camY() { return camY; },
   setCam(x, y) { camX = x; camY = y; }, setSpeed(k) { SPEED = k; }, tick, inputVec, get PORTALS() { return PORTALS; }, get WV() { return WV; }, get EBUL() { return EBUL; }, get TELE() { return TELE; }, get HAZ() { return HAZ; }, get SHOCK() { return SHOCK; }, MOVES, playerHit, HITLOG, deckBlocks, get DECK() { return DECK; }, flowDir,
 };
@@ -5859,6 +5858,10 @@ function continueRun() {
   GS.mounts = [null, null];
   if (GS.drone && GS.drone.craft && !CRAFTS[GS.drone.craft]) GS.drone.craft = null;
   if (GS.drone) GS.drone.bots = null;
+  // v66 (Chase): base weapon / base drone tiers removed; tiers exist only on crafted paths. Refund base tiers a legacy save bought.
+  { const tb = (n) => { let s2 = 0; for (let i = 0; i < Math.min(5, n || 0); i++) s2 += TIER_COSTS[i]; return s2; };
+    for (const w of GS.weapons || []) if (w && w.btier) { GS.shards += tb(w.btier); w.btier = 0; }
+    if (GS.drone && GS.drone.btier) { GS.shards += tb(GS.drone.btier); GS.drone.btier = 0; } }
   if (typeof GS.cores !== 'number') GS.cores = 0;
   if (typeof GS.hatchUses !== 'number') GS.hatchUses = 0;
   if (typeof GS.warpUses !== 'number') GS.warpUses = 0;
