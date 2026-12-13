@@ -5453,6 +5453,7 @@ document.addEventListener('visibilitychange', () => {
 for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(ev, () => { audioInit(); }, { passive: true, capture: true });
 window.addEventListener('pageshow', () => { if (AC && SAVE.sound && AC.state !== 'running') { try { AC.resume(); } catch (e) {} } });
 
+const SPAWN_X = 50;
 /* ---------- main: run flow, per-frame update, input, start ---------- */
 let orderMemo = { ver: -1, list: [], pulse: [] };
 const ordered = () => { if (orderMemo.ver !== sceneVer) orderMemo = { ver: sceneVer, list: layerOrder().filter(staKeep), pulse: M.shapes.filter((s) => s.glow.on && s.glow.pulse && staKeep(s)) }; return orderMemo.list; };
@@ -5548,7 +5549,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && !UI
 
 function init() {
   newRun(); E.mode = 'play'; resize();
-  loadMapObject(GAME_MAP); orderMemo.ver = -1; clearCache(cacheA); buildColliders(); buildStations(); buildWalkGrid(); blockDeckInWalkGrid(); staBuild(); staPlants(); arBuild(); STA.ver = sceneVer; orderMemo.ver = -1; clearCache(cacheA);
+  loadMapObject(GAME_MAP); M.spawn.x = SPAWN_X;   // v49 (Chase): centred left-to-right in the starting room (walls at x -198 and 298)
+  orderMemo.ver = -1; clearCache(cacheA); buildColliders(); buildStations(); buildWalkGrid(); blockDeckInWalkGrid(); staBuild(); staPlants(); arBuild(); STA.ver = sceneVer; orderMemo.ver = -1; clearCache(cacheA);
   P.x = M.spawn.x; P.y = M.spawn.y; camX = P.x; camY = P.y;
   showMenu('start');
   requestAnimationFrame(loop);
