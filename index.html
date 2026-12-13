@@ -5860,6 +5860,69 @@ function continueRun() {
 
 init();
 
+/* ===== TEMP TEST MODE (v60, Chase: temporary testing helper) =====
+   Set TEMP_TEST_MODE to false, or delete this whole file, to remove it completely. */
+const TEMP_TEST_MODE = true;
+if (TEMP_TEST_MODE) (function tempTestInit() {
+  const TEST_SHARDS = 500000;
+  const _startRun = startRun;
+  startRun = function () { _startRun(); GS.shards = TEST_SHARDS; };
+
+  function tempJumpWave(n) {
+    n = Math.floor(+n); if (!isFinite(n) || n < 1) return false;
+    if (UI.menuOn || GS.over || !GS) return false;
+    csCancel(); CS.on = false;
+    if (GS.active) closeStation('away');
+    EN.length = 0; EBUL.length = 0; PORTALS.length = 0; PORTAL_RECENT.length = 0;
+    MINES.length = 0; SIGILS.length = 0;
+    resetBossFx();
+    WV.queue = []; WV.full = null; WV.boss = null; WV.total = 0; WV.killed = 0; WV.spawnT = 0;
+    GS.resumeQueue = null;
+    BUL = []; FX = []; ZONES = []; BEAMS = []; LOBS = [];
+    startWave(n);
+    return true;
+  }
+
+  const css = document.createElement('style');
+  css.textContent = `
+  #ttBtn,#ttBar{pointer-events:auto}
+  #app.cs #ttBtn,#app.cs #ttBar{opacity:1!important}
+  #ttBtn{position:absolute;left:max(10px,env(safe-area-inset-left));top:50%;transform:translateY(-50%);z-index:40;min-width:44px;height:30px;padding:0 10px;border-radius:15px;
+    border:1px solid rgba(190,215,255,.45);background:rgba(10,14,28,.72);color:#cfe3ff;font:700 11px/1 system-ui,-apple-system,sans-serif;letter-spacing:.12em;touch-action:none}
+  #ttBar{position:absolute;left:calc(max(10px,env(safe-area-inset-left)) + 52px);top:50%;transform:translateY(-50%);z-index:40;display:none;flex-direction:column;gap:6px;padding:8px;
+    border-radius:12px;border:1px solid rgba(190,215,255,.3);background:rgba(8,11,24,.9);box-shadow:0 6px 24px rgba(0,0,0,.45);touch-action:none}
+  #ttBar.on{display:flex}
+  #ttBar .r{display:flex;gap:6px;align-items:center}
+  #ttBar button{min-width:44px;height:36px;padding:0 10px;border-radius:9px;border:1px solid rgba(190,215,255,.35);background:rgba(40,56,96,.7);color:#eaf3ff;font:700 13px/1 system-ui,-apple-system,sans-serif}
+  #ttBar button:active{background:rgba(80,110,170,.85)}
+  #ttBar input{width:70px;height:36px;border-radius:9px;border:1px solid rgba(190,215,255,.35);background:rgba(0,0,0,.5);color:#fff;font:700 15px/1 system-ui;text-align:center;padding:0}
+  #ttBar .lbl{color:#9fb4d8;font:600 11px/1 system-ui;letter-spacing:.08em}
+  body:has(#menu.on) #ttBtn,body:has(#menu.on) #ttBar{display:none!important}`;
+  document.head.appendChild(css);
+  const app = document.getElementById('app');
+  const btn = document.createElement('button'); btn.id = 'ttBtn'; btn.textContent = 'TEST'; btn.setAttribute('aria-label', 'Test menu');
+  const bar = document.createElement('div'); bar.id = 'ttBar';
+  bar.innerHTML = `<div class="r"><span class="lbl">WAVE</span><input id="ttIn" type="number" min="1" inputmode="numeric" placeholder="#"><button data-go="in">Go</button></div>
+    <div class="r"><button data-rel="-1">-1</button><button data-rel="1">+1</button><button data-w="5">W5 Boss</button><button data-w="15">W15 Boss</button></div>
+    <div class="r"><button data-w="20">W20 Sov</button><button data-w="40">W40 Sov</button><button data-sh="1">+500k</button></div>`;
+  app.appendChild(btn); app.appendChild(bar);
+  for (const el of [btn, bar]) for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'click'])
+    el.addEventListener(ev, (e) => { e.stopPropagation(); if (el === btn && ev === 'pointerdown') e.preventDefault(); });
+  const inp = bar.querySelector('#ttIn');
+  const jump = (n) => { if (tempJumpWave(n)) inp.value = GS.wave; };
+  btn.addEventListener('click', () => { const on = bar.classList.toggle('on'); if (on) inp.value = Math.max(1, GS.wave || 1); });
+  bar.addEventListener('click', (e) => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.go) jump(inp.value);
+    else if (t.dataset.rel) jump(Math.max(1, (GS.wave || 0) + (+t.dataset.rel)));
+    else if (t.dataset.w) jump(+t.dataset.w);
+    else if (t.dataset.sh) { GS.shards += TEST_SHARDS; }
+  });
+  inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { jump(inp.value); inp.blur(); } });
+  inp.addEventListener('keyup', (e) => e.stopPropagation());
+  window.Game.tempJumpWave = tempJumpWave; window.Game.TEMP_TEST_MODE = TEMP_TEST_MODE;
+})();
+
 })();
 </script>
 </body>
