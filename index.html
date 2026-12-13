@@ -4053,16 +4053,21 @@ function drawGroupArrow(ctx, dt) {
 }
 
 /* spawn portals: small glowing swirling ring in the enemy colour, drawn in one additive pass */
-function drawPortals(ctx) {   // v48 (Chase): clean static spawn marker, no spin, no glow sprites, no additive pass. A thin diamond tightens onto the spot as the enemy is about to appear.
+function drawPortals(ctx) {   // v49 (Chase): two staggered thin circle ripples expanding outward from the spawn point, ease-out growth + fade, plus a tiny centre dot. No glow, no blur, no additive.
   if (!PORTALS.length) return;
-  ctx.save(); ctx.lineJoin = 'round'; ctx.lineWidth = 1.9 * V.dpr;
+  ctx.save(); ctx.lineWidth = 1.7 * V.dpr;
   for (const p of PORTALS) {
     if (p.dead || !onScreen(p.x, p.y, 40)) continue;
-    const X = sx(p.x), Y = sy(p.y), k = Math.min(1, p.t / PORTAL_LEAD), R = (20 - 11 * k) * V.s;
-    ctx.strokeStyle = p.col; ctx.globalAlpha = 0.55 + 0.45 * k;
-    ctx.beginPath(); ctx.moveTo(X, Y - R); ctx.lineTo(X + R, Y); ctx.lineTo(X, Y + R); ctx.lineTo(X - R, Y); ctx.closePath(); ctx.stroke();
-    ctx.globalAlpha = 0.2 + 0.25 * k; ctx.fillStyle = p.col; ctx.fill();
-    ctx.globalAlpha = 0.9; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X, Y, (1.4 + 1.2 * k) * V.dpr, 0, TAU); ctx.fill();
+    const X = sx(p.x), Y = sy(p.y); ctx.strokeStyle = p.col;
+    for (const off of [0, 0.5]) {
+      const u = p.t / PORTAL_LEAD - off; if (u <= 0 || u >= 1) continue;
+      const k = 1 - (1 - u) * (1 - u) * (1 - u), R = (4 + 20 * k) * V.s;
+      ctx.globalAlpha = 0.9 * (1 - u * u);
+      ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke();
+    }
+    const t = Math.min(1, p.t / PORTAL_LEAD);
+    ctx.globalAlpha = 0.85; ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(X, Y, (1.6 + 0.8 * t) * V.dpr, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 0.9; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X, Y, (0.9 + 0.4 * t) * V.dpr, 0, TAU); ctx.fill();
   }
   ctx.globalAlpha = 1; ctx.restore();
 }
