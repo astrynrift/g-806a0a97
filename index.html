@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta name="robots" content="noindex, nofollow">
+<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -197,6 +197,10 @@ body:has(#pop.on) #ammo{opacity:0}
 #settings .wide.sq{color:#cfe0ff;border-color:rgba(160,190,255,.4)}
 #settings{max-height:calc(100% - max(12px,env(safe-area-inset-top)) - var(--fs)*2.3 - 10px - max(10px,env(safe-area-inset-bottom)));overflow-y:auto;-webkit-overflow-scrolling:touch}
 #settings .sbtns{display:flex;gap:8px}#settings .sbtns .wide{flex:1;margin-top:6px;padding:8px 4px;white-space:nowrap}
+
+/* v46 cutscenes: HUD steps aside while a cinematic plays */
+#hud,#wavebox,#bossbar,#tr,#ammo,#joy,#toast,#big,#hint{transition:opacity .25s}
+#app.cs #hud,#app.cs #wavebox,#app.cs #bossbar,#app.cs #tr,#app.cs #ammo,#app.cs #joy,#app.cs #toast,#app.cs #big,#app.cs #hint{opacity:0!important;pointer-events:none!important}
 
 </style>
 </head>
@@ -2230,7 +2234,9 @@ function mkEnemy(kind, x, y, o) {
   }
   Object.assign(e, { id: eid++, x, y, ang: Math.random() * TAU, hp: e.baseHp, armour: arm, hitCd: 0, slowT: 0, slowA: 0, freezeT: 0, burnT: 0, burnDps: 0, markT: 0, flashT: 0, crackT: 0, st: 'walk', stT: 0, cd: rnd(0.5, 2), healT: 0, phase: Math.random() * TAU, lane: (Math.random() - 0.5) * 0.9, dead: false, ttl: 0 });
   if (e.boss) { WV.boss = e; e.born = GS.t; e.bornRamp = waveRamp(); e.bornSpdRamp = spdRampOf(null); }
-  EN.push(e); if (ETYPES[kind] && ETYPES[kind].late) lateInit(e, o); return e;
+  EN.push(e); if (ETYPES[kind] && ETYPES[kind].late) lateInit(e, o);
+  if (e.boss && GS.phase === 'wave' && !o.noCs) csStart(e);
+  return e;
 }
 /* ---------- portal spawns (Chase 2026-12-10): normal enemies and mini bosses come out of small telegraphed portals spread around the player ----------
    A portal opens PORTAL_LEAD seconds before its enemy would have spawned and the enemy emerges at the old spawn time, so pacing is unchanged.
@@ -3217,7 +3223,7 @@ function updateTrail(dt) {
 
 /* ---------- you get hit ---------- */
 function playerHit(dmg, src) {
-  if (GS.deck || GS.over || GS.vanishT > 0) return;
+  if (GS.deck || GS.over || GS.vanishT > 0 || GS.csGrace > 0) return;
   dmg *= 1 - GS.stats.def;
   if (GS.stats.thorns > 0 && src && !src.dead) { hurt(src, dmg * GS.stats.thorns, {}); FX.push({ type: 'ring', x: P.x, y: P.y, r: P.r + 6, col: '#ffffff', t: 0, life: 0.18 }); }
   GS.shieldT = 5;
@@ -3826,8 +3832,7 @@ function onScreen(x, y, m) { const X = sx(x), Y = sy(y); return X > -m && Y > -m
 function renderGame(t) {
   const ctx = mainCtx; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = M.bg; ctx.fillRect(0, 0, V.W, V.H);
-  const order = ordered(), ckey = 'A' + sceneVer, fresh = cacheA.key === ckey && cacheCovers(cacheA); ensureCache(cacheA, order, ckey);
-  if (!fresh) staPaintStatic(cacheA.ctx, { s: cacheA.s, ox: cacheA.ox + cacheA.mx, oy: cacheA.oy + cacheA.my }); blitCache(cacheA, ctx);
+  const ckey = 'A' + sceneVer; if (CS.on && V.s !== CS.base) csMap(ctx, ckey); else { ensureCache(cacheA, null, ckey, arPaint); blitCache(cacheA, ctx); }
   drawPulseHalos(ctx, orderMemo.pulse, t);
   if (ART.s !== V.s) artReset();
   drawStationsLive(ctx, t);
@@ -3838,7 +3843,7 @@ function renderGame(t) {
   const g = glowCtx; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, gw, gh); g.globalCompositeOperation = 'lighten';
   const phase = Math.floor(t * 6) % 4;
   for (const e of EN) {
-    if (e.veiled || !onScreen(e.x, e.y, e.r * 3 * V.s)) { e._vis = false; continue; } e._vis = true;
+    if (e.veiled || e.csHide || !onScreen(e.x, e.y, e.r * 3 * V.s)) { e._vis = false; continue; } e._vis = true;
     const sp = enemySprite(e, phase); e._sp = sp;
     const a = sprAngle(e); g.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(e.x) / 2, sy(e.y) / 2); g.drawImage(sp.g, -sp.gh, -sp.gh);
   }
@@ -3865,6 +3870,7 @@ function renderGame(t) {
   drawPortals(ctx);
   drawPlayerGame(ctx, t);
   drawGroupArrow(ctx, GARR.lastT == null ? 0 : Math.min(0.1, Math.max(0, t - GARR.lastT))); GARR.lastT = t;
+  if (CS.on) drawCutscene(ctx);
 }
 function sprAngle(e) { const S = e.kind === 'sov' ? null : SHAPES[e.kind]; if (e.kind === 'sov' || e.kind === 'boss') return e.spin * 0.25; if (S && S.rot) return e.ang; if (e.kind === 'dodger') return e.tilt || 0; return 0; }
 function enemySprite(e, phase) {
@@ -4216,7 +4222,7 @@ function staPlants() {
   };
   let n = 0;
   for (const c of C) { if (n >= 14) break; if (!far(c.x, c.y) || avoid(c.x, c.y)) continue; out.push({ x: c.x, y: c.y, r: 23, kind: n % 3 === 1 ? 'tuft' : 'pot', seed: 7 + n * 13 }); n++; }
-  STA.plants = out;
+  STA.plants = []; // v46 (Chase): plants taken out; Chase's plant props stay hidden so the floor stays clean
 }
 function staPaintPlant(ctx, p, snap) {
   const rnd = mulberry(p.seed * 7919 + 3), col = PLANT_COLS[p.seed % PLANT_COLS.length], r = p.r;
@@ -4258,6 +4264,324 @@ function drawStationsLive(ctx) {
     if (notReady) { ctx.fillStyle = 'rgba(12,15,24,0.55)'; if (round) circ(ctx, 0, 0, Math.min(W, H) / 2 - 1); else rr(ctx, -W / 2 + 1, -H / 2 + 1, W - 2, H - 2, Math.min(W, H) * 0.16); ctx.fill(); }
     if (near) { const P = 9; ctx.strokeStyle = hexa(st.col, 0.9); ctx.lineWidth = 1.6; if (round) circ(ctx, 0, 0, Math.min(W, H) / 2 + P); else rr(ctx, -W / 2 - P, -H / 2 - P, W + P * 2, H + P * 2, Math.min(W, H) * 0.16 + P); ctx.stroke(); }
     ctx.restore();
+  }
+}
+
+/* ---------- v46 cinematic entrance cutscenes (Chase 2026-12-12) ----------
+   Boss (~2.55 s): camera glide + letterbox -> reticle lock-on + converging beams -> snap arrival + shockwave -> title -> return.
+   Sovereign (~3.5 s): deeper eclipse -> counter-rotating rings + star rift + inward arcs -> white impact + twin shockwaves -> grand title -> return.
+   While a cutscene plays the whole run is frozen (no tick), the player gets a 0.75 s grace window when control returns,
+   tap/click/key after 0.35 s skips straight to the return. Everything is drawn with plain strokes/fills (no shadowBlur). */
+const CS_T = {
+  boss: { dur: 2.55, glide: 0.55, impact: 1.05, title: [1.15, 2.1], ret: 2.1, zoom: 1.25, bar: 0.105, dim: 0.42 },
+  sov: { dur: 3.5, glide: 0.7, impact: 1.6, title: [1.6, 2.95], ret: 2.95, zoom: 1.35, bar: 0.125, dim: 0.62 },
+};
+const CS = { on: false, k: null, t: 0, e: null, base: 1, cx: 0, cy: 0, sx0: 0, sy0: 0, shakeT: 0, shakeA: 0, col: '#fff', rgb: '255,255,255', title: '', sub: '', hit: false, skipped: false, n: 0 };
+const csEase = (k) => k <= 0 ? 0 : k >= 1 ? 1 : k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const csOut = (k) => k <= 0 ? 0 : k >= 1 ? 1 : 1 - Math.pow(1 - k, 3);
+const csSeg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+const CS_FONT = '"Avenir Next","SF Pro Display","Helvetica Neue",Arial,sans-serif';
+function csStart(e) {
+  if (UI.menuOn || GS.over || !e) return;
+  if (CS.on) csFinish();
+  const k = e.kind === 'sov' ? 'sov' : 'boss', T = CS_T[k];
+  CS.on = true; CS.k = k; CS.T = T; CS.t = 0; CS.e = e; CS.base = V.s; CS.sx0 = camX; CS.sy0 = camY; CS.hit = false; CS.skipped = false; CS.shakeT = 0; CS.n++;
+  if (k === 'sov') { CS.rgb = colOf('sov', e.sov).slice(0, 3).map(Math.round).join(','); CS.col = 'rgb(' + CS.rgb + ')'; CS.title = 'SOVEREIGN'; CS.sub = 'WAVE ' + GS.wave + '  ·  SOVEREIGN ' + ROMAN(e.sov || 1); }
+  else { CS.col = BOSS.col; CS.rgb = '255,79,163'; CS.title = 'BOSS'; CS.sub = 'WAVE ' + GS.wave + '  ·  APPEARANCE ' + Math.max(1, Math.round(GS.wave / 5)); }
+  e.csHide = true; clearCache(cacheZ);
+  const app = document.getElementById('app'); if (app) app.classList.add('cs');
+  keysDown && keysDown.clear && keysDown.clear(); if (typeof joy === 'object' && joy) { joy.x = 0; joy.y = 0; joy.id = null; }
+  try { musicTick(); } catch (err) { }
+  csStinger(k);
+}
+function csArrive() {
+  if (CS.hit) return; CS.hit = true; const e = CS.e; if (e) e.csHide = false;
+  CS.shakeT = CS.k === 'sov' ? 0.42 : 0.26; CS.shakeA = CS.k === 'sov' ? 12 : 7;
+}
+function csFinish() {
+  if (!CS.on) return;
+  if (CS.e) CS.e.csHide = false;
+  CS.on = false; V.s = CS.base; CS.e = null;
+  const app = document.getElementById('app'); if (app) app.classList.remove('cs');
+  GS.csGrace = 0.75;
+}
+function csCancel() { if (CS.on) { csFinish(); GS.csGrace = 0; } CS.on = false; }
+function csSkip() {
+  if (!CS.on || CS.t < 0.35 || CS.t >= CS.T.ret) return false;
+  if (!CS.hit) { csArrive(); CS.shakeT = 0; }
+  CS.skipped = true; CS.t = CS.T.ret; return true;
+}
+/* called from frame() instead of the run tick; drives the camera. returns true while it owns the frame */
+function csUpdate(dt) {
+  if (!CS.on) return false;
+  if (UI.menuOn || GS.over || !CS.e) { csCancel(); return false; }
+  if (CS.hold) dt = 0;
+  const T = CS.T; CS.t += dt; if (CS.shakeT > 0) CS.shakeT -= dt;
+  if (!CS.hit && CS.t >= T.impact) csArrive();
+  if (CS.t >= T.dur) { csFinish(); return false; }
+  const e = CS.e, pos = shooterPos(), fy = e.y + V.H * (V.H > V.W ? 0.1 : 0.13) / (CS.base * T.zoom); // frame the arrival in the upper middle so the title never covers it
+  let cx, cy, z;
+  if (CS.t < T.ret) { const k = csEase(CS.t / T.glide); cx = CS.sx0 + (e.x - CS.sx0) * k; cy = CS.sy0 + (fy - CS.sy0) * k; z = k >= 1 ? T.zoom : 1 + (T.zoom - 1) * k; }
+  else { const k = csEase((CS.t - T.ret) / (T.dur - T.ret)); cx = e.x + (pos.x - e.x) * k; cy = fy + (pos.y - fy) * k; z = k >= 1 ? 1 : k <= 0 ? T.zoom : T.zoom + (1 - T.zoom) * k; }
+  CS.cx = cx; CS.cy = cy; camX = cx; camY = cy;
+  V.s = CS.base * z;
+  let ox = 0, oy = 0;
+  if (CS.shakeT > 0) { const a = CS.shakeA * V.dpr * (CS.shakeT / (CS.k === 'sov' ? 0.42 : 0.26)); ox = Math.sin(CS.t * 91) * a; oy = Math.cos(CS.t * 73) * a * 0.8; }
+  V.ox = Math.round(V.W / 2 - cx * V.s + ox); V.oy = Math.round(V.H / 2 - cy * V.s + oy);
+  return true;
+}
+/* map layer while zooming: the map cache is never repainted per frame.
+   Glide-in upscales the normal cache, the hold paints one crisp cache at the cutscene zoom, the return downscales that crisp cache. */
+const cacheZ = mkCache();
+function csBlitScaled(c, ctx) {
+  if (!c.key || !c.s) return false; const r = V.s / c.s, dx = V.ox - (c.ox + c.mx) * r, dy = V.oy - (c.oy + c.my) * r;
+  if (dx > 0.5 || dy > 0.5 || dx + c.cv.width * r < V.W - 0.5 || dy + c.cv.height * r < V.H - 0.5) return false;
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(c.cv, dx, dy, c.cv.width * r, c.cv.height * r); return true;
+}
+function csMap(ctx, ckey) {
+  const zs = CS.base * CS.T.zoom;
+  if (V.s === zs) { ensureCache(cacheZ, null, ckey, arPaint); blitCache(cacheZ, ctx); return; }
+  if (cacheZ.key === ckey && cacheZ.s === zs && csBlitScaled(cacheZ, ctx)) return;
+  if (cacheA.key === ckey && csBlitScaled(cacheA, ctx)) return;
+  ensureCache(cacheA, null, ckey, arPaint); blitCache(cacheA, ctx);
+}
+/* spaced capitals, centred on x */
+function csSpaced(c, str, x, y, sp) {
+  let w = 0; const ws = []; for (const ch of str) { const m = c.measureText(ch).width; ws.push(m); w += m; } w += sp * (str.length - 1);
+  let cx = x - w / 2; const out = []; let i = 0; for (const ch of str) { out.push([ch, cx + ws[i] / 2]); cx += ws[i] + sp; i++; } return { w, out };
+}
+function csText(c, str, x, y, size, weight, sp, alpha, core) {
+  c.font = weight + ' ' + size + 'px ' + CS_FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const L = csSpaced(c, str, x, y, sp);
+  c.lineJoin = 'round';
+  for (const [lw, a] of [[size * 0.34, 0.08], [size * 0.16, 0.2]]) { c.globalAlpha = alpha * a; c.strokeStyle = CS.col; c.lineWidth = lw; for (const [ch, px] of L.out) c.strokeText(ch, px, y); }
+  c.globalAlpha = alpha; c.fillStyle = core || '#fff'; for (const [ch, px] of L.out) c.fillText(ch, px, y);
+  c.globalAlpha = 1; return L.w;
+}
+function drawCutscene(c) {
+  if (!CS.on || !CS.e) return;
+  const T = CS.T, t = CS.t, e = CS.e, d = V.dpr, W = V.W, H = V.H, sov = CS.k === 'sov';
+  const X = sx(e.x), Y = sy(e.y), R = e.r * V.s, rgb = CS.rgb;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.lineCap = 'round'; c.lineJoin = 'round';
+  const inK = csOut(csSeg(t, 0, T.glide * 0.8)), outK = 1 - csEase(csSeg(t, T.ret, T.dur - 0.05)), env = inK * outK;
+  // vignette / eclipse dim, centred on the arrival point
+  { const g = c.createRadialGradient(X, Y, R * 1.6, W / 2, H / 2, Math.hypot(W, H) * 0.62); g.addColorStop(0, 'rgba(3,4,9,0)'); g.addColorStop(1, 'rgba(3,4,9,' + (T.dim * env) + ')');
+    c.fillStyle = g; c.fillRect(0, 0, W, H); if (sov) { c.fillStyle = 'rgba(3,4,9,' + (0.22 * env) + ')'; c.fillRect(0, 0, W, H); } }
+  // build-up
+  if (!sov) {
+    const a = csSeg(t, 0.5, 0.62) * (1 - csSeg(t, T.impact, T.impact + 0.12));
+    if (a > 0) {
+      const lk = csOut(csSeg(t, 0.55, T.impact)), rr = R * (2.6 - 1.1 * lk), rot = t * 2.4;
+      c.globalAlpha = a; c.strokeStyle = 'rgba(' + rgb + ',0.9)'; c.lineWidth = 1.6 * d;
+      for (let i = 0; i < 4; i++) { const a0 = rot + i * TAU / 4 + 0.22; c.beginPath(); c.arc(X, Y, rr, a0, a0 + TAU / 4 - 0.44); c.stroke(); }
+      c.lineWidth = 1.2 * d; c.strokeStyle = 'rgba(255,255,255,0.7)';
+      for (let i = 0; i < 4; i++) { const an = -rot * 0.6 + i * TAU / 4, r0 = rr + 6 * d, r1 = rr + 16 * d; c.beginPath(); c.moveTo(X + Math.cos(an) * r0, Y + Math.sin(an) * r0); c.lineTo(X + Math.cos(an) * r1, Y + Math.sin(an) * r1); c.stroke(); }
+      c.strokeStyle = 'rgba(' + rgb + ',0.35)'; c.lineWidth = 1 * d; c.beginPath(); c.arc(X, Y, rr * 0.55, 0, TAU); c.stroke();
+      // 5 converging beams
+      const bk = csEase(csSeg(t, 0.62, T.impact)), Rb = R * 7;
+      for (let i = 0; i < 5; i++) { const an = i * TAU / 5 - Math.PI / 2 + 0.3, r0 = Rb * (1 - bk) + R * 0.2, r1 = Math.max(R * 0.15, r0 - R * 2.4);
+        c.strokeStyle = 'rgba(' + rgb + ',0.85)'; c.lineWidth = 2 * d; c.beginPath(); c.moveTo(X + Math.cos(an) * r0, Y + Math.sin(an) * r0); c.lineTo(X + Math.cos(an) * r1, Y + Math.sin(an) * r1); c.stroke();
+        c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 0.9 * d; c.stroke(); }
+      const ck = csSeg(t, 0.85, T.impact); if (ck > 0) { c.fillStyle = 'rgba(' + rgb + ',' + 0.35 * ck + ')'; c.beginPath(); c.arc(X, Y, R * 0.5 * ck, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(X, Y, R * 0.22 * ck + d, 0, TAU); c.fill(); }
+      c.globalAlpha = 1;
+    }
+  } else {
+    const a = csSeg(t, 0.62, 0.8) * (1 - csSeg(t, T.impact, T.impact + 0.14));
+    if (a > 0) {
+      const ok = csOut(csSeg(t, 0.7, 1.3)), tk = csSeg(t, 0.7, T.impact);
+      c.globalAlpha = a;
+      // counter-rotating dashed rings
+      const rings = [[3.4, 1, 6], [2.6, -1.6, 8], [1.9, 2.3, 4]];
+      rings.forEach(([m, sp, n], j) => { const rr = R * m * (0.6 + 0.4 * ok) * (1 - 0.18 * tk), rot = t * sp;
+        c.strokeStyle = j === 1 ? 'rgba(255,255,255,0.75)' : 'rgba(' + rgb + ',0.9)'; c.lineWidth = (j === 1 ? 1.1 : 1.7) * d;
+        for (let i = 0; i < n; i++) { const a0 = rot + i * TAU / n; c.beginPath(); c.arc(X, Y, rr, a0, a0 + TAU / n * 0.62); c.stroke(); } });
+      // octagram rift
+      const sr = R * 1.5 * ok, ir = sr * 0.52, srot = -t * 0.7;
+      c.beginPath(); for (let i = 0; i < 16; i++) { const rr = i % 2 ? ir : sr, an = srot + i * TAU / 16; const px = X + Math.cos(an) * rr, py = Y + Math.sin(an) * rr; i ? c.lineTo(px, py) : c.moveTo(px, py); } c.closePath();
+      c.fillStyle = 'rgba(3,4,9,' + 0.55 * ok + ')'; c.fill(); c.strokeStyle = 'rgba(' + rgb + ',0.95)'; c.lineWidth = 1.8 * d; c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 0.9 * d; c.beginPath(); c.arc(X, Y, ir * 0.7, 0, TAU); c.stroke();
+      // energy arcs pulling inward
+      const ak = csEase(tk), Ra = R * 8;
+      for (let i = 0; i < 8; i++) { const an = i * TAU / 8 + 0.2, r0 = Ra * (1 - ak) + R * 0.3, r1 = Math.max(R * 0.2, r0 - R * 3), bend = 0.5;
+        const p0x = X + Math.cos(an) * r0, p0y = Y + Math.sin(an) * r0, p1x = X + Math.cos(an + bend) * r1, p1y = Y + Math.sin(an + bend) * r1, mx = X + Math.cos(an + bend * 0.35) * (r0 + r1) * 0.5, my = Y + Math.sin(an + bend * 0.35) * (r0 + r1) * 0.5;
+        c.beginPath(); c.moveTo(p0x, p0y); c.quadraticCurveTo(mx, my, p1x, p1y); c.strokeStyle = 'rgba(' + rgb + ',0.8)'; c.lineWidth = 1.8 * d; c.stroke(); c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 0.8 * d; c.stroke(); }
+      const ck = csSeg(t, 1.25, T.impact); if (ck > 0) { c.fillStyle = 'rgba(' + rgb + ',' + 0.4 * ck + ')'; c.beginPath(); c.arc(X, Y, R * 0.7 * ck, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(X, Y, R * 0.3 * ck + d, 0, TAU); c.fill(); }
+      c.globalAlpha = 1;
+    }
+  }
+  // impact: shockwave ring(s), radial spark lines, flash
+  if (CS.hit && !CS.skipped) {
+    const it = t - T.impact;
+    if (it >= 0 && it < 0.75) {
+      const waves = sov ? [0, 0.12] : [0];
+      for (const w0 of waves) { const k = csSeg(it, w0, w0 + (sov ? 0.62 : 0.5)); if (k <= 0 || k >= 1) continue; const rr = R * (1.1 + (sov ? 6 : 4.2) * csOut(k));
+        c.globalAlpha = 1 - k; c.strokeStyle = w0 ? 'rgba(255,255,255,0.9)' : 'rgba(' + rgb + ',1)'; c.lineWidth = (sov ? 3 : 2.4) * d * (1 - k * 0.6); c.beginPath(); c.arc(X, Y, rr, 0, TAU); c.stroke(); }
+      const sk = csSeg(it, 0, 0.32); if (sk < 1) { c.globalAlpha = 1 - sk; c.strokeStyle = '#fff'; c.lineWidth = 1.4 * d; const n = sov ? 16 : 12;
+        for (let i = 0; i < n; i++) { const an = i * TAU / n + (i % 2) * 0.09, r0 = R * (1.2 + 2.2 * csOut(sk)), r1 = r0 + R * (i % 2 ? 0.5 : 0.9) * (1 - sk); c.beginPath(); c.moveTo(X + Math.cos(an) * r0, Y + Math.sin(an) * r0); c.lineTo(X + Math.cos(an) * r1, Y + Math.sin(an) * r1); c.stroke(); } }
+      const fk = csSeg(it, 0, sov ? 0.3 : 0.16); if (fk < 1) { c.globalAlpha = (sov ? 0.3 : 0.16) * (1 - fk) * (1 - fk); c.fillStyle = sov ? '#f4f1ff' : 'rgba(' + rgb + ',1)'; c.fillRect(0, 0, W, H); }
+      c.globalAlpha = 1;
+    }
+  }
+  // letterbox bars
+  const bh = Math.round(H * T.bar * env), bh2 = Math.round(Math.min(H * T.bar, 64 * d) * env);
+  const barH = Math.max(bh2, Math.min(bh, 92 * d));
+  if (barH > 0) { c.fillStyle = '#030409'; c.fillRect(0, 0, W, barH); c.fillRect(0, H - barH, W, barH);
+    c.fillStyle = 'rgba(' + rgb + ',' + 0.5 * env + ')'; c.fillRect(0, barH, W, Math.max(1, Math.round(d))); c.fillRect(0, H - barH - Math.max(1, Math.round(d)), W, Math.max(1, Math.round(d))); }
+  // title card (lower third, never over the silhouette)
+  const [ta, tb] = T.title, tk = csSeg(t, ta, ta + 0.38), tout = 1 - csSeg(t, tb - 0.25, tb);
+  if (t >= ta && tout > 0) {
+    const cssW = W / d, cssH = H / d, port = cssH > cssW;
+    let big = sov ? Math.min(cssW * (port ? 0.105 : 0.072), cssH * 0.1, 74) : Math.min(cssW * (port ? 0.13 : 0.075), cssH * 0.105, 66);
+    { const spk = sov ? 0.42 : 0.5; c.font = (sov ? 700 : 800) + ' ' + big * d + 'px ' + CS_FONT; const w = csSpaced(c, CS.title, 0, 0, big * d * spk).w, mw = W * (port ? (sov ? 0.78 : 0.84) : 0.7); if (w > mw) big *= mw / w; }
+    const yT = Math.max(Y + R * 1.8 + big * 0.75 * d, H * (port ? 0.66 : 0.7));
+    const yy = Math.min(yT, H - barH - (big * 1.25 + 30) * d);
+    const slide = (1 - csOut(tk)) * 26 * d, al = csOut(tk) * tout;
+    const rw = (sov ? Math.min(W * (port ? 0.94 : 0.78), 720 * d) : Math.min(W * 0.46, 380 * d)) * csEase(csSeg(t, ta, ta + 0.45));
+    c.fillStyle = 'rgba(' + rgb + ',' + 0.9 * tout + ')';
+    if (sov) { c.fillRect(W / 2 - rw / 2, yy - big * 0.78 * d, rw, Math.max(1, d)); c.fillRect(W / 2 - rw / 2, yy + big * 0.66 * d, rw, Math.max(1, d));
+      c.fillStyle = 'rgba(255,255,255,' + 0.9 * tout + ')'; for (const sgn of [-1, 1]) { c.beginPath(); const px = W / 2 + sgn * rw / 2, py = yy - big * 0.06 * d; c.moveTo(px, py - 4 * d); c.lineTo(px + sgn * 4 * d, py); c.lineTo(px, py + 4 * d); c.lineTo(px - sgn * 4 * d, py); c.closePath(); c.fill(); } }
+    else c.fillRect(W / 2 - rw / 2, yy + big * 0.62 * d, rw, Math.max(1, Math.round(1.4 * d)));
+    csText(c, CS.title, W / 2 - slide, yy, big * d, sov ? 700 : 800, big * d * (sov ? 0.42 : 0.5), al);
+    const subS = Math.max(11, big * 0.25) * d;
+    csText(c, CS.sub, W / 2 + slide, yy + big * (sov ? 1.0 : 0.98) * d, subS, 600, subS * 0.32, al * csSeg(t, ta + 0.12, ta + 0.5), 'rgba(' + rgb + ',1)');
+  }
+  // skip hint in the bottom bar
+  if (t > 0.35 && t < T.ret && barH > 14 * d) {
+    const a = csSeg(t, 0.35, 0.6) * 0.55; c.globalAlpha = a; c.font = '600 ' + (10.5 * d) + 'px ' + CS_FONT; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillStyle = '#c8d0ee';
+    const sp = csSpaced(c, 'TAP TO SKIP', 0, 0, 2.2 * d); const x0 = W - 18 * d - Math.max(0, (innerWidth - innerWidth) * d) - sp.w; c.textAlign = 'center';
+    for (const [ch, px] of sp.out) c.fillText(ch, x0 + sp.w / 2 + px, H - barH / 2); c.globalAlpha = 1;
+  }
+}
+/* self-made Web Audio stingers: sub rumble + rising tension sweep + clean shockwave hit (bigger for Sovereign). Routed through the SFX bus */
+function csStinger(k) {
+  if (!AC || !SAVE.sound || AC.state !== 'running') return;
+  const t0 = AC.currentTime, out = SFXB || MASTER, sov = k === 'sov', T = CS_T[k], hit = t0 + T.impact;
+  const env = (node, t, a, peak, hold, rel) => { node.gain.setValueAtTime(0.0001, t); node.gain.exponentialRampToValueAtTime(peak, t + a); node.gain.setValueAtTime(peak, t + a + hold); node.gain.exponentialRampToValueAtTime(0.0001, t + a + hold + rel); };
+  // sub rumble
+  { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(sov ? 46 : 54, t0); o.frequency.exponentialRampToValueAtTime(sov ? 30 : 38, hit + 0.6); env(g, t0, 0.35, sov ? 0.3 : 0.22, T.impact - 0.35, 0.9); o.connect(g); g.connect(out); o.start(t0); o.stop(hit + 1.6); }
+  // rising tension: filtered noise sweep + soft rising tone
+  { const s = AC.createBufferSource(); s.buffer = NOISE; s.loop = true; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = sov ? 3 : 2.4; f.frequency.setValueAtTime(260, t0 + 0.15); f.frequency.exponentialRampToValueAtTime(sov ? 3600 : 2600, hit); const g = AC.createGain(); env(g, t0 + 0.15, T.impact - 0.25, sov ? 0.09 : 0.065, 0.02, 0.06); s.connect(f); f.connect(g); g.connect(out); s.start(t0 + 0.15); s.stop(hit + 0.2); }
+  { const o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter(); o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 900; o.frequency.setValueAtTime(sov ? 90 : 120, t0 + 0.3); o.frequency.exponentialRampToValueAtTime(sov ? 420 : 520, hit); env(g, t0 + 0.3, T.impact - 0.36, sov ? 0.045 : 0.035, 0.01, 0.05); o.connect(f); f.connect(g); g.connect(out); o.start(t0 + 0.3); o.stop(hit + 0.15); }
+  // impact: low thump + crack + air
+  { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(sov ? 140 : 160, hit); o.frequency.exponentialRampToValueAtTime(sov ? 28 : 36, hit + (sov ? 0.7 : 0.45)); env(g, hit, 0.005, sov ? 0.5 : 0.38, 0.02, sov ? 0.8 : 0.5); o.connect(g); g.connect(out); o.start(hit); o.stop(hit + 1.2); }
+  { const s = AC.createBufferSource(); s.buffer = NOISE; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(sov ? 2200 : 1800, hit); f.frequency.exponentialRampToValueAtTime(200, hit + (sov ? 0.9 : 0.6)); const g = AC.createGain(); env(g, hit, 0.004, sov ? 0.32 : 0.24, 0.01, sov ? 0.9 : 0.55); s.connect(f); f.connect(g); g.connect(out); s.start(hit); s.stop(hit + 1.1); }
+  { const s = AC.createBufferSource(); s.buffer = NOISE; const f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 3800; const g = AC.createGain(); env(g, hit, 0.003, sov ? 0.07 : 0.05, 0, sov ? 0.5 : 0.3); s.connect(f); f.connect(g); g.connect(out); s.start(hit, 0.3); s.stop(hit + 0.7); }
+}
+/* skip input: capture phase so the tap never reaches the joystick or the stations */
+function csInput(ev) { if (!CS.on) return; if (ev.type === 'keydown' && (ev.ctrlKey || ev.metaKey)) return; ev.stopImmediatePropagation(); if (ev.cancelable && ev.type !== 'keydown') ev.preventDefault(); csSkip(); }
+addEventListener('pointerdown', csInput, true); addEventListener('keydown', csInput, true);
+
+/* ---------- v46 arena look (Chase 2026-12-12): sleek obsidian floor, neon-architectural walls, clean outer void ----------
+   Render-only: Chase's floor/wall/prop shapes and every collider stay exactly as they are. Painted once into the map cache (cacheA). */
+const AR = { floor: null, walls: [], wallIds: new Set(), outer: [] };
+const AR_OUTER_PROPS = { pp_short: 1, pp_bend: 1, pp_coupling: 1, st_buttress: 1, watchtower: 1, st_truss: 1 };
+const AR_COL = { floor: '#111727', grid: '143,162,255', rim: '#b8c5ff', mid: '#3c4682', core: '#0b0f1c', void: '127,143,224', prop: '#8e9bd6' };
+function arBuild() {
+  let best = null, bn = 0;
+  for (const sh of M.shapes) if (sh.kind === 'path' && sh.type === 'floor' && sh.closed && sh.pts && sh.pts.length > bn && !sh.hid) { best = sh; bn = sh.pts.length; }
+  AR.floor = best;
+  AR.walls = M.shapes.filter((sh) => !sh.hid && sh.kind !== 'prop' && (sh.type === 'wall' || (sh.kind === 'path' && sh.type === 'floor' && !sh.closed && (sh.lw || 0) >= 8 && /^#cfd6ee$/i.test(sh.fill || ''))))  // + Chase's wall-coloured floor stroke (render only); AR.wallIds = new Set(AR.walls.map((w) => w.id));
+  AR.outer = M.shapes.filter((sh) => sh.kind === 'prop' && AR_OUTER_PROPS[sh.prop] && !sh.hid);
+  for (const sh of AR.outer) STA.hide.add(sh.id);
+}
+/* the whole map-cache painter: void -> (floor | props | walls in Chase's layer order) -> outer props -> stations + labels */
+function arPaint(c, snap, cw, ch) {
+  const s = snap.s; c.setTransform(s, 0, 0, s, snap.ox, snap.oy); c.lineJoin = 'round'; c.lineCap = 'round';
+  const wx0 = -snap.ox / s, wy0 = -snap.oy / s, wx1 = (cw - snap.ox) / s, wy1 = (ch - snap.oy) / s, px = V.dpr / s;
+  if (AR.floor) arVoid(c, snap, wx0, wy0, wx1, wy1, px);
+  let wallsDone = false;
+  for (const sh of ordered()) {
+    if (sh === AR.floor) { arFloor(c, snap, wx0, wy0, wx1, wy1, px); continue; }
+    if (AR.wallIds.has(sh.id)) { if (isClosed(sh)) { arBlock(c, sh, snap); continue; } if (!wallsDone) { wallsDone = true; arWalls(c, snap); } continue; }
+    drawList(c, [sh], snap, [0, 0, cw, ch], { inlinePulse: false });
+  }
+  if (!wallsDone) arWalls(c, snap);
+  c.setTransform(s, 0, 0, s, snap.ox, snap.oy); arOuterProps(c, px);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  staPaintStatic(c, snap);
+}
+function arVoid(c, snap, wx0, wy0, wx1, wy1, px) {
+  // clean outer void: three faint offset contour lines that trace the arena and fade outward
+  c.save(); c.beginPath(); c.rect(wx0, wy0, wx1 - wx0, wy1 - wy0); buildPath(c, AR.floor, snap, true); c.clip('evenodd');
+  for (const [d, a] of [[150, 0.035], [82, 0.06], [36, 0.11]]) {
+    buildPath(c, AR.floor, snap); c.strokeStyle = 'rgba(' + AR_COL.void + ',' + a + ')'; c.lineWidth = 2 * d + 1.6 * px; c.stroke();
+    c.strokeStyle = M.bg; c.lineWidth = 2 * d - 1.6 * px; c.stroke();
+  }
+  c.restore();
+}
+function arFloor(c, snap, wx0, wy0, wx1, wy1, px) {
+  const F = AR.floor; c.save();
+  buildPath(c, F, snap); c.fillStyle = AR_COL.floor; c.fill(); c.clip();
+  // inset frame line + soft edge band that define each room
+  buildPath(c, F, snap); c.strokeStyle = 'rgba(' + AR_COL.grid + ',0.16)'; c.lineWidth = 56 + 2.4 * px; c.stroke();
+  c.strokeStyle = AR_COL.floor; c.lineWidth = 56 - 0.2 * px; c.stroke();
+  c.strokeStyle = 'rgba(' + AR_COL.grid + ',0.035)'; c.lineWidth = 56; c.stroke();
+  // ultra-subtle architectural tile grid: minor 50, major 200
+  const g0x = Math.floor(wx0 / 50) * 50, g0y = Math.floor(wy0 / 50) * 50;
+  for (const [step, a] of [[50, 0.028], [200, 0.05]]) {
+    c.beginPath();
+    for (let x = Math.floor(wx0 / step) * step; x <= wx1; x += step) { c.moveTo(x, wy0); c.lineTo(x, wy1); }
+    for (let y = Math.floor(wy0 / step) * step; y <= wy1; y += step) { c.moveTo(wx0, y); c.lineTo(wx1, y); }
+    c.strokeStyle = 'rgba(' + AR_COL.grid + ',' + a + ')'; c.lineWidth = px; c.stroke();
+  }
+  // tiny crisp cross marks at major intersections
+  c.beginPath(); const k = 4;
+  for (let x = Math.floor(wx0 / 200) * 200; x <= wx1; x += 200) for (let y = Math.floor(wy0 / 200) * 200; y <= wy1; y += 200) { c.moveTo(x - k, y); c.lineTo(x + k, y); c.moveTo(x, y - k); c.lineTo(x, y + k); }
+  c.strokeStyle = 'rgba(' + AR_COL.grid + ',0.16)'; c.lineWidth = 1.2 * px; c.stroke();
+  void g0x; void g0y;
+  c.restore();
+}
+function arWalls(c, snap) {
+  const s = snap.s; c.setTransform(s, 0, 0, s, snap.ox, snap.oy); c.lineJoin = 'round'; c.lineCap = 'round';
+  const open = AR.walls.filter((w) => !isClosed(w)), shut = [];
+  const all = (fn) => { c.beginPath(); for (const w of open) buildPath(c, w, snap, true); fn(); };
+  const lw = (w) => w.lw || 12;
+  // passes over all walls together so joins never show seams: soft outer accent -> rim -> inner tone -> dark core
+  const W = open.length ? lw(open[0]) : 12, same = open.every((w) => lw(w) === W);
+  const pass = (col, add) => { if (same) { all(() => { c.strokeStyle = col; c.lineWidth = W + add; c.stroke(); }); } else for (const w of open) { buildPath(c, w, snap); c.strokeStyle = col; c.lineWidth = lw(w) + add; c.stroke(); } };
+  pass('rgba(150,170,255,0.06)', 16); pass('rgba(150,170,255,0.10)', 7);
+  for (const w of shut) { buildPath(c, w, snap); c.fillStyle = AR_COL.rim; c.fill(); c.strokeStyle = AR_COL.rim; c.lineWidth = 2.4; c.stroke(); }
+  pass(AR_COL.rim, 0); pass(AR_COL.mid, -2.3); pass(AR_COL.core, -4.4);
+  for (const w of shut) { buildPath(c, w, snap); c.fillStyle = AR_COL.core; c.fill(); }
+  pass('rgba(184,197,255,0.16)', -W + 0.9);   // faint centre hairline
+}
+function arBlock(c, w, snap) {   // closed wall blocks: dark core, soft outer accent, crisp rim drawn inside the edge
+  const s = snap.s; c.setTransform(s, 0, 0, s, snap.ox, snap.oy); c.lineJoin = 'round';
+  buildPath(c, w, snap); c.strokeStyle = 'rgba(150,170,255,0.08)'; c.lineWidth = 9; c.stroke();
+  c.fillStyle = AR_COL.rim; c.fill(); c.save(); c.clip(); c.strokeStyle = AR_COL.core; c.lineWidth = 0; 
+  c.fillStyle = AR_COL.core; c.fill(); c.strokeStyle = AR_COL.rim; c.lineWidth = 4.4; c.stroke(); c.strokeStyle = AR_COL.mid; c.lineWidth = 0.1; c.restore();
+}
+function arOuterProps(c, px) {
+  // Chase's outside pipes and buttress, redrawn as clean neon-architecture line work
+  const by = (p) => AR.outer.find((o) => o.prop === p);
+  const a = by('pp_short'), b = by('pp_bend'), d = by('pp_coupling');
+  const tube = (pts, w) => {
+    for (const [col, add] of [[AR_COL.prop, 0], [AR_COL.core, -4]]) { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); if (pts.length === 3) c.quadraticCurveTo(pts[1][0], pts[1][1], pts[2][0], pts[2][1]); else c.lineTo(pts[1][0], pts[1][1]); c.strokeStyle = col; c.lineWidth = w + add; c.stroke(); }
+  };
+  if (a && b && d) {
+    const P = [[a.x, a.y + a.h * 0.3], [b.x, b.y - b.h * 0.15], [d.x, d.y + d.h * 0.3]];
+    tube(P, 22);
+    // two clean collar bands
+    for (const q of [P[0], P[2]]) { c.save(); c.translate(q[0], q[1]); c.beginPath(); c.rect(-15, -4, 30, 8); c.fillStyle = AR_COL.core; c.fill(); c.strokeStyle = AR_COL.prop; c.lineWidth = 2; c.stroke(); c.restore(); }
+  } else for (const o of [a, b, d]) if (o) { c.beginPath(); c.roundRect(o.x - o.w * 0.3, o.y - o.h * 0.3, o.w * 0.6, o.h * 0.6, 8); c.fillStyle = AR_COL.core; c.fill(); c.strokeStyle = AR_COL.prop; c.lineWidth = 2; c.stroke(); }
+  const t = by('st_buttress');
+  if (t) {
+    const x0 = t.x - t.w / 2, x1 = t.x + t.w / 2 - 6, h0 = t.h * 0.42, h1 = t.h * 0.24;
+    c.beginPath(); c.moveTo(x0, t.y - h0); c.lineTo(x1, t.y - h1); c.lineTo(x1, t.y + h1); c.lineTo(x0, t.y + h0); c.closePath();
+    c.fillStyle = AR_COL.core; c.fill(); c.strokeStyle = AR_COL.prop; c.lineWidth = 2.2; c.stroke();
+    c.beginPath(); c.moveTo(x0 + 14, t.y); c.lineTo(x1 - 12, t.y); c.strokeStyle = 'rgba(184,197,255,0.35)'; c.lineWidth = 1.6; c.stroke();
+  }
+  for (const o of AR.outer) if (o.prop === 'watchtower') {
+    const hw = o.w * 0.28, hh = o.h * 0.28;
+    c.beginPath(); c.rect(o.x - hw, o.y - hh, hw * 2, hh * 2); c.fillStyle = AR_COL.core; c.fill(); c.strokeStyle = AR_COL.prop; c.lineWidth = 2.2; c.stroke();
+    c.beginPath(); c.rect(o.x - hw * 0.55, o.y - hh * 0.55, hw * 1.1, hh * 1.1); c.strokeStyle = 'rgba(184,197,255,0.45)'; c.lineWidth = 1.4; c.stroke();
+    for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { c.beginPath(); c.arc(o.x + dx * hw * 0.85, o.y + dy * hh * 0.85, 3.2, 0, TAU); c.fillStyle = AR_COL.prop; c.fill(); }
+  }
+  for (const o of AR.outer) if (o.prop === 'st_truss') {
+    const hw = o.w * 0.42, hh = o.h * 0.32;
+    c.beginPath(); c.moveTo(o.x - hw, o.y - hh); c.lineTo(o.x + hw, o.y + hh); c.moveTo(o.x + hw, o.y - hh); c.lineTo(o.x - hw, o.y + hh);
+    c.moveTo(o.x - hw, o.y - hh); c.lineTo(o.x + hw, o.y - hh); c.moveTo(o.x - hw, o.y + hh); c.lineTo(o.x + hw, o.y + hh);
+    c.strokeStyle = AR_COL.prop; c.lineWidth = 2; c.stroke();
   }
 }
 
@@ -5052,12 +5376,12 @@ let lastT = 0, SPEED = 1;
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
   V.dpr = dpr; cv.width = Math.max(1, Math.round(innerWidth * dpr)); cv.height = Math.max(1, Math.round(innerHeight * dpr)); V.W = cv.width; V.H = cv.height;
-  V.s = clamp(Math.min(innerWidth, innerHeight) / 560, 0.7, 1.6) * dpr;
+  V.s = clamp(Math.min(innerWidth, innerHeight) / 560, 0.7, 1.6) * dpr; if (CS.on) CS.base = V.s;
   clearCache(cacheA); artReset(); GS && (GS.panelPx = UI.st ? popEl.offsetWidth + 24 : 0);
 }
 addEventListener('resize', resize);
 function startRun() {
-  newRun(); EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; PORTALS = []; PORTAL_RECENT = []; WV.queue = []; WV.full = null; WV.boss = null; WV.total = 0; WV.killed = 0;
+  csCancel(); newRun(); EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; PORTALS = []; PORTAL_RECENT = []; WV.queue = []; WV.full = null; WV.boss = null; WV.total = 0; WV.killed = 0;
   P.x = M.spawn.x; P.y = M.spawn.y; const q = resolveCollisions(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; camX = P.x; camY = P.y;
   for (const st of GS_ST) { st.blocked = boxDist(st, P.x, P.y) <= 6; }
   SAVE.runs++; persist(); UI.menuOn = false; menuEl.classList.remove('on'); $('#hint').classList.remove('gone'); clearTimeout(hintTO); hintTO = setTimeout(hideHint, 12000);
@@ -5080,7 +5404,7 @@ function tick(dt) {
   const S = GS.stats;
   GS.hp = Math.min(S.maxHp, GS.hp + S.regen * dt);
   GS.shieldT -= dt; if (GS.shieldT <= 0 && GS.shield < S.shieldMax) GS.shield = Math.min(S.shieldMax, GS.shield + S.shieldMax * dt / 2);
-  GS.vanishT -= dt; GS.vanishCd -= dt; GS.hurtT = (GS.hurtT || 0) - dt;
+  GS.vanishT -= dt; GS.vanishCd -= dt; GS.csGrace = (GS.csGrace || 0) - dt; GS.hurtT = (GS.hurtT || 0) - dt;
   updateDeck();
   // movement
   { const [ix, iy] = inputVec(); if ((ix || iy) && !GS.moved) { GS.moved = true; hideHint(); } movePlayer(ix * S.speed * dt, iy * S.speed * dt); }
@@ -5090,6 +5414,8 @@ function tick(dt) {
   for (const s of SHARDS_FX) s.t += dt; SHARDS_FX = SHARDS_FX.filter((s) => s.t < s.life);
 }
 function frame(dt) {
+  if (CS.on && (UI.menuOn || GS.over)) csCancel();
+  if (CS.on && csUpdate(dt)) return;
   if (!UI.menuOn && !GS.over) {
     if (!paused()) for (let i = 0; i < SPEED && !GS.over; i++) tick(dt);
     if (!GS.active) updateStations(); else { GS.active.d = boxDist(GS.active, P.x, P.y); if (!SAVE.pauseShop) updateStations(); }
@@ -5137,7 +5463,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && !UI
 
 function init() {
   newRun(); E.mode = 'play'; resize();
-  loadMapObject(GAME_MAP); orderMemo.ver = -1; clearCache(cacheA); buildColliders(); buildStations(); buildWalkGrid(); blockDeckInWalkGrid(); staBuild(); staPlants(); STA.ver = sceneVer; orderMemo.ver = -1; clearCache(cacheA);
+  loadMapObject(GAME_MAP); orderMemo.ver = -1; clearCache(cacheA); buildColliders(); buildStations(); buildWalkGrid(); blockDeckInWalkGrid(); staBuild(); staPlants(); arBuild(); STA.ver = sceneVer; orderMemo.ver = -1; clearCache(cacheA);
   P.x = M.spawn.x; P.y = M.spawn.y; camX = P.x; camY = P.y;
   showMenu('start');
   requestAnimationFrame(loop);
@@ -5146,6 +5472,7 @@ window.Game = {
   get music() { return MUS; }, musicLevel, sfxLevel, get sfxBus() { return SFXB; },
   get GS() { return GS; }, P, M, V, SAVE, WG, get EN() { return EN; }, get BUL() { return BUL; }, get TOWERS() { return TOWERS; }, get ST() { return GS_ST; }, joy, keysDown,
   startRun, startWave, mkEnemy, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
+  get CS() { return CS; }, csSkip, csCancel,
   get cols() { return cols; }, get npInfo() { return { voices: MUS && MUS.info ? MUS.info() : null, track: MUS && MUS.track, failed: MUS && MUS.failed || '', state: typeof NP_STATE === 'string' ? NP_STATE : null, ac: AC ? AC.state : null, bus: MUS && MUS.bus ? MUS.bus.gain.value : null, dur: MUS && MUS.buf ? MUS.buf.duration : null, loop: MUS && MUS.src ? [MUS.src.loop, MUS.src.loopStart, MUS.src.loopEnd] : null, fallback: !!(MUS && !MUS.src && !MUS.buf && MUS.lay) }; }, musicApply, renderGame, drawStationsLive, get STA() { return STA; }, get mainCtx() { return mainCtx; }, get camX() { return camX; }, get camY() { return camY; },
   setCam(x, y) { camX = x; camY = y; }, setSpeed(k) { SPEED = k; }, tick, inputVec, get WV() { return WV; }, get EBUL() { return EBUL; }, get TELE() { return TELE; }, get HAZ() { return HAZ; }, get SHOCK() { return SHOCK; }, MOVES, playerHit, HITLOG, deckBlocks, get DECK() { return DECK; }, flowDir,
 };
@@ -5199,6 +5526,7 @@ function saveAndQuit() {
   showMenu('start');
 }
 function continueRun() {
+  csCancel();
   const s = rsRead(); if (!s) { showMenu('start'); return; }
   newRun();
   for (const k in s.gs) GS[k] = rsClone(s.gs[k]);
