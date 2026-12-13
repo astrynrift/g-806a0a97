@@ -4080,7 +4080,9 @@ function drawPlayerGame(ctx, t) {
   const pos = shooterPos(), x = sx(pos.x), y = sy(pos.y), r = P.r * V.s * (GS.deck ? DECK_DRAW : 1), d = V.dpr;
   const R = r * 3.2, g = ctx.createRadialGradient(x, y, r * 0.6, x, y, R);
   const hurtK = clamp((GS.hurtT || 0) / 0.25, 0, 1), van = GS.vanishT > 0;
-  g.addColorStop(0, hurtK > 0 ? 'rgba(255,120,140,' + (0.35 * hurtK + 0.25) + ')' : 'rgba(150,185,255,0.34)'); g.addColorStop(1, 'rgba(150,185,255,0)');
+  // v53 (Chase): same outer radius, smoother fade: smoothstep falloff sampled at 9 stops, reaching 0 before the edge so no faint ring shows
+  const gA = hurtK > 0 ? 0.35 * hurtK + 0.25 : 0.34, gC = hurtK > 0 ? '255,120,140,' : '150,185,255,';
+  for (let i = 0; i <= 8; i++) { const u = i / 8, k = Math.min(1, u / 0.94), f = 1 - k * k * (3 - 2 * k); g.addColorStop(u, 'rgba(' + gC + (gA * f).toFixed(4) + ')'); }
   ctx.globalAlpha = van ? 0.4 : 1; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
   ctx.save(); ctx.shadowColor = 'rgba(160,190,255,.9)'; ctx.shadowBlur = 16 * d; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = '#eef3ff'; ctx.fill(); ctx.restore();
   if (GS.shield > 0.5 && GS.stats.shieldMax > 0) { ctx.strokeStyle = 'rgba(140,200,255,' + (0.35 + 0.5 * GS.shield / GS.stats.shieldMax) + ')'; ctx.lineWidth = 2 * d; ctx.beginPath(); ctx.arc(x, y, r + 7 * V.s, 0, TAU); ctx.stroke(); }
@@ -4129,10 +4131,14 @@ function garrUpdate(dt) {
     if (GARR.key != null) {
       const want = Math.atan2(GARR.ty - P.y, GARR.tx - P.x);
       if (!GARR.hasAng) { GARR.ang = want; GARR.hasAng = true; } else { let da = ((want - GARR.ang + Math.PI * 3) % TAU) - Math.PI; GARR.ang += da * (1 - Math.exp(-dt * 7)); }
-      show = GARR.vis < GARR.n * 0.5; // hide once most of that group is on screen
+      // v53 (Chase): hide whenever ANY live enemy is on screen (its body touching the real viewport counts), checked every frame
+      const vx0 = -V.ox / V.s, vx1 = (V.W - V.ox) / V.s, vy0 = -V.oy / V.s, vy1 = (V.H - V.oy) / V.s; let onScr = false;
+      for (let i = 0; i < EN.length; i++) { const e = EN[i]; if (e.dead || e.spawnT > 0) continue; const r = e.r || 0;
+        if (e.x + r >= vx0 && e.x - r <= vx1 && e.y + r >= vy0 && e.y - r <= vy1) { onScr = true; break; } }
+      show = !onScr;
     }
   } else { GARR.t = 0; GARR.key = null; }
-  GARR.alpha += ((show ? 1 : 0) - GARR.alpha) * (1 - Math.exp(-dt * 6));
+  GARR.alpha += ((show ? 1 : 0) - GARR.alpha) * (1 - Math.exp(-dt * 14)); // ~0.2 s smooth fade in / out, angle held while fading
   if (!show && GARR.alpha < 0.01) { GARR.alpha = 0; if (GS.phase !== 'wave') GARR.hasAng = false; }
 }
 function drawGroupArrow(ctx, dt) {
@@ -4154,8 +4160,10 @@ function drawGroupArrow(ctx, dt) {
     ctx.quadraticCurveTo(p1[0], p1[1], bx, by);
   }
   ctx.closePath();
-  // v47: same look as the map: dark indigo core + crisp Armoury ice-blue outline, no glow
-  ctx.fillStyle = 'rgba(11,15,28,0.9)'; ctx.fill(); ctx.strokeStyle = '#8ea6e8'; ctx.lineWidth = 1.8 * d; ctx.stroke();
+  // v53 (Chase): back to the previous white arrow
+  ctx.shadowColor = 'rgba(170,200,255,0.5)'; ctx.shadowBlur = 8 * d;
+  ctx.fillStyle = 'rgba(228,236,255,0.95)'; ctx.fill();
+  ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(110,140,215,0.6)'; ctx.lineWidth = 1.3 * d; ctx.stroke();
   ctx.restore(); ctx.globalAlpha = 1;
 }
 
@@ -5668,7 +5676,7 @@ window.Game = {
   get music() { return MUS; }, musicLevel, sfxLevel, get sfxBus() { return SFXB; },
   get GS() { return GS; }, P, M, V, SAVE, WG, get EN() { return EN; }, get BUL() { return BUL; }, get TOWERS() { return TOWERS; }, get ST() { return GS_ST; }, joy, keysDown,
   startRun, startWave, mkEnemy, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
-  get CS() { return CS; }, csSkip, csCancel, csIntro, continueRun, rsCapture, weaponDef, WEAPONS, CRAFTS, CRAFT_TIERS, BASE_TIERS, DRONE, buyBaseTier, buyDroneTier, buyCraftTier, craftItem, droneDef, buyDrone, bodyHtml, endWave, INTERMISSION, FIRST_PREP,
+  get CS() { return CS; }, csSkip, csCancel, csIntro, continueRun, rsCapture, weaponDef, WEAPONS, CRAFTS, CRAFT_TIERS, BASE_TIERS, DRONE, buyBaseTier, buyDroneTier, buyCraftTier, craftItem, droneDef, buyDrone, bodyHtml, endWave, get GARR() { return GARR; }, INTERMISSION, FIRST_PREP,
   get cols() { return cols; }, get npInfo() { return { voices: MUS && MUS.info ? MUS.info() : null, track: MUS && MUS.track, failed: MUS && MUS.failed || '', state: typeof NP_STATE === 'string' ? NP_STATE : null, ac: AC ? AC.state : null, bus: MUS && MUS.bus ? MUS.bus.gain.value : null, dur: MUS && MUS.buf ? MUS.buf.duration : null, loop: MUS && MUS.src ? [MUS.src.loop, MUS.src.loopStart, MUS.src.loopEnd] : null, fallback: !!(MUS && !MUS.src && !MUS.buf && MUS.lay) }; }, musicApply, renderGame, drawStationsLive, get STA() { return STA; }, get mainCtx() { return mainCtx; }, get camX() { return camX; }, get camY() { return camY; },
   setCam(x, y) { camX = x; camY = y; }, setSpeed(k) { SPEED = k; }, tick, inputVec, get WV() { return WV; }, get EBUL() { return EBUL; }, get TELE() { return TELE; }, get HAZ() { return HAZ; }, get SHOCK() { return SHOCK; }, MOVES, playerHit, HITLOG, deckBlocks, get DECK() { return DECK; }, flowDir,
 };
