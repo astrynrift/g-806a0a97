@@ -1598,7 +1598,7 @@ const WEAPONS = {
     crafts: ['hammer', 'twinbolt', 'zigzag'] },
   spread: { name: 'Spread Shot', icon: 'fan', price: 150, desc: '3 shots in a fan', type: 'fan', n: 3, arc: 0.42, dmg: 5, rate: 1.2, mag: 16, reload: 1.5, range: RANGE.short, spd: 560, col: '#ffd9a0',
     crafts: ['prism', 'widefan', 'twinfan'] },
-  rapid: { name: 'Rapid Fire', icon: 'rate', price: 180, desc: 'Lots of fast, small shots', type: 'bolt', dmg: 3, rate: 6, mag: 80, reload: 1.5, range: RANGE.med, spd: 700, size: 0.7, col: '#a8f0ff',
+  rapid: { name: 'Rapid Fire', icon: 'rate', price: 180, desc: 'Lots of fast, small shots', type: 'bolt', dmg: 3.75, rate: 4.8, mag: 80, reload: 1.5, range: RANGE.med, spd: 700, size: 0.7, col: '#a8f0ff',
     crafts: ['sweep', 'spinup', 'burstfire'] },
   sniper: { name: 'Sniper', icon: 'sight', price: 200, desc: 'Slow, very hard-hitting shots', type: 'bolt', dmg: 40, rate: 0.5, mag: 6, reload: 2.5, range: RANGE.vlong, spd: 1100, size: 1.2, long: true, col: '#ffffff',
     crafts: ['finisher', 'marker', 'longsight'] },
@@ -1606,7 +1606,7 @@ const WEAPONS = {
     crafts: ['cluster', 'drill', 'warhead'] },
   wave: { name: 'Wave Shot', icon: 'wave', price: 220, desc: 'A rolling line of light that widens and hits everything it passes', type: 'wave', dmg: 12, rate: 1.6, mag: 16, reload: 2, range: RANGE.medlong, spd: 380, w0: 26, w1: 90, col: '#b9c8ff',
     crafts: ['heavywave', 'focuswave', 'gatherwave'] },
-  flame: { name: 'Flamethrower', icon: 'flame', price: 200, desc: 'A short cone of fire that burns', type: 'flame', dmg: 4, rate: 5, mag: 40, reload: 2, range: RANGE.short, cone: 0.5, burn: 2, col: '#ff8a4a',
+  flame: { name: 'Flamethrower', icon: 'flame', price: 200, desc: 'A short cone of fire that burns', type: 'flame', dmg: 4.75, rate: 4.2, mag: 40, reload: 2, range: RANGE.short, cone: 0.5, burn: 2, col: '#ff8a4a',
     crafts: ['wideflame', 'blueflame', 'puddles'] },
   pellet: { name: 'Pellet Burst', icon: 'burst', price: 180, desc: 'Pellets out in every direction', type: 'ring', n: 8, dmg: 4, rate: 1, mag: 10, reload: 2, range: RANGE.short, spd: 480, col: '#ffe6b0',
     crafts: ['firepulse', 'heavypellets', 'spiral'] },
@@ -1623,7 +1623,7 @@ const CRAFTS = {
   prism: { from: 'spread', name: 'Prism Splitter', price: 450, desc: 'Pierces the first enemy, then splits into 3 shards', type: 'bolt', dmg: 12, rate: 1.2, range: RANGE.long, split: 3, shardDmg: 7, shardRange: 0.5, shardPierce: 0 },
   widefan: { from: 'spread', name: 'Wide Fan', price: 350, desc: '5 shots in a wider fan, 7 damage each', n: 5, arc: 0.5, dmg: 7, rate: 1.5 },
   twinfan: { from: 'spread', name: 'Twin Fan', price: 400, desc: 'A fan in front and one behind, 7 damage each', dmg: 7, rate: 1.5, back: true },
-  sweep: { from: 'rapid', name: 'Needle Stream', price: 350, desc: 'A faster stream; shots pierce 1 enemy, 4 damage at 6.75/s', dmg: 4, rate: 6.75, pierceX: 1 },
+  sweep: { from: 'rapid', name: 'Needle Stream', price: 350, desc: 'A faster stream; shots pierce 1 enemy, 5 damage at 5.4/s', dmg: 5, rate: 5.4, pierceX: 1 },
   spinup: { from: 'rapid', name: 'Spin-Up', price: 400, desc: 'Fire rate climbs up to double while you keep shooting', dmg: 3, reload: 2, spin: true, spinMax: 1, spinUp: 1, spinHold: 0 },
   burstfire: { from: 'rapid', name: 'Shell Breaker', price: 380, desc: 'Bursts of 4 that ignore enemy toughness', dmg: 5, rate: 0.975, burst: 4, ignoreArmour: true },
   finisher: { from: 'sniper', name: 'Finisher', price: 500, desc: 'Hits harder, and takes out a normal enemy under 10% health', dmg: 52, finisher: 0.1 },
@@ -1826,7 +1826,7 @@ const ESPD = { start: 4, tau: 46.77804747387688, p: 1.3,   // stretched from 18 
    Rules: no homing / lock-on / seeking, no knockback, nothing bounces off walls. Every type starts with 'x_' and is run by 14b-weapons-ext.js.
    Stats go through weaponDef (PLAYER_ATK_SPD, Fire Rate, Damage, Magazine, Reload, Range, crit) like every other weapon. */
 Object.assign(WEAPONS, {
-  focusbeam: { name: 'Focus Beam', icon: 'xbeam', price: 240, desc: 'A steady laser along your aim that cuts through every enemy on the line', type: 'x_beam', dmg: 2.6, rate: 8, mag: 64, reload: 2, range: RANGE.medlong, bw: 5, col: '#9ff3ff', crafts: ['lancebeam', 'twinbeam', 'heatbeam'] },
+  focusbeam: { name: 'Focus Beam', icon: 'xbeam', price: 240, desc: 'A steady laser along your aim that cuts through every enemy on the line', type: 'x_beam', dmg: 3.45, rate: 6, mag: 64, reload: 2, range: RANGE.medlong, bw: 5, col: '#9ff3ff', crafts: ['lancebeam', 'twinbeam', 'heatbeam'] },
   returndisc: { name: 'Return Disc', icon: 'xdisc', price: 220, desc: 'A spinning disc that slows at full reach and flies back to you, hitting both ways', type: 'x_disc', dmg: 11, rate: 0.9, mag: 6, reload: 1.8, range: RANGE.medlong, spd: 520, col: '#d8b4ff', crafts: ['twindisc', 'hoverdisc', 'splinterdisc'] },
   slashblade: { name: 'Slash Blade', icon: 'xslash', price: 190, desc: 'A fast, wide arc of light right in front of you; cuts enemy mines too', type: 'x_slash', dmg: 11, rate: 1.4, mag: 18, reload: 1.6, range: 78, arc: 2.6, col: '#ffe08a', crafts: ['fullcircle', 'wavecutter', 'reachblade'] },
   lobmortar: { name: 'Lob Mortar', icon: 'xmortar', price: 280, desc: 'An arcing shell that lands on a marked spot; flies over walls and shields', type: 'x_mortar', dmg: 25, rate: 0.55, mag: 6, reload: 2.2, range: RANGE.long, spd: 300, blast: 50, lob: true, col: '#ffb070', crafts: ['barrage', 'napalmshell', 'quakeshell'] },
@@ -1918,6 +1918,10 @@ function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE));
 /* total value of `lvl` levels: full value to the milestone, then v / (1 + 0.1 x levels past it), floored */
 const _tot = new Map();
 function levelGain(d, i) { return i <= d.mile ? d.v : Math.max(d.fl, d.v / (1 + 0.1 * (i - d.mile))); }
+/* v68 (Chase): diminishing returns is the only speed limiter. A stacked speed multiplier keeps its full value up to DR_KNEE,
+   then every extra bit counts for less and less, but always adds something: no hard cap, never stops improving. */
+const DR_KNEE = 1.5, DR_C = 0.55, DR_KEEP = 0.22;
+function speedDR(m) { if (!(m > DR_KNEE)) return m; const e = m - DR_KNEE; return DR_KNEE + e / (1 + DR_C * e) + DR_KEEP * e; }
 function levelTotal(d, lvl) {
   if (!lvl) return 0;
   const key = d, arr = _tot.get(key) || [0];
@@ -2004,7 +2008,7 @@ function computeStats() {
   s.shieldMax = s.maxHp * up('shield'); s.thorns = up('thorns');
   s.magMul = 1 + up('mag'); s.reloadCut = up('reload'); s.regAmmo = up('regammo');
   s.interestRate = INTEREST.base + up('interest'); s.golden = 1 + up('golden');
-  s.shotSpd = Math.min(1.8, 1 + res('quick')); s.rangeMul = Math.min(1.7, 1 + res('reach'));   // v67: soft ceilings so maxed research can't run away
+  s.shotSpd = speedDR(1 + res('quick')); s.rangeMul = speedDR(1 + res('reach'));   // v68: uncapped, diminishing returns only
   s.speed = PLAYER_BASE.speed * (1 + res('step')) * buffMul('speed');
   s.discount = res('eff'); s.chest = CHEST.base + res('chest'); s.refund = Math.min(0.7, SELL_BASE + res('fair'));
   s.slots = 3 + ['slot4', 'slot5', 'slot6', 'slot7'].filter((id) => resOnce(id)).length;
@@ -2929,7 +2933,6 @@ function bolt(o) { // x,y,a,spd,dmg,range,r,col,pierce + extras
   BUL.push(b); return b;
 }
 const BUL_MAX = 900;   // v67: sane live-bullet ceiling for phones
-const SPD_CAP = 1200;  // v67: no projectile ever flies faster than this, however the shot-speed upgrades stack
 /* status helpers: the shop's Burn, Chill and Blast Radius upgrades apply here */
 function applySlow(e, a, t) { const S = GS.stats; e.slowT = Math.max(e.slowT, t * S.chillT); e.slowA = Math.max(e.slowA, Math.min(0.9, a * S.chillMul)); }
 function applyFreeze(e, t) { e.freezeT = Math.max(e.freezeT, t * GS.stats.chillT); }
@@ -3075,7 +3078,8 @@ function updateWeapons(dt) {
     if (!tgt) { w.cd = 0; continue; }
     let rate = d.rate * S.rateMul; if (d.spin) { w.spin = Math.min(3, w.spin + 1 / rate * 2 * (d.spinUp || 1)); w.lastShot = GS.t; rate *= 1 + (d.spinMax || 0.5) * Math.min(1, w.spin / 3); }
     if (w.finT > GS.t) rate *= 1.3;
-    rate = fireRateCap(w.id, d, rate);   // v66 (Chase): nothing fires too fast, however fire-rate bonuses stack
+    rate = speedDR(rate / d.rate) * d.rate;   // v68 (Chase): no ceiling; stacked fire-rate bonuses get diminishing returns
+    w.spdMul = speedDR(rate / d.rate);   // the same DR'd multiplier drives spin / orbit speed
     w.aim = Math.atan2(tgt.y - origin.y, tgt.x - origin.x);
     if (d.burst) { w.burstLeft = d.burst; w.bt = 0; w.cd = 1 / rate; continue; }
     w.cd += 1 / rate; if (w.cd < 0) w.cd = 0; fireWeapon(w, d, w.aim, tgt); w.ammo--;
@@ -3086,7 +3090,7 @@ function updateWeapons(dt) {
 }
 function shooterPos() { return { x: P.x, y: P.y }; } // on the Upper Deck you walk around, so shots and the camera follow you there too
 function fireWeapon(w, d, a, tgt, echo) {
-  const S = GS.stats, o = shooterPos(), range = d.range * S.rangeMul, spd = Math.min(SPD_CAP, (d.spd || 500) * S.shotSpd * 0.95);   // player projectile travel speed -5%
+  const S = GS.stats, o = shooterPos(), range = d.range * S.rangeMul, spd = (d.spd || 500) * S.shotSpd * 0.95;   // player projectile travel speed -5%
   let scale = S.dmgMul; if (GS.overReady && !echo) { scale *= 5; GS.overReady = false; GS.stillT = 0; FX.push({ type: 'ring', x: o.x, y: o.y, r: 20, col: '#ffffff', t: 0, life: 0.3 }); }
   const pierce = S.pierce + (d.pierceX || 0), col = d.col;
   const B = (ang, extra) => { const [dm, crit] = rollDmg(d.dmg, scale); return bolt(Object.assign({ x: o.x + Math.cos(ang) * 16, y: o.y + Math.sin(ang) * 16, a: ang, spd, dmg: dm, crit, range, r: 4 * (d.size || 1), col, pierce, scale, w,
@@ -3123,7 +3127,7 @@ function fireWeapon(w, d, a, tgt, echo) {
     }
     case 'ring': {
       const n = d.n, off = Math.random() * TAU;
-      const shoot = (o2) => { for (let i = 0; i < n; i++) { B(off + (o2 || 0) + i / n * TAU, { spiral: d.spiral ? 2.4 * (d.spiralSpd || 1) : 0 }); if (d.spiralTwin) B(off + (i + 0.5) / n * TAU, { spiral: -2.4 * (d.spiralSpd || 1) }); } };
+      const shoot = (o2) => { for (let i = 0; i < n; i++) { B(off + (o2 || 0) + i / n * TAU, { spiral: d.spiral ? 2.4 * (d.spiralSpd || 1) * spinMulOf(w) : 0 }); if (d.spiralTwin) B(off + (i + 0.5) / n * TAU, { spiral: -2.4 * (d.spiralSpd || 1) * spinMulOf(w) }); } };
       shoot(0); if (d.spiralDouble) setTimeoutGame(() => shoot(d.ringHalf ? TAU / n / 2 : 0), 0.15);
       break;
     }
@@ -3291,9 +3295,6 @@ function playerHit(dmg, src) {
   }
 }
 
-/* v66 (Chase): fire-rate ceiling. Fast automatics stay brisk but readable; heavy / melee / deployed weapons keep their pace. */
-const RATE_CAP_FAST = 11, RATE_CAP_STD = 6;
-function fireRateCap(id, d, rate) { const fast = id === 'rapid' || d.type === 'flame' || d.type === 'x_beam'; return Math.min(rate, fast ? RATE_CAP_FAST : RATE_CAP_STD); }
 
 /* ---------- the 20 open-space weapons (10b-weapons-ext-data.js): firing, live objects, drawing ----------
    No homing, no lock-on, no knockback, nothing bounces off walls. Shots go where they were aimed when fired.
@@ -3455,6 +3456,15 @@ function xCurvePos(o) {
   return [o.x0 + ca * o.s - sa * off, o.y0 + sa * o.s + ca * off];
 }
 /* ---------- per-frame update ---------- */
+/* v68 (Chase): spin / orbit speed follows the weapon's fire-rate multiplier (shop Fire Rate, Clarity Can, finisher,
+   craft/tier rate bonuses) after the same diminishing returns, with no cap. */
+function spinMulOf(w) {
+  if (!w) return 1; const d = weaponDef(w), S = GS.stats;
+  let m = S.rateMul; if (d.spin) m *= 1 + (d.spinMax || 0.5) * Math.min(1, (w.spin || 0) / 3);
+  if (w.finT > GS.t) m *= 1.3;
+  const base = ((WEAPONS[w.id] && WEAPONS[w.id].rate) || d.rate) * PLAYER_ATK_SPD;
+  return speedDR(m * d.rate / base);
+}
 function updateExt(dt) {
   // Orbital Ring blades (always out while the weapon is equipped)
   for (const w of GS.weapons) {
@@ -3462,12 +3472,15 @@ function updateExt(dt) {
     const d = weaponDef(w), st = xs(w), ob = st.ob, R = d.range * GS.stats.rangeMul * (d.wide ? 1 : 0.85);
     if (!ob.r) ob.r = d.r0;
     ob.push = Math.max(0, ob.push - dt); const want = ob.push > 0 ? R : d.r0; ob.r += (want - ob.r) * Math.min(1, dt * (ob.push > 0 ? 7 : 3));
-    ob.spin += dt * (ob.push > 0 ? 7 : 3.2);
+    const sm = spinMulOf(w), om = (ob.push > 0 ? 7 : 3.2) * sm, prev = ob.spin; ob.sm = sm;
+    ob.spin += dt * om;
     const br = d.bladeR || 9, scale = GS.stats.dmgMul;
     if (st.obHit.size > 300) st.obHit.clear();
-    for (let i = 0; i < d.blades; i++) { const aa = ob.spin + i * TAU / d.blades, x = P.x + Math.cos(aa) * ob.r, y = P.y + Math.sin(aa) * ob.r;
+    const arcStep = Math.max(4, br), nSub = Math.max(1, Math.min(24, Math.ceil(om * dt * ob.r / arcStep)));   // swept arc: fast spins never skip an enemy
+    for (let q = 1; q <= nSub; q++) { const sp0 = prev + (ob.spin - prev) * q / nSub;
+    for (let i = 0; i < d.blades; i++) { const aa = sp0 + i * TAU / d.blades, x = P.x + Math.cos(aa) * ob.r, y = P.y + Math.sin(aa) * ob.r;
       xCircle(x, y, br, (e) => { const last = st.obHit.get(e.id) || -9; if (GS.t - last < 0.3) return; st.obHit.set(e.id, GS.t); xHit(e, xRoll(d.dmg, scale)); if (d.frost) applySlow(e, 0.35, 1); });
-      xMinesCircle(x, y, br); }
+      xMinesCircle(x, y, br); } }
   }
   for (const o of XO) {
     if (o.dead) continue; o.t += dt;
@@ -3475,7 +3488,7 @@ function updateExt(dt) {
       case 'fx': if (o.t >= o.life) o.dead = true; break;
       case 'disc': {
         if (o.t > o.life) { o.dead = true; break; }
-        o.spin += dt * 14;
+        o.spin += dt * 14 * spinMulOf(o.w);
         let vx, vy;
         if (o.out) {
           if (o.s >= o.range) { if (o.hover > 0) { o.hover -= dt; o.ht = (o.ht || 0) - dt; if (o.ht <= 0) { o.ht = 0.2; o.hit.clear(); } vx = 0; vy = 0; }
@@ -3551,9 +3564,16 @@ function updateExt(dt) {
       case 'prism': {
         const d = o.d; if (o.t >= o.life) { o.dead = true; break; }
         if (o.t < o.move) { o.x += Math.cos(o.a) * o.spd * dt; o.y += Math.sin(o.a) * o.spd * dt; }
-        o.rot += d.spinR * dt; o.tick -= dt; if (o.tick > 0) break; o.tick = 0.15;
-        for (let i = 0; i < d.arms; i++) { const aa = o.rot + i * TAU / d.arms, x1 = o.x + Math.cos(aa) * d.armLen, y1 = o.y + Math.sin(aa) * d.armLen; xLine(o.x, o.y, x1, y1, 4, (e) => xHit(e, xRoll(d.dmg, o.scale) * (d.armK || 1))); xMinesLine(o.x, o.y, x1, y1, 4); }
-        break;
+        { const sm = spinMulOf(o.w), dr = d.spinR * sm * dt; o.rot += dr; o.tick -= dt;
+          if (o.tick > 0) break;
+          let nT = 0; while (o.tick <= 0 && nT < 8) { o.tick += 0.15; nT++; }
+          // sweep the arc turned since the last damage tick so fast spins still hit everything they pass
+          const span = o.rot - (o.rotTick === undefined ? o.rot - dr : o.rotTick); o.rotTick = o.rot;
+          const nS = Math.max(1, Math.min(12, Math.ceil(Math.abs(span) * d.armLen / 10)));
+          const seen = new Set();
+          for (let q = nS - 1; q >= 0; q--) { const back = span * q / nS;
+            for (let i = 0; i < d.arms; i++) { const aa = o.rot - back + i * TAU / d.arms, x1 = o.x + Math.cos(aa) * d.armLen, y1 = o.y + Math.sin(aa) * d.armLen; xLine(o.x, o.y, x1, y1, 4, (e) => { if (seen.has(e)) return; seen.add(e); xHit(e, xRoll(d.dmg, o.scale) * (d.armK || 1)); }); xMinesLine(o.x, o.y, x1, y1, 4); } }
+          break; }
       }
       case 'rift': {
         const d = o.d;
@@ -5778,7 +5798,7 @@ function init() {
   showMenu('start');
   requestAnimationFrame(loop);
 }
-window.Game = {
+window.Game = { speedDR, spinMulOf,
   get music() { return MUS; }, musicLevel, sfxLevel, get sfxBus() { return SFXB; },
   get GS() { return GS; }, P, M, V, SAVE, WG, get EN() { return EN; }, get BUL() { return BUL; }, get TOWERS() { return TOWERS; }, get ST() { return GS_ST; }, joy, keysDown,
   startRun, startWave, mkEnemy, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
