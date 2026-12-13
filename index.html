@@ -4337,7 +4337,8 @@ function staPaintStation(ctx, st, snap) {
   body(); ctx.fillStyle = hexa(c, 0.07); ctx.fill();
   body(); ctx.strokeStyle = c; ctx.lineWidth = 2.2; ctx.stroke();
   ctx.save(); if (!round) ctx.rotate(-(st.r || 0)); // the icon always stands upright
-  const u = Math.min(W, H) * (round ? 0.36 : 0.3); ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const u = Math.min(W, H) * (round ? 0.36 : 0.3); const ic = (st.cfg && st.cfg.color) || c;   // v62 (Chase): the centre icon takes its station's popup menu colour; frame, core, label, arrow and ring stay Armoury ice-blue
+  ctx.strokeStyle = ic; ctx.fillStyle = ic; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.globalAlpha = 0.95; (STA_ICON[st.key] || STA_ICON.portal)(ctx, u); ctx.restore();
 }
 
