@@ -4214,23 +4214,35 @@ function drawGroupArrow(ctx, dt) {
 }
 
 /* spawn portals: small glowing swirling ring in the enemy colour, drawn in one additive pass */
-function drawPortals(ctx) {   // v64 (Chase picked Option D · Locking Arcs): two opposing thin arc segments spin and contract, lock into a clean ring as the enemy pops in, then the ring expands slightly and dissolves. Plain strokes, no glow, no blur, no additive.
+function portalComet(c, X, Y, headA, R0, R1, span, wHead, S) {   // tapered comet ribbon along a spiral (tail further out, thin; head wider)
+  const N = 18, out = [], inn = [];
+  for (let i = 0; i <= N; i++) {
+    const s = i / N, a = headA - span * (1 - s), R = R0 + (R1 - R0) * s, w = wHead * Math.pow(s, 1.6) * 0.5 + 0.1 * S * s;
+    const cx = Math.cos(a), sy2 = Math.sin(a);
+    out.push([X + cx * (R + w), Y + sy2 * (R + w)]); inn.push([X + cx * (R - w), Y + sy2 * (R - w)]);
+  }
+  c.beginPath(); c.moveTo(out[0][0], out[0][1]);
+  for (let i = 1; i <= N; i++) c.lineTo(out[i][0], out[i][1]);
+  for (let i = N; i >= 0; i--) c.lineTo(inn[i][0], inn[i][1]);
+  c.closePath();
+}
+function drawPortals(ctx) {   // v65 (Chase picked Option H · Vortex Coil): two opposing tapered comet-tail arcs whip inward along a tightening spiral, lock into a crisp ring as the enemy pops in, then the ring expands slightly and dissolves. Plain fills/strokes, no glow, no blur, no additive.
   if (!PORTALS.length) return;
-  ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 1.7 * V.dpr;
-  const S = V.s * 0.75, eo = (x) => 1 - Math.pow(1 - x, 3), eio = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  ctx.save();
+  const S = V.s * 0.75, LW = 1.7 * S, eo = (x) => 1 - Math.pow(1 - x, 3), eio = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
   for (const p of PORTALS) {
-    if (p.dead || !onScreen(p.x, p.y, 40)) continue;
-    const X = sx(p.x), Y = sy(p.y); ctx.strokeStyle = p.col;
+    if (p.dead || !onScreen(p.x, p.y, 44)) continue;
+    const X = sx(p.x), Y = sy(p.y); ctx.fillStyle = p.col; ctx.strokeStyle = p.col;
     if (!p.closing) {
       const u = clamp(p.t / PORTAL_LEAD, 0, 1), k = eio(u);
-      const R = (32 - 8 * k) * S, span = 1.75 + 0.9 * k, spin = 1.6 * (1 - k) * (1 - k), base = u * 1.3;
+      const Rh = (36 - 13 * k) * S, Rt = Rh + (12 - 7 * k) * S;
+      const head = u * 5.5 + 1.2 * (1 - u) * (1 - u) * u * 4, span = 2.2 + 0.7 * k;
       ctx.globalAlpha = clamp(u * 3, 0, 1) * 0.95;
-      for (let s2 = 0; s2 < 2; s2++) { const dir = s2 ? -1 : 1, a0 = Math.PI / 2 + dir * (base + spin) + (s2 ? Math.PI : 0);
-        ctx.beginPath(); ctx.arc(X, Y, R, a0 - span / 2, a0 + span / 2); ctx.stroke(); }
-      ctx.globalAlpha = clamp(u * 2, 0, 1) * 0.8; ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(X, Y, 1.8 * S, 0, TAU); ctx.fill();
+      for (let s2 = 0; s2 < 2; s2++) { portalComet(ctx, X, Y, head + s2 * Math.PI, Rt, Rh, span, (2.6 + 0.6 * k) * S, S); ctx.fill(); }
+      ctx.globalAlpha = clamp(u * 2, 0, 1) * 0.75; ctx.beginPath(); ctx.arc(X, Y, 1.7 * S, 0, TAU); ctx.fill();
     } else {
-      const pc = clamp(p.ct / PORTAL_CLOSE_T, 0, 1), k = eo(pc), R = (24 + 7 * k) * S;
-      ctx.globalAlpha = 0.95 * (1 - pc * pc);
+      const pc = clamp(p.ct / PORTAL_CLOSE_T, 0, 1), k = eo(pc), R = (23 + 8 * k) * S;
+      ctx.globalAlpha = 0.95 * (1 - pc * pc); ctx.lineWidth = LW * (1 - 0.3 * k);
       ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke();
     }
   }
