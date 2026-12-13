@@ -2205,10 +2205,11 @@ function startWave(w) {
   const spots = []; for (let i = 0; i < nMini; i++) spots.push(Math.min(base, Math.max(0, Math.round(base * ((i + 0.5) / nMini + (Math.random() - 0.5) * 0.5 / nMini)))));
   spots.sort((a, b) => b - a);
   spots.forEach((pos, j) => list.splice(pos, 0, { kind: regular[(j + Math.floor(Math.random() * regular.length)) % regular.length], mini: true }));
-  if (isSovWave(w)) list.splice(Math.floor(list.length * 0.3), 0, { kind: 'sov', sov: w / 20 });
-  else if (isBossWave(w)) list.splice(Math.floor(list.length * 0.3), 0, { kind: 'boss' });
+  // v58 (Chase): the Boss / Sovereign shows up right at the start of its wave
+  if (isSovWave(w)) list.unshift({ kind: 'sov', sov: w / 20 });
+  else if (isBossWave(w)) list.unshift({ kind: 'boss' });
   WV.queue = list; WV.full = rsSlimQ(list); WV.total = list.reduce((s, q) => s + (q.kind === 'swarm' ? ETYPES.swarm.pack : 1), 0);
-  const dur = Math.min(45, 14 + 0.3 * w); WV.gap = dur / list.length; WV.spawnT = 0.4; WV.groupLeft = 0;
+  const dur = Math.min(45, 14 + 0.3 * w); WV.gap = dur / list.length; WV.spawnT = (isSovWave(w) || isBossWave(w)) ? 0 : 0.4; WV.groupLeft = 0;   // v58: boss / Sovereign spawns on the first frame of the wave
   if (isSovWave(w)) { toastBig('Sovereign approaching', SOV.cols[(w / 20 - 1) % SOV.cols.length]); sfx('boss'); }
   else if (isBossWave(w)) { toastBig('Boss wave', BOSS.col); sfx('boss'); }
   rsCapture();   // Save & Quit snapshot: the run as this wave begins
@@ -5686,7 +5687,7 @@ let hintTO = 0; function hideHint() { clearTimeout(hintTO); $('#hint').classList
 function resumeWave() {
   const q = GS.resumeQueue; GS.resumeQueue = null;
   startWave(GS.wave);
-  if (q) { WV.queue = q; WV.full = rsSlimQ(q); WV.total = q.reduce((s, x) => s + (x.kind === 'swarm' ? ETYPES.swarm.pack : 1), 0); }
+  if (q) { const bi = q.findIndex((x) => x.kind === 'boss' || x.kind === 'sov'); if (bi > 0) q.unshift(q.splice(bi, 1)[0]); if (bi >= 0) WV.spawnT = 0; WV.queue = q; WV.full = rsSlimQ(q); WV.total = q.reduce((s, x) => s + (x.kind === 'swarm' ? ETYPES.swarm.pack : 1), 0); }
   rsCapture();
 }
 function gameOver(quit) { if (GS.over) return; GS.over = true; rsClear(); if (UI.st) closeStation('away'); SAVE.best = Math.max(SAVE.best, GS.wave); persist(); setTimeout(() => showMenu('over'), quit ? 0 : 900); }
@@ -5767,7 +5768,7 @@ window.Game = {
   get music() { return MUS; }, musicLevel, sfxLevel, get sfxBus() { return SFXB; },
   get GS() { return GS; }, P, M, V, SAVE, WG, get EN() { return EN; }, get BUL() { return BUL; }, get TOWERS() { return TOWERS; }, get ST() { return GS_ST; }, joy, keysDown,
   startRun, startWave, mkEnemy, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
-  get CS() { return CS; }, csSkip, csCancel, csIntro, continueRun, rsCapture, weaponDef, WEAPONS, CRAFTS, CRAFT_TIERS, BASE_TIERS, DRONE, buyBaseTier, buyDroneTier, buyCraftTier, craftItem, droneDef, buyDrone, bodyHtml, endWave, get GARR() { return GARR; }, get XO() { return XO; }, audioInit, nz, get AC() { return AC; }, set AC(v) { AC = v; }, get SFXB() { return SFXB; }, set SFXB(v) { SFXB = v; }, get SAVE() { return SAVE; }, get WSFX_LAST() { return WSFX_LAST; }, wsfxPlay, weaponSfx, get WSFX_FAM() { return WSFX_FAM; }, get WV() { return WV; }, isBossWave, isSovWave, get MINES() { return MINES; }, MINE, INTERMISSION, FIRST_PREP,
+  get CS() { return CS; }, csSkip, csCancel, csIntro, continueRun, rsCapture, weaponDef, WEAPONS, CRAFTS, CRAFT_TIERS, BASE_TIERS, DRONE, buyBaseTier, buyDroneTier, buyCraftTier, craftItem, droneDef, buyDrone, bodyHtml, endWave, get GARR() { return GARR; }, get XO() { return XO; }, hurt, audioInit, nz, get AC() { return AC; }, set AC(v) { AC = v; }, get SFXB() { return SFXB; }, set SFXB(v) { SFXB = v; }, get SAVE() { return SAVE; }, get WSFX_LAST() { return WSFX_LAST; }, wsfxPlay, weaponSfx, get WSFX_FAM() { return WSFX_FAM; }, get WV() { return WV; }, isBossWave, isSovWave, get MINES() { return MINES; }, MINE, INTERMISSION, FIRST_PREP,
   get cols() { return cols; }, get npInfo() { return { voices: MUS && MUS.info ? MUS.info() : null, track: MUS && MUS.track, failed: MUS && MUS.failed || '', state: typeof NP_STATE === 'string' ? NP_STATE : null, ac: AC ? AC.state : null, bus: MUS && MUS.bus ? MUS.bus.gain.value : null, dur: MUS && MUS.buf ? MUS.buf.duration : null, loop: MUS && MUS.src ? [MUS.src.loop, MUS.src.loopStart, MUS.src.loopEnd] : null, fallback: !!(MUS && !MUS.src && !MUS.buf && MUS.lay) }; }, musicApply, renderGame, drawStationsLive, get STA() { return STA; }, get mainCtx() { return mainCtx; }, get camX() { return camX; }, get camY() { return camY; },
   setCam(x, y) { camX = x; camY = y; }, setSpeed(k) { SPEED = k; }, tick, inputVec, get WV() { return WV; }, get EBUL() { return EBUL; }, get TELE() { return TELE; }, get HAZ() { return HAZ; }, get SHOCK() { return SHOCK; }, MOVES, playerHit, HITLOG, deckBlocks, get DECK() { return DECK; }, flowDir,
 };
@@ -5838,7 +5839,8 @@ function continueRun() {
   EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; PORTALS = []; PORTAL_RECENT = [];
   P.x = s.px; P.y = s.py; const q = resolveCollisions(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; camX = P.x; camY = P.y;
   refreshStats();
-  WV.full = null; WV.queue = rsClone(s.queue); WV.total = s.total; WV.gap = s.gap; WV.killed = 0; WV.boss = null; WV.spawnT = 0.4; WV.groupLeft = 0; WV.t0 = GS.t;
+  WV.full = null; WV.queue = rsClone(s.queue); WV.total = s.total; WV.gap = s.gap; WV.killed = 0; WV.boss = null; { const bi = WV.queue.findIndex((q) => q.kind === 'boss' || q.kind === 'sov'); if (bi > 0) WV.queue.unshift(WV.queue.splice(bi, 1)[0]); }   // v58: older saves may still have the boss mid-list
+  WV.spawnT = (WV.queue[0] && (WV.queue[0].kind === 'boss' || WV.queue[0].kind === 'sov')) ? 0 : 0.4; WV.groupLeft = 0; WV.t0 = GS.t;
   // countdown into the saved wave; when it ends the saved wave starts from its beginning with the saved spawn list
   if (GS.phase === 'wave' || GS.phase === 'resume') { GS.phase = 'resume'; GS.phaseT = INTERMISSION; GS.resumeQueue = rsClone(s.queue); }
   GS.over = false;
