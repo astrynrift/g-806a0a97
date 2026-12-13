@@ -2053,7 +2053,7 @@ function portalCooldown() { return PORTAL.cd + PORTAL.cdAdd * (GS.warpUses || 0)
 /* wave armour (toughness): 0 before wave 20, +10% at wave 20 and +10% more every 10 waves. Damage to an enemy is divided by (1 + armour). */
 function waveArmour(w) { return w < 20 ? 0 : 0.1 * (Math.floor((w - 20) / 10) + 1); }
 function nextArmourWave(w) { return w < 20 ? 20 : 20 + 10 * (Math.floor((w - 20) / 10) + 1); }
-const isBossWave = (w) => w % 5 === 0;
+const isBossWave = (w) => w >= 5 && (w - 5) % 10 === 0;   // v56 (Chase): boss waves 5, 15, 25, 35 ... every 10 waves from wave 5
 const isSovWave = (w) => w % 20 === 0;
 
 /* ---------- formatting ---------- */
@@ -2187,10 +2187,10 @@ function typeWeights(w) {
   return out;
 }
 function pickType(ws) { let s = 0; for (const p of ws) s += p[1]; let r = Math.random() * s; for (const p of ws) { r -= p[1]; if (r <= 0) return p[0]; } return ws[0][0]; }
-function bossHp(w) { const n = Math.floor(w / 5); return BOSS.hp * (1 + BOSS.hpGrow * (n - 1)); }
-function bossDmg(w) { const n = Math.floor(w / 5); return BOSS.dmg * (1 + BOSS.dmgGrow * (n - 1)); }
-function sovHp(k) { return SOV.mult * bossHp(20) * (1 + SOV.hpGrow * (k - 1)); }
-function sovDmg(k) { return bossDmg(20) * 1.5 * (1 + SOV.dmgGrow * (k - 1)); }
+function bossHp(w) { const n = Math.round((w - 5) / 10) + 1;   return   /* boss appearance number: wave 5 = 1st, 15 = 2nd ... */ BOSS.hp * (1 + BOSS.hpGrow * (n - 1)); }
+function bossDmg(w) { const n = Math.round((w - 5) / 10) + 1; return BOSS.dmg * (1 + BOSS.dmgGrow * (n - 1)); }
+function sovHp(k) { return SOV.mult * BOSS.hp * (1 + BOSS.hpGrow * 3) * (1 + SOV.hpGrow * (k - 1)); }
+function sovDmg(k) { return BOSS.dmg * (1 + BOSS.dmgGrow * 3) * 1.5 * (1 + SOV.dmgGrow * (k - 1)); }
 
 function miniBossCount(w) { return w < 20 ? 1 : 2 + Math.floor((w - 20) / 20); }
 function startWave(w) {
@@ -4447,7 +4447,7 @@ function csStart(e) {
   const k = e.kind === 'sov' ? 'sov' : 'boss', T = CS_T[k];
   CS.on = true; CS.k = k; CS.T = T; CS.t = 0; CS.e = e; CS.base = V.s; CS.sx0 = camX; CS.sy0 = camY; CS.hit = false; CS.skipped = false; CS.shakeT = 0; CS.n++;
   if (k === 'sov') { CS.rgb = colOf('sov', e.sov).slice(0, 3).map(Math.round).join(','); CS.col = 'rgb(' + CS.rgb + ')'; CS.title = 'SOVEREIGN'; CS.sub = 'WAVE ' + GS.wave + '  ·  SOVEREIGN ' + ROMAN(e.sov || 1); }
-  else { CS.col = BOSS.col; CS.rgb = '255,79,163'; CS.title = 'BOSS'; CS.sub = 'WAVE ' + GS.wave + '  ·  APPEARANCE ' + Math.max(1, Math.round(GS.wave / 5)); }
+  else { CS.col = BOSS.col; CS.rgb = '255,79,163'; CS.title = 'BOSS'; CS.sub = 'WAVE ' + GS.wave + '  ·  APPEARANCE ' + Math.max(1, Math.round((GS.wave - 5) / 10) + 1); }
   e.csHide = true; clearCache(cacheZ);
   const app = document.getElementById('app'); if (app) app.classList.add('cs');
   keysDown && keysDown.clear && keysDown.clear(); if (typeof joy === 'object' && joy) { joy.x = 0; joy.y = 0; joy.id = null; }
@@ -5229,7 +5229,7 @@ function hudUpdate() {
   const B = WV.boss && !WV.boss.dead ? WV.boss : null;
   H.bossbar.classList.toggle('on', !!B);
   if (B) {
-    setT(H.bossName, 'bn', (B.kind === 'sov' ? 'Sovereign ' + ROMAN(B.sov) : 'Boss · appearance ' + (GS.wave / 5)) + '  ·  Ramp +' + Math.round(rampOf(B) * 100) + '%' + armourTxt());
+    setT(H.bossName, 'bn', (B.kind === 'sov' ? 'Sovereign ' + ROMAN(B.sov) : 'Boss · appearance ' + (Math.round((GS.wave - 5) / 10) + 1)) + '  ·  Ramp +' + Math.round(rampOf(B) * 100) + '%' + armourTxt());
     setW(H.bossFill, 'bf', clamp(B.hp / B.baseHp, 0, 1)); H.bossbar.style.setProperty('--c', B.kind === 'sov' ? rgbs(colOf('sov', B.sov)) : BOSS.col);
   }
   // ammo chips
@@ -5712,7 +5712,7 @@ window.Game = {
   get music() { return MUS; }, musicLevel, sfxLevel, get sfxBus() { return SFXB; },
   get GS() { return GS; }, P, M, V, SAVE, WG, get EN() { return EN; }, get BUL() { return BUL; }, get TOWERS() { return TOWERS; }, get ST() { return GS_ST; }, joy, keysDown,
   startRun, startWave, mkEnemy, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
-  get CS() { return CS; }, csSkip, csCancel, csIntro, continueRun, rsCapture, weaponDef, WEAPONS, CRAFTS, CRAFT_TIERS, BASE_TIERS, DRONE, buyBaseTier, buyDroneTier, buyCraftTier, craftItem, droneDef, buyDrone, bodyHtml, endWave, get GARR() { return GARR; }, get XO() { return XO; }, get MINES() { return MINES; }, MINE, INTERMISSION, FIRST_PREP,
+  get CS() { return CS; }, csSkip, csCancel, csIntro, continueRun, rsCapture, weaponDef, WEAPONS, CRAFTS, CRAFT_TIERS, BASE_TIERS, DRONE, buyBaseTier, buyDroneTier, buyCraftTier, craftItem, droneDef, buyDrone, bodyHtml, endWave, get GARR() { return GARR; }, get XO() { return XO; }, get WV() { return WV; }, isBossWave, isSovWave, get MINES() { return MINES; }, MINE, INTERMISSION, FIRST_PREP,
   get cols() { return cols; }, get npInfo() { return { voices: MUS && MUS.info ? MUS.info() : null, track: MUS && MUS.track, failed: MUS && MUS.failed || '', state: typeof NP_STATE === 'string' ? NP_STATE : null, ac: AC ? AC.state : null, bus: MUS && MUS.bus ? MUS.bus.gain.value : null, dur: MUS && MUS.buf ? MUS.buf.duration : null, loop: MUS && MUS.src ? [MUS.src.loop, MUS.src.loopStart, MUS.src.loopEnd] : null, fallback: !!(MUS && !MUS.src && !MUS.buf && MUS.lay) }; }, musicApply, renderGame, drawStationsLive, get STA() { return STA; }, get mainCtx() { return mainCtx; }, get camX() { return camX; }, get camY() { return camY; },
   setCam(x, y) { camX = x; camY = y; }, setSpeed(k) { SPEED = k; }, tick, inputVec, get WV() { return WV; }, get EBUL() { return EBUL; }, get TELE() { return TELE; }, get HAZ() { return HAZ; }, get SHOCK() { return SHOCK; }, MOVES, playerHit, HITLOG, deckBlocks, get DECK() { return DECK; }, flowDir,
 };
