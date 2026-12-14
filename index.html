@@ -250,6 +250,9 @@ body:has(#menu.on) #settings:not(.on){transform:translate(-50%,-48%)}
 #stOpen span:last-child{margin-right:-.22em}
 #stOpen:active{filter:brightness(1.25)}
 
+#stOpen.dim{filter:saturate(.4);opacity:.7!important}
+#stOpen .gl{width:13px;height:13px;margin-left:-2px;color:#9fd4ff}
+
 </style>
 </head>
 <body>
@@ -2000,7 +2003,7 @@ function newRun() {
     deck: null, hatchCd: 0, hatchUses: 0, warpUses: 0, kills: 0, cores: 0, coresRun: 0, shardsEarned: 0,
     res: {},
     secondUsed: false, vanishCd: 0, vanishT: 0, stillT: 0, overReady: false, chainN: 0,
-    bossAppear: 0, sovAppear: 0, stats: null, active: null, opens: 0, cpu: [],
+    bossAppear: 0, sovAppear: 0, stats: null, active: null, opens: 0, cpu: [], tw: { L: { own: false }, R: { own: false } },
   };
   GS.spent.w_blaster = 0;
   GS.stats = computeStats(); GS.hp = GS.stats.maxHp;
@@ -4358,6 +4361,270 @@ function drawExt(ctx) {
   ctx.globalAlpha = 1; ctx.setLineDash([]);
 }
 
+/* ---------- v78 (Chase): the two map towers become installs. Left = Party Beams, Right = Spotlight.
+   Bought at the Forge, crafted into one of 3 paths with 5 tiers at the Crafting station, switched on at a wall button
+   in line with each tower for a rising Shard cost. Towers are never targeted and can't die. ---------- */
+const TW_PRICE = { L: 900, R: 800 };
+const TW_BASE = {
+  L: { name: 'Party Beams', icon: 'disco', beams: 4, spin: 1.4, hit: 40, wid: 9, dur: 5, gap: 0.18, ring2: false, slow: 0, slowT: 1.2, col: '#ff7ad9' },
+  R: { name: 'Spotlight', icon: 'spot', lights: 1, rad: 150, amp: 0.25, spd: 380, dur: 5, linger: 0.4, col: '#ffe9b0' },
+};
+const TW_DESC = { L: 'Multi-colour party beams spin across the arena for 5 s, 40 per hit', R: 'A spotlight finds the biggest crowd for 5 s. Lit enemies take 25% more damage' };
+const TW_COOL = 12;   // seconds after a show ends before the button is ready again
+function twCost(uses) { return Math.round((120 + 6 * Math.max(1, GS.wave)) * Math.pow(1.3, uses || 0) / 5) * 5; }   // rises 30% each use, resets each run
+Object.assign(CRAFTS, {
+  strobe:     { from: 'twL', name: 'Strobe Rig', price: 600, desc: 'The beams flash on the beat and hit for 55. Every flash slows what it hits by 25%', strobe: true, slow: 0.25, hit: 55 },
+  bassdrop:   { from: 'twL', name: 'Bass Drop', price: 600, desc: 'Thicker beams that hit 30% harder', hit: 52, wid: 13, bass: true },
+  lightshow:  { from: 'twL', name: 'Light Show', price: 600, desc: '6 beams instead of 4, spinning a little faster', beams: 6, spin: 1.7, show: true },
+  interrog:   { from: 'twR', name: 'Interrogator', price: 600, desc: 'Lit enemies take 35% more damage instead of 25%', amp: 0.35, interro: true },
+  blinding:   { from: 'twR', name: 'Blinding Light', price: 600, desc: 'Lit enemies are also slowed by 30%', slow: 0.3, slowT: 0.4, blind: true },
+  searchl:    { from: 'twR', name: 'Searchlights', price: 600, desc: '2 lights hunt separate crowds, each 85% the size', lights: 2, rad: 128, search: true },
+});
+Object.assign(CRAFT_TIERS, {
+  strobe: [['Slow is 35% and lasts 2 s', (d) => { d.slow = 0.35; d.slowT = 2; }], ['The show runs 1 s longer', (d) => { d.dur += 1; }],
+    ['Freeze Flash: every 4th beat a white flash freezes enemies under a beam for 0.6 s', (d) => { d.freezeFlash = 0.6; }],
+    ['Slow is 45%, and slowed enemies take 20% more beam damage', (d) => { d.slow = 0.45; d.slowAmp = 0.2; }],
+    ['Blackout: the show ends with a flash that freezes every enemy in reach for 1.5 s, and frozen enemies take 25% more damage', (d) => { d.blackout = true; }]],
+  bassdrop: [['+30% beam damage', (d) => { d.hit *= 1.3; }], ['Beams are 40% wider', (d) => { d.wid *= 1.4; }],
+    ['Kick Pulse: on every beat the beams thump and hit twice as hard', (d) => { d.kick = true; }],
+    ['+30% damage, and the beams ignore 40% of armour', (d) => { d.hit *= 1.3; d.armourBonus = 0.4; }],
+    ['The Drop: the show ends with a shockwave that hits every enemy in reach for 4x beam damage', (d) => { d.drop = true; }]],
+  lightshow: [['+2 beams', (d) => { d.beams += 2; }], ['Spins 25% faster and the show runs 1 s longer', (d) => { d.spin *= 1.25; d.dur += 1; }],
+    ['Second Ring: a counter-spinning ring of beams joins in', (d) => { d.ring2 = true; }],
+    ['+2 beams on each ring', (d) => { d.beams += 2; }],
+    ['Mirrorball: an enemy hit by 3 different colours in a row is dazzled and takes 30% more damage for 3 s', (d) => { d.mirror = true; }]],
+  interrog: [['The light is 20% wider', (d) => { d.rad *= 1.2; }], ['The mark lingers 2 s after an enemy leaves the light', (d) => { d.linger = 2; }],
+    ['Heat Lamp: lit enemies also burn for 20 damage a second', (d) => { d.heat = 20; }],
+    ['Lit enemies take 50% more damage', (d) => { d.amp = 0.5; }],
+    ['Exposed: lit enemies lose half their armour and stay marked for 4 s', (d) => { d.expose = true; d.linger = 4; }]],
+  blinding: [['Slow is 45%', (d) => { d.slow = 0.45; }], ['The show runs 1 s longer and the light is 15% wider', (d) => { d.dur += 1; d.rad *= 1.15; }],
+    ['Flashbang: every 1.5 s the light flashes and freezes lit enemies for 0.5 s', (d) => { d.flash = 0.5; }],
+    ['The slow lingers 2.5 s after leaving the light, and frozen enemies take 20% more damage', (d) => { d.slowT = 2.5; d.frzAmp = 0.2; }],
+    ['Whiteout: the light grows 30% over the show and ends with a blast that freezes every lit enemy for 2 s', (d) => { d.whiteout = true; }]],
+  searchl: [['Lights move 40% faster', (d) => { d.spd *= 1.4; }], ['The show runs 1 s longer', (d) => { d.dur += 1; }],
+    ['3 lights', (d) => { d.lights = 3; }],
+    ['Every light is 20% wider', (d) => { d.rad *= 1.2; }],
+    ['Floodlights: 4 lights, and an enemy caught in 2 lights at once takes another 15% more damage', (d) => { d.lights = 4; d.overlap = 0.15; }]],
+});
+function twState(s) { if (!GS.tw) GS.tw = { L: { own: false }, R: { own: false } }; return GS.tw[s]; }
+function twDef(s) {
+  const st = twState(s), o = Object.assign({}, TW_BASE[s], st.craft ? CRAFTS[st.craft] : null);
+  if (st.craft) applyTiers(o, CRAFT_TIERS[st.craft], st.tier); o.side = s; o.path = st.craft || ''; o.tier = st.craft ? (st.tier || 0) : 0; return o;
+}
+function buyTower(s) { const st = twState(s); if (st.own || !canPay(TW_PRICE[s])) return false; pay(TW_PRICE[s], 'tw_' + s); Object.assign(st, { own: true, craft: null, tier: 0, uses: 0, actT: 0, cdT: 0 }); return true; }
+function sellTower(s) { const st = twState(s); if (!st.own || st.actT > 0) return false; earnRefund('tw_' + s); GS.tw[s] = { own: false }; twStopSound(s); return true; }
+function buyTowerTier(s) { const st = twState(s); if (!st.own || !st.craft) return false; const t = st.tier || 0; if (t >= 5 || !canPay(TIER_COSTS[t])) return false; pay(TIER_COSTS[t], 'tw_' + s); st.tier = t + 1; return true; }
+
+/* ---------- wall buttons, in line with each tower ---------- */
+let TW_BTN = [];
+function twLayout() {
+  TW_BTN = [];
+  if (TOWERS.length < 2) return;
+  const y = (TOWERS[0].y + TOWERS[1].y) / 2, mid = (TOWERS[0].x + TOWERS[1].x) / 2;
+  if (!walkable(mid, y)) return;
+  let xl = mid, xr = mid; while (walkable(xl - 2, y) && xl > TOWERS[0].x) xl -= 2; while (walkable(xr + 2, y) && xr < TOWERS[1].x) xr += 2;
+  TW_BTN = [{ s: 'L', x: xl, y: TOWERS[0].y, wx: xl - 12, T: TOWERS[0], dir: -1 }, { s: 'R', x: xr, y: TOWERS[1].y, wx: xr + 12, T: TOWERS[1], dir: 1 }];
+}
+const TW_RANGE = 46;
+function twEnsure() { if (!TW_BTN.length && TOWERS.length && typeof WG !== 'undefined' && WG.ok && TW_BTN._for !== WG.ok) { twLayout(); TW_BTN._for = WG.ok; } }
+function twOffer() {
+  twEnsure();
+  if (GS.deck || GS.over || GS.active || UI.menuOn || (CS && CS.on)) return null;
+  let best = null, bd = 1e9;
+  for (const b of TW_BTN) { if (!twState(b.s).own) continue; const d = Math.hypot(P.x - b.x, P.y - b.y); if (d < TW_RANGE && d < bd) { bd = d; best = b; } }
+  return best;
+}
+function twWhy(s) { const st = twState(s); if (st.actT > 0) return 'Running'; if (st.cdT > 0) return 'Ready in ' + Math.ceil(st.cdT) + 's'; if (GS.phase !== 'wave') return 'Waves only'; return ''; }
+function twActivate(s) {
+  const st = twState(s); if (!st.own || twWhy(s)) return false;
+  const c = twCost(st.uses); if (!canPay(c)) { toast('Not enough Shards'); return false; }
+  pay(c); st.uses = (st.uses || 0) + 1; const d = twDef(s); st.actT = d.dur; st.dur = d.dur;
+  const R = TWR[s]; R.t = 0; R.beat = -1; R.flashT = 0; R.spots = null; R.grow = 1;
+  twStartSound(s, d); return true;
+}
+function twTryActivate() { const b = twOffer(); if (!b) return false; if (!twActivate(b.s)) { sfx('deny'); return true; } return true; }
+
+/* ---------- live state (not saved) ---------- */
+const TWR = { L: { t: 0, beat: -1, ang: 0 }, R: { t: 0, beat: -1, spots: null, aim: -Math.PI / 2 } };
+function twScale(d) { return GS.stats.dmgMul * mountScale(); }
+function twReach() { return TOWER_REACH * 1.25; }
+function twBeams(d, R) {
+  const L = twReach(), out = [], T = TOWERS[0]; if (!T) return out;
+  const ring = (n, a0, sign, off) => { for (let i = 0; i < n; i++) { const a = a0 * sign + off + i * TAU / n; out.push({ a, x1: T.x + Math.cos(a) * L, y1: T.y + Math.sin(a) * L, c: i % 3 + (off ? 3 : 0), i }); } };
+  ring(d.beams, R.t * d.spin, 1, 0); if (d.ring2) ring(d.beams, R.t * d.spin * 0.8, -1, TAU / (2 * d.beams) + 0.0001);
+  return out;
+}
+const TW_BEAT = 60 / 128;
+function twMeter(n) { if (window.__twdm !== undefined) window.__twdm += n || 0; }   // test-only meter
+function twUpdate(dt) {
+  if (!GS.tw) return;
+  for (const s of ['L', 'R']) {
+    const st = GS.tw[s]; if (!st || !st.own) continue;
+    if (st.actT > 0) {
+      const d = twDef(s), R = TWR[s]; R.t += dt; st.actT -= dt;
+      if (s === 'L') twLeft(d, R, dt); else twRight(d, R, dt);
+      if (st.actT <= 0) { st.actT = 0; st.cdT = TW_COOL; twFinish(s, d, R); }
+    } else if (st.cdT > 0) st.cdT = Math.max(0, st.cdT - dt);
+  }
+}
+function twLeft(d, R, dt) {
+  const T = TOWERS[0]; if (!T) return;
+  const beat = Math.floor(R.t / TW_BEAT), newBeat = beat !== R.beat; R.beat = beat;
+  const ph8 = (R.t % (TW_BEAT / 2)) / (TW_BEAT / 2); R.on = !d.strobe || ph8 < 0.45;
+  const kickNow = d.kick && (R.t % TW_BEAT) < 0.12;
+  R.kick = kickNow; if (newBeat && d.freezeFlash && beat % 4 === 3) R.flashT = 0.16; else R.flashT = Math.max(0, (R.flashT || 0) - dt);
+  if (!R.on) return;
+  const beams = twBeams(d, R), sc = twScale(d) * (kickNow ? 2 : 1), w = d.wid / 2, gap = d.strobe ? TW_BEAT / 2 * 0.9 : d.gap;
+  const src = { tw: 'L', armourBonus: d.armourBonus || 0, nohk: true };
+  for (const e of EN) {
+    if (e.dead || e.veiled) continue;
+    if (GS.t - (e._twHit || -9) < gap) continue;
+    for (const b of beams) {
+      if (segDist(T.x, T.y, b.x1, b.y1, e.x, e.y) > e.r + w) continue;
+      e._twHit = GS.t;
+      let dmg = d.hit * sc; if (d.slowAmp && (e.slowT > 0 || e.freezeT > 0)) dmg *= 1 + d.slowAmp;
+      if (d.slow) applySlow(e, d.slow, d.slowT);
+      if (R.flashT > 0 && d.freezeFlash) applyFreeze(e, d.freezeFlash);
+      if (d.mirror) { const h = e._twC || (e._twC = []); if (h[h.length - 1] !== b.c) h.push(b.c); if (h.length > 3) h.shift(); if (new Set(h).size >= 3) { e.markT = Math.max(e.markT || 0, 3); e.markA = Math.max(e.markA || 0, 0.3); h.length = 0; twSfx('dazzle'); } }
+      twMeter(hurt(e, dmg, src)); break;
+    }
+  }
+}
+function twDensest(rad, avoid) {
+  let best = null, bn = 0; const pool = EN.length > 60 ? EN.filter((_, i) => i % Math.ceil(EN.length / 60) === 0) : EN;
+  for (const e of pool) {
+    if (e.dead || e.veiled) continue; if (avoid.some((p) => Math.hypot(p.x - e.x, p.y - e.y) < rad * 1.4)) continue;
+    let n = 0; for (const o of EN) if (!o.dead && Math.abs(o.x - e.x) < rad && Math.abs(o.y - e.y) < rad) n++;
+    if (n > bn) { bn = n; best = e; }
+  }
+  return best;
+}
+function twRight(d, R, dt) {
+  const T = TOWERS[1]; if (!T) return;
+  if (!R.spots || R.spots.length !== d.lights) { const old = R.spots || []; R.spots = []; for (let i = 0; i < d.lights; i++) R.spots.push(old[i] || { x: MAP_C.x + (i - (d.lights - 1) / 2) * 120, y: MAP_C.y, tx: MAP_C.x, ty: MAP_C.y, re: 0 }); }
+  const st = GS.tw.R, k = d.whiteout ? 1 + 0.3 * Math.min(1, R.t / (st.dur || d.dur)) : 1, rad = d.rad * k; R.rad = rad;
+  const beat = Math.floor(R.t / 1.5); if (d.flash && beat !== R.beat && R.t > 0.3) { R.beat = beat; R.flashT = 0.2; twSfx('flash'); } R.flashT = Math.max(0, (R.flashT || 0) - dt);
+  const taken = [];
+  for (const sp of R.spots) {
+    sp.re -= dt; if (sp.re <= 0) { sp.re = 0.4; const e = twDensest(rad, taken); if (e) { if (Math.hypot(sp.tx - e.x, sp.ty - e.y) > rad) twSfx(d.search ? 'servo' : 'whir'); sp.tx = e.x; sp.ty = e.y; } }
+    taken.push({ x: sp.tx, y: sp.ty });
+    const dx = sp.tx - sp.x, dy = sp.ty - sp.y, dist = Math.hypot(dx, dy), mv = Math.min(dist, d.spd * dt); if (dist > 0.1) { sp.x += dx / dist * mv; sp.y += dy / dist * mv; }
+  }
+  R.aim = Math.atan2(R.spots[0].y - T.y, R.spots[0].x - T.x);
+  const sc = twScale(d);
+  for (const e of EN) {
+    if (e.dead || e.veiled) continue; let n = 0;
+    for (const sp of R.spots) if (Math.hypot(e.x - sp.x, e.y - sp.y) < rad + e.r * 0.5) n++;
+    if (!n) continue;
+    const fresh = GS.t - (e._twLitT || -9) > 1;
+    e.markT = Math.max(e.markT || 0, d.linger); e.markA = Math.max(e.markA || 0, d.amp + (n >= 2 && d.overlap ? d.overlap : 0)); e._twLitT = GS.t;
+    if (fresh) twSfx(d.interro ? 'mark2' : 'mark');
+    if (d.slow) applySlow(e, d.slow, d.slowT);
+    if (R.flashT > 0.15 && d.flash) { applyFreeze(e, d.flash); }
+    if (d.frzAmp) e.frzAmp = Math.max(e.frzAmp || 0, d.frzAmp);
+    if (d.heat) twMeter(hurt(e, d.heat * sc * dt, { dot: true, tw: 'R', nohk: true }));
+    if (d.expose) e.acidT = Math.max(e.acidT || 0, GS.t + 0.5);
+  }
+}
+function twFinish(s, d, R) {
+  const T = TOWERS[s === 'L' ? 0 : 1]; if (!T) return; const L = twReach();
+  if (s === 'L' && d.blackout) { for (const e of EN) if (!e.dead && Math.hypot(e.x - T.x, e.y - T.y) < L) { applyFreeze(e, 1.5); e.frzAmp = Math.max(e.frzAmp || 0, 0.25); } FX.push({ type: 'ring', x: T.x, y: T.y, r: L, col: '#ffffff', t: 0, life: 0.35 }); }
+  if (s === 'L' && d.drop) { const dmg = d.hit * 4 * twScale(d); for (const e of EN) if (!e.dead && Math.hypot(e.x - T.x, e.y - T.y) < L) twMeter(hurt(e, dmg, { tw: 'L', armourBonus: d.armourBonus || 0, nohk: true })); TWR.L.dropT = 0.6; }
+  if (s === 'R' && d.whiteout && R.spots) { for (const e of EN) if (!e.dead && R.spots.some((sp) => Math.hypot(e.x - sp.x, e.y - sp.y) < (R.rad || d.rad) + e.r)) applyFreeze(e, 2); TWR.R.whiteT = 0.5; twSfx('whiteout'); }
+}
+
+/* ---------- drawing ---------- */
+const TW_HUES = [320, 190, 55, 275, 140, 20];
+function twHue(c, t) { return (TW_HUES[c % 6] + t * 70) % 360; }
+function drawTowers(ctx, t) {
+  if (!GS.tw || !TOWERS.length) return;
+  if ((TWBUS.L || TWBUS.R) && (paused() || GS.over)) { twStopSound('L'); twStopSound('R'); }   // the show music never plays over a paused game
+  const s = V.s, dp = V.dpr || 1;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // wires and buttons first (they sit on the floor and wall)
+  twEnsure();
+  for (const b of TW_BTN) {
+    const st = twState(b.s); if (!st.own) continue; const on = st.actT > 0, T = b.T, half = (T.hw || 22);
+    const x0 = sx(b.x), y0 = sy(b.y), x1 = sx(T.x - b.dir * half), y1 = sy(T.y);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.strokeStyle = 'rgba(11,15,28,0.9)'; ctx.lineWidth = 5 * s; ctx.stroke();
+    ctx.strokeStyle = on ? (b.s === 'L' ? 'hsl(' + twHue(0, t * 3) + ',90%,70%)' : '#ffe9b0') : 'rgba(142,166,232,0.45)'; ctx.lineWidth = 2 * s; ctx.stroke();
+    if (on) { ctx.globalCompositeOperation = 'lighter'; for (let k = 0; k < 3; k++) { const f = ((t * 1.6 + k / 3) % 1), px = x0 + (x1 - x0) * f, py = y0 + (y1 - y0) * f; ctx.beginPath(); ctx.arc(px, py, 2.6 * s, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fill(); } ctx.globalCompositeOperation = 'source-over'; }
+    // the button: a small plate on the wall
+    const w = 16 * s, h = 26 * s; ctx.beginPath(); ctx.roundRect(x0 - w / 2, y0 - h / 2, w, h, 4 * s); ctx.fillStyle = AR_COL.core; ctx.fill(); ctx.strokeStyle = '#8ea6e8'; ctx.lineWidth = 1.6 * s; ctx.stroke();
+    const ready = !twWhy(b.s), cr = 4.6 * s;
+    ctx.beginPath(); ctx.arc(x0, y0, cr, 0, TAU); ctx.fillStyle = on ? (b.s === 'L' ? 'hsl(' + twHue(1, t * 3) + ',90%,68%)' : '#ffe9b0') : ready ? (b.s === 'L' ? '#ff7ad9' : '#ffd88a') : 'rgba(142,166,232,0.35)'; ctx.fill();
+    if (st.cdT > 0) { ctx.beginPath(); ctx.arc(x0, y0, cr + 3 * s, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - st.cdT / TW_COOL)); ctx.strokeStyle = 'rgba(142,166,232,0.9)'; ctx.lineWidth = 1.6 * s; ctx.stroke(); }
+    else if (ready) { const p = 0.5 + 0.5 * Math.sin(t * 4); ctx.beginPath(); ctx.arc(x0, y0, cr + (2.5 + p * 1.5) * s, 0, TAU); ctx.strokeStyle = 'rgba(255,255,255,' + (0.25 + p * 0.25) + ')'; ctx.lineWidth = 1.2 * s; ctx.stroke(); }
+  }
+  // effects (additive)
+  const L = GS.tw.L, Rr = GS.tw.R;
+  if (L && L.own && L.actT > 0) twDrawBeams(ctx, twDef('L'), TWR.L, t);
+  if (Rr && Rr.own && Rr.actT > 0) twDrawSpots(ctx, twDef('R'), TWR.R, t);
+  if (TWR.L.dropT > 0) { TWR.L.dropT -= 1 / 60; const T = TOWERS[0], k = 1 - TWR.L.dropT / 0.6; ctx.globalCompositeOperation = 'lighter'; ctx.beginPath(); ctx.arc(sx(T.x), sy(T.y), twReach() * k * s, 0, TAU); ctx.strokeStyle = 'rgba(255,120,220,' + (1 - k) * 0.8 + ')'; ctx.lineWidth = (10 - 7 * k) * s; ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
+  if (TWR.R.whiteT > 0) TWR.R.whiteT -= 1 / 60;
+  // tower heads on top
+  for (const side of ['L', 'R']) { const st = twState(side); if (st.own) twDrawHead(ctx, side, twDef(side), t, st.actT > 0); }
+  ctx.restore();
+}
+function twDrawBeams(ctx, d, R, t) {
+  if (!R.on) return; const T = TOWERS[0], s = V.s, x0 = sx(T.x), y0 = sy(T.y), beams = twBeams(d, R), w = d.wid * s * (R.kick ? 1.35 : 1);
+  ctx.globalCompositeOperation = 'lighter';
+  const fade = Math.min(1, R.t / 0.25, GS.tw.L.actT / 0.3);
+  for (const b of beams) {
+    const hue = twHue(b.c, t), x1 = sx(b.x1), y1 = sy(b.y1);
+    const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, 'hsla(' + hue + ',95%,65%,' + 0.5 * fade + ')'); g.addColorStop(0.75, 'hsla(' + hue + ',95%,60%,' + 0.22 * fade + ')'); g.addColorStop(1, 'hsla(' + hue + ',95%,60%,0)');
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+    ctx.strokeStyle = g; ctx.lineWidth = w * 2.2; ctx.stroke();
+    const g2 = ctx.createLinearGradient(x0, y0, x1, y1); g2.addColorStop(0, 'hsla(' + hue + ',100%,85%,' + 0.95 * fade + ')'); g2.addColorStop(0.85, 'hsla(' + hue + ',100%,80%,' + 0.5 * fade + ')'); g2.addColorStop(1, 'hsla(' + hue + ',100%,80%,0)');
+    ctx.strokeStyle = g2; ctx.lineWidth = Math.max(1.2, w * 0.45); ctx.stroke();
+  }
+  if (R.flashT > 0) { ctx.beginPath(); ctx.arc(x0, y0, twReach() * s, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,' + R.flashT * 0.35 + ')'; ctx.fill(); }
+  if (d.kick && R.kick) { ctx.beginPath(); ctx.arc(x0, y0, (30 + 80 * ((R.t % TW_BEAT) / 0.12)) * s, 0, TAU); ctx.strokeStyle = 'rgba(255,140,230,0.5)'; ctx.lineWidth = 2.5 * s; ctx.stroke(); }
+  ctx.globalCompositeOperation = 'source-over';
+}
+function twSpotCol(d) { return d.interro && d.tier >= 3 ? [255, 176, 140] : d.blind ? [225, 238, 255] : [255, 236, 190]; }
+function twDrawSpots(ctx, d, R, t) {
+  if (!R.spots) return; const T = TOWERS[1], s = V.s, x0 = sx(T.x), y0 = sy(T.y), c = twSpotCol(d), cs = c.join(','), rad = (R.rad || d.rad) * s;
+  const fade = Math.min(1, R.t / 0.25, GS.tw.R.actT / 0.3);
+  ctx.globalCompositeOperation = 'lighter';
+  for (const sp of R.spots) {
+    const x = sx(sp.x), y = sy(sp.y), dx = x - x0, dy = y - y0, dist = Math.hypot(dx, dy) || 1, a = Math.atan2(dy, dx), half = Math.asin(Math.min(0.99, rad / dist));
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + Math.cos(a - half) * dist * Math.cos(half), y0 + Math.sin(a - half) * dist * Math.cos(half));
+    ctx.arc(x, y, rad, a - half - Math.PI / 2, a + half + Math.PI / 2); ctx.closePath();
+    const g = ctx.createLinearGradient(x0, y0, x, y); g.addColorStop(0, 'rgba(' + cs + ',' + 0.16 * fade + ')'); g.addColorStop(1, 'rgba(' + cs + ',' + 0.05 * fade + ')'); ctx.fillStyle = g; ctx.fill();
+    const rg = ctx.createRadialGradient(x, y, 0, x, y, rad); rg.addColorStop(0, 'rgba(' + cs + ',' + 0.24 * fade + ')'); rg.addColorStop(0.8, 'rgba(' + cs + ',' + 0.12 * fade + ')'); rg.addColorStop(1, 'rgba(' + cs + ',0)');
+    ctx.beginPath(); ctx.arc(x, y, rad, 0, TAU); ctx.fillStyle = rg; ctx.fill();
+    ctx.strokeStyle = 'rgba(' + cs + ',' + 0.55 * fade + ')'; ctx.lineWidth = 1.5 * s; ctx.stroke();
+    if (d.interro && d.tier >= 3) { ctx.beginPath(); for (const q of [0, 1, 2, 3]) { const qa = q * Math.PI / 2 + t * 0.8; ctx.moveTo(x + Math.cos(qa) * rad * 0.62, y + Math.sin(qa) * rad * 0.62); ctx.lineTo(x + Math.cos(qa) * rad * 0.86, y + Math.sin(qa) * rad * 0.86); } ctx.strokeStyle = 'rgba(' + cs + ',' + 0.7 * fade + ')'; ctx.lineWidth = 2 * s; ctx.stroke(); }
+    if (d.blind && d.tier >= 3) { ctx.beginPath(); ctx.arc(x, y, rad * (0.92 + 0.05 * Math.sin(t * 9)), 0, TAU); ctx.setLineDash([6 * s, 6 * s]); ctx.strokeStyle = 'rgba(255,255,255,' + 0.45 * fade + ')'; ctx.lineWidth = 1.5 * s; ctx.stroke(); ctx.setLineDash([]); }
+    if (R.flashT > 0) { ctx.beginPath(); ctx.arc(x, y, rad, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,' + R.flashT * 1.6 + ')'; ctx.fill(); }
+    if (TWR.R.whiteT > 0) { ctx.beginPath(); ctx.arc(x, y, rad * (1 + (0.5 - TWR.R.whiteT)), 0, TAU); ctx.fillStyle = 'rgba(255,255,255,' + TWR.R.whiteT * 0.8 + ')'; ctx.fill(); }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+function twDrawHead(ctx, side, d, t, on) {
+  const T = TOWERS[side === 'L' ? 0 : 1]; if (!T) return; const s = V.s, x = sx(T.x), y = sy(T.y), r = (T.hr || 15) * s, tier = d.tier;
+  const disc = (rr, fill, stroke, lw) => { ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw * s; ctx.stroke(); } };
+  if (side === 'L') {
+    const rot = on ? TWR.L.t * d.spin : 0;
+    if (tier >= 5) { ctx.beginPath(); for (let k = 0; k < 8; k++) { const a = rot * 0.5 + k * TAU / 8; ctx.moveTo(x + Math.cos(a - 0.12) * r * 1.02, y + Math.sin(a - 0.12) * r * 1.02); ctx.lineTo(x + Math.cos(a) * r * 1.38, y + Math.sin(a) * r * 1.38); ctx.lineTo(x + Math.cos(a + 0.12) * r * 1.02, y + Math.sin(a + 0.12) * r * 1.02); } ctx.closePath(); ctx.fillStyle = AR_COL.core; ctx.fill(); ctx.strokeStyle = AR_COL.prop; ctx.lineWidth = 1.4 * s; ctx.stroke(); }
+    disc(r, AR_COL.core, AR_COL.prop, 2);
+    if (tier >= 3) disc(r * 0.82, null, 'rgba(184,197,255,0.5)', 1.2);
+    const lens = (n, rr, sz, off) => { for (let k = 0; k < n; k++) { const a = rot * (off ? -1 : 1) + k * TAU / n + (off || 0); ctx.beginPath(); ctx.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr, sz, 0, TAU); ctx.fillStyle = 'hsl(' + twHue(k + (off ? 3 : 0), on ? t : 0) + ',85%,' + (on ? 72 : 58) + '%)'; ctx.fill(); } };
+    lens(6, r * 0.58, 2.1 * s, 0); if (tier >= 3) lens(6, r * 0.82, 1.6 * s, TAU / 12);
+    disc(r * (tier >= 5 ? 0.3 : 0.24), on ? '#ffffff' : '#d9e1ff', null, 0);
+  } else {
+    const a = TWR.R.aim == null ? -Math.PI / 2 : TWR.R.aim, c = twSpotCol(d);
+    if (tier >= 3) { ctx.beginPath(); ctx.arc(x, y, r * 1.12, a + 0.9, a + Math.PI - 0.5); ctx.moveTo(x + Math.cos(a - 0.9) * r * 1.12, y + Math.sin(a - 0.9) * r * 1.12); ctx.arc(x, y, r * 1.12, a - 0.9, a - Math.PI + 0.5, true); ctx.strokeStyle = AR_COL.prop; ctx.lineWidth = 2.4 * s; ctx.stroke(); }
+    disc(r, AR_COL.core, AR_COL.prop, 2);
+    if (tier >= 5) { disc(r * 0.86, null, 'rgba(' + c.join(',') + ',0.6)', 1.4); for (let k = 0; k < 4; k++) { const b = a + Math.PI / 4 + k * Math.PI / 2; ctx.beginPath(); ctx.arc(x + Math.cos(b) * r * 0.86, y + Math.sin(b) * r * 0.86, 1.8 * s, 0, TAU); ctx.fillStyle = AR_COL.prop; ctx.fill(); } }
+    const lx = x + Math.cos(a) * r * 0.32, ly = y + Math.sin(a) * r * 0.32, lr = r * (tier >= 3 ? 0.5 : 0.44);
+    ctx.beginPath(); ctx.arc(lx, ly, lr, 0, TAU); ctx.fillStyle = on ? 'rgb(' + c.join(',') + ')' : 'rgba(' + c.join(',') + ',0.45)'; ctx.fill(); ctx.strokeStyle = AR_COL.prop; ctx.lineWidth = 1.4 * s; ctx.stroke();
+    ctx.beginPath(); ctx.arc(lx - lr * 0.3, ly - lr * 0.3, lr * 0.28, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fill();
+    if (d.search && tier >= 3) for (let k = 1; k < Math.min(4, d.lights); k++) { const b = a + (k % 2 ? 1 : -1) * 1.9; ctx.beginPath(); ctx.arc(x + Math.cos(b) * r * 0.62, y + Math.sin(b) * r * 0.62, r * 0.18, 0, TAU); ctx.fillStyle = on ? 'rgb(' + c.join(',') + ')' : 'rgba(' + c.join(',') + ',0.45)'; ctx.fill(); }
+  }
+}
+
 /* ---------- enemy art: hollow glowing shapes, drawn in code and baked into sprites ----------
    Each enemy = thick glowing outline in its colour + faint darker tint inside (20%) + thinner inner detail lines.
    Plates swap the tint for a metal gradient with a light sheen: steel, gold, dark chrome, then iridescent.
@@ -4593,7 +4860,7 @@ function renderGame(t) {
   for (const s of SHARDS_FX) { const sp = shardSprite(s.kind, s.rw, s.tier, s.sov), k = s.t / s.life; ctx.globalAlpha = 1 - k * k; const a = s.ang + s.vr * s.t;
     ctx.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(s.x + s.vx * s.t), sy(s.y + s.vy * s.t + 60 * s.t * s.t)); ctx.drawImage(sp.c, -sp.half, -sp.half); }
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
-  drawShots(ctx); drawFx(ctx); drawLobs(ctx); drawMounts(ctx, t); drawDrone(ctx);
+  drawShots(ctx); drawFx(ctx); drawLobs(ctx); drawMounts(ctx, t); drawTowers(ctx, t); drawDrone(ctx);
   drawPortals(ctx);
   drawPlayerGame(ctx, t);
   drawGroupArrow(ctx, GARR.lastT == null ? 0 : Math.min(0.1, Math.max(0, t - GARR.lastT))); GARR.lastT = t;
@@ -5503,7 +5770,7 @@ function buildStations() {
   GS_ST = []; const pads = []; TOWERS = [];
   for (const sh of M.shapes) {
     if (sh.kind !== 'prop' || sh.hid) continue;
-    if (sh.prop === 'watchtower') TOWERS.push({ x: sh.x, y: sh.y });
+    if (sh.prop === 'watchtower') TOWERS.push({ x: sh.x, y: sh.y, hw: sh.w * 0.28, hr: Math.min(sh.w, sh.h) * 0.28 * 0.62 });
     if (sh.prop === 'wk_platform') { // the raised Upper Deck: its drawn edge (platform body + railings, 2.2..77.8 of the 80-unit design) is a barrier
       const kx = DECK_EDGE[1] - DECK_EDGE[0], mid = (DECK_EDGE[0] + DECK_EDGE[1]) / 2 - 40;
       DECK = { x: sh.x + mid * sh.w / 80, y: sh.y + mid * sh.h / 80, w: sh.w, h: sh.h, hw: kx * sh.w / 160, hh: kx * sh.h / 160 };
@@ -5516,6 +5783,7 @@ function buildStations() {
   pads.sort((a, b) => a.y - b.y).forEach((p, i) => { p.pad = i; p.name = i === 0 ? 'North Portal' : 'East Portal'; });
   MAP_C = DECK ? { x: DECK.x, y: DECK.y } : { x: 0, y: 0 };
   TOWER_REACH = TOWERS.length ? Math.hypot(TOWERS[0].x - MAP_C.x, TOWERS[0].y - MAP_C.y) : 700;
+  twLayout();
 }
 function boxDist(st, px, py) { const dx = px - st.x, dy = py - st.y, c = Math.cos(st.r), s = Math.sin(st.r); const lx = Math.abs(dx * c + dy * s) - st.w / 2, ly = Math.abs(-dx * s + dy * c) - st.h / 2; return Math.hypot(Math.max(lx, 0), Math.max(ly, 0)) + Math.min(Math.max(lx, ly), 0); }
 function updateStations() {
@@ -5541,10 +5809,15 @@ let OBTN = null;
 function updateOpenBtn() {
   if (!OBTN) { OBTN = document.createElement('button'); OBTN.id = 'stOpen'; OBTN.type = 'button';
     OBTN.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); });
-    OBTN.addEventListener('click', (e) => { e.stopPropagation(); audioInit(); tryOpenStation(); });
+    OBTN.addEventListener('click', (e) => { e.stopPropagation(); audioInit(); if (!tryOpenStation()) twTryActivate(); });
     document.getElementById('app').appendChild(OBTN); }
   const st = openOffer(); ST_OFFER = st;
-  if (!st) { OBTN.classList.remove('on'); return; }
+  if (!st) { const tb = twOffer(); if (!tb) { OBTN._st = null; OBTN.classList.remove('on'); return; }   // v78: tower wall button
+    const why = twWhy(tb.s), key = 'tw' + tb.s + why + twCost(twState(tb.s).uses);
+    if (OBTN._st !== key) { OBTN._st = key; OBTN.style.setProperty('--c', tb.s === 'L' ? '#ff7ad9' : '#ffd88a'); OBTN.classList.toggle('dim', !!why);
+      OBTN.innerHTML = '<span class="so-dot"></span><span>' + (why || 'Activate ' + fmtN(twCost(twState(tb.s).uses))) + '</span>' + (why ? '' : GLOW_SVG); OBTN.setAttribute('aria-label', (tb.s === 'L' ? 'Left' : 'Right') + ' Tower ' + (why || 'activate')); }
+    OBTN.classList.add('on'); return; }
+  OBTN.classList.remove('dim');
   if (OBTN._st !== st) { OBTN._st = st; OBTN.style.setProperty('--c', st.cfg.color); OBTN.innerHTML = '<span class="so-dot"></span><span>Open</span>'; OBTN.setAttribute('aria-label', 'Open ' + st.cfg.title); }
   OBTN.classList.add('on');
 }
@@ -5572,6 +5845,7 @@ function craftItem(cid) {
   const c = CRAFTS[cid]; if (!canPay(c.price)) return false;
   if (WEAPONS[c.from]) { const w = GS.weapons.find((x) => x.id === c.from && !x.craft); if (!w) return false; pay(c.price, 'w_' + c.from); w.craft = cid; w.ammo = magOf(weaponDef(w)); w.rl = 0; return true; }
   if (MOUNTS[c.from]) { const m = GS.mounts.find((x) => x && x.id === c.from && !x.craft); if (!m) return false; pay(c.price, 'm_' + c.from); m.craft = cid; return true; }
+  if (c.from === 'twL' || c.from === 'twR') { const st = twState(c.from.slice(2)); if (!st.own || st.craft) return false; pay(c.price, 'tw_' + c.from.slice(2)); st.craft = cid; st.tier = 0; return true; }   // v78
   if (c.from === 'drone') { if (!GS.drone || GS.drone.craft) return false; pay(c.price, 'drone'); GS.drone.craft = cid; GS.drone.bots = null; return true; }
   return false;
 }
@@ -5644,6 +5918,8 @@ function deckBarrier() { const q = GS.deck ? deckInside(P.x, P.y, P.r * DECK_DRA
 /* ---------- UI: icons (drawn in code), HUD, station menus, start and game-over screens ---------- 
 */
 const ICONS = {
+  disco: '<circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.5M15.5 15.5L19 19M19 5l-3.5 3.5M8.5 15.5L5 19"/>',
+  spot: '<circle cx="7" cy="7" r="3"/><path d="M9.5 9L15 20M10 6.5L21 12"/><ellipse cx="18" cy="16" rx="3.5" ry="3.5" stroke-dasharray="2 2"/>',
   xbeam: '<circle cx="5" cy="12" r="2"/><path d="M8 12h13M8 9.5h11M8 14.5h11" stroke-width="1.2"/>',
   xdisc: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 5l2 3M19 12l-3 2M12 19l-2-3M5 12l3-2"/>',
   xslash: '<path d="M4 18A12 12 0 0 1 18 4"/><path d="M7 19A10 10 0 0 1 19 7" stroke-width="1.2"/>',
@@ -5786,6 +6062,11 @@ function bodyHtml(st) {
 
     const dd = GS.drone ? droneDef(GS.drone) : DRONE;
     h += row({ id: 'drone', icon: 'drone', name: dd.name, desc: esc(dd.desc), fx: GS.drone && GS.drone.craft ? 'Crafted at the Crafting station' : 'Protects you first. Craft it into one of 3 models at the Crafting station', cls: GS.drone ? 'running' : '', btns: GS.drone ? btn({ act: 'selld', label: 'Sell ' + fmtN((GS.spent.drone || 0) * S.refund), alt: true }) : btn({ cost: DRONE.price, act: 'buyd' }) });
+    // v78 (Chase): the two map towers are installs
+    h += head('Tower Installs', 'switch on at the wall button in line with each tower');
+    for (const sd of ['L', 'R']) { const st = twState(sd), d = twDef(sd), nm = (sd === 'L' ? 'Left' : 'Right') + ' Tower Install';
+      h += row({ id: 'tw' + sd, icon: TW_BASE[sd].icon, name: nm + (st.own && st.craft ? ': ' + CRAFTS[st.craft].name : ''), desc: esc(TW_DESC[sd]), fx: st.own ? (st.craft ? 'Crafted' : 'Craft 1 of 3 paths at Crafting') + ' · next use ' + fmtN(twCost(st.uses)) : 'Each use costs more this run',
+        cls: st.own ? 'running' : '', btns: st.own ? btn({ act: 'sellt', arg: sd, label: 'Sell ' + fmtN((GS.spent['tw_' + sd] || 0) * S.refund), alt: true }) : btn({ cost: TW_PRICE[sd], act: 'buyt', arg: sd }) }); }
     return h;
   }
   if (k === 'research') {
@@ -5812,13 +6093,14 @@ function bodyHtml(st) {
     const groups = [];
     for (const w of GS.weapons) groups.push({ name: weaponDef(w).name, done: w.craft, list: WEAPONS[w.id].crafts, icon: WEAPONS[w.id].icon, w });
     if (GS.drone) groups.push({ name: droneDef(GS.drone).name, done: GS.drone.craft, list: DRONE.crafts, icon: 'drone' });
+    for (const sd of ['L', 'R']) { const st = twState(sd); if (st.own) groups.push({ name: (sd === 'L' ? 'Left Tower: ' : 'Right Tower: ') + TW_BASE[sd].name, done: st.craft, list: sd === 'L' ? ['strobe', 'bassdrop', 'lightshow'] : ['interrog', 'blinding', 'searchl'], icon: TW_BASE[sd].icon, tw: sd }); }
     const tierRow = (id, icon, name, desc, t, tl, act, arg) => row({ id, icon, name, tag: 'Tier ' + t + ' / 5', desc: esc(desc), fx: t >= 5 ? 'All 5 tiers bought' : '<b class="nx">Next, Tier ' + (t + 1) + ':</b> ' + esc(tl[t][0]), cls: 'running',
       btns: t >= 5 ? btn({ status: 'MAX', check: true }) : btn({ cost: TIER_COSTS[t], act, arg }) });
     for (const g of groups) {
       h += head(g.name, g.done ? 'crafted' : 'pick one');
       if (g.done && CRAFT_TIERS[g.done]) {
-        const t = Math.min(5, (g.w ? g.w.tier : GS.drone.tier) || 0);
-        h += tierRow('c' + g.done, g.icon, CRAFTS[g.done].name, CRAFTS[g.done].desc, t, CRAFT_TIERS[g.done], g.w ? 'ctier' : 'dtier', g.w ? g.w.id : 'craft');
+        const t = Math.min(5, (g.w ? g.w.tier : g.tw ? twState(g.tw).tier : GS.drone.tier) || 0);
+        h += tierRow('c' + g.done, g.icon, CRAFTS[g.done].name, CRAFTS[g.done].desc, t, CRAFT_TIERS[g.done], g.w ? 'ctier' : g.tw ? 'ttier' : 'dtier', g.w ? g.w.id : g.tw ? g.tw : 'craft');
         continue;
       }
       if (g.done) { h += row({ id: 'c' + g.done, icon: g.icon, name: CRAFTS[g.done].name, desc: esc(CRAFTS[g.done].desc), cls: 'running', btns: btn({ status: 'CRAFTED', check: true }) }); continue; }
@@ -5851,7 +6133,7 @@ function bodyHtml(st) {
 function sigOf(st) { // re-render the menu when something it shows changes
   if (!st) return ''; const k = st.key;
   const tick = (k === 'treasury' || k === 'portal' || k === 'hatch' || k === 'vending' || k === 'ammo') ? Math.ceil(GS.t) : 0;
-  return k + '|' + tick + '|' + GS.phase + '|' + GS.vendLock + '|' + GS.weapons.map((w) => w.id + w.craft + (w.tier || 0) + w.target + (k === 'ammo' ? w.ammo + ':' + (w.rl > 0) : '')).join() + '|' + GS.mounts.map((m) => m && m.id + m.craft).join() + '|' + (GS.drone && GS.drone.craft) + '|' + GS.perks.join() + '|' + GS.cores + "|" + waveArmour(GS.wave);
+  return k + '|' + tick + '|' + GS.phase + '|' + GS.vendLock + '|' + GS.weapons.map((w) => w.id + w.craft + (w.tier || 0) + w.target + (k === 'ammo' ? w.ammo + ':' + (w.rl > 0) : '')).join() + '|' + GS.mounts.map((m) => m && m.id + m.craft).join() + '|' + (GS.drone && GS.drone.craft) + '|' + (GS.tw ? ['L', 'R'].map((q) => { const o = GS.tw[q] || {}; return +!!o.own + (o.craft || '') + (o.tier || 0) + ':' + (o.uses || 0); }).join() : '') + '|' + GS.perks.join() + '|' + GS.cores + "|" + waveArmour(GS.wave);
 }
 function renderPop() {
   const st = UI.st; if (!st) return; const c = st.cfg, body = popEl.querySelector('.body'), top = body ? body.scrollTop : 0;
@@ -5878,7 +6160,7 @@ popEl.addEventListener('click', (ev) => {
     case 'buyw': ok = buyWeapon(arg); break; case 'sellw': ok = sellWeapon(arg); break;
     case 'tgt': { const [id, m] = arg.split(':'); const w = GS.weapons.find((x) => x.id === id); if (w) w.target = m; ok = true; break; }
     case 'buym': ok = buyMount(arg); break; case 'sellm': ok = sellMount(arg); break;
-    case 'buyd': ok = buyDrone(); break; case 'selld': ok = sellDrone(); break;
+    case 'buyd': ok = buyDrone(); break; case 'buyt': ok = buyTower(arg); break; case 'sellt': ok = sellTower(arg); break; case 'ttier': ok = buyTowerTier(arg); break; case 'selld': ok = sellDrone(); break;
     case 'craft': ok = craftItem(arg); break; case 'ctier': ok = buyCraftTier(arg); break; case 'dtier': ok = buyDroneTier(arg); break; case 'perk': ok = buyPerk(arg); break;
     case 'vend': ok = buyVend(arg); break;
     case 'chest': { const n = openChest(); ok = n > 0; if (ok) toast('+' + fmtN(n) + ' Shards from the chest'); break; }
@@ -6377,6 +6659,86 @@ document.addEventListener('visibilitychange', () => {
 for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(ev, () => { audioInit(); }, { passive: true, capture: true });
 window.addEventListener('pageshow', () => { if (AC && SAVE.sound && AC.state !== 'running') { try { AC.resume(); } catch (e) {} } });
 
+/* ---------- v78 tower sounds, all synthesized here (no samples) ----------
+   Left Tower: a short rave loop for the length of the show; each craft path has its own groove and it grows at T3 and T5.
+   Right Tower: a clunk and a soft lamp hum on activation, light ticks when enemies get marked, path-specific flashes and servos. */
+const TWBUS = { L: null, R: null }; const TW_SLAST = {};
+function twOk() { return AC && SAVE.sound && AC.state === 'running'; }
+function twBus(s) {
+  twStopSound(s); const g = AC.createGain(); g.gain.value = 1; g.connect(SFXB || MASTER); TWBUS[s] = g; return g;
+}
+function twStopSound(s) { const g = TWBUS[s]; if (!g || !AC) return; TWBUS[s] = null; try { g.gain.setTargetAtTime(0.0001, AC.currentTime, 0.05); setTimeout(() => { try { g.disconnect(); } catch (e) {} }, 600); } catch (e) {} }
+function twPan(dest, p) { if (!AC.createStereoPanner) return dest; const n = AC.createStereoPanner(); n.pan.value = p; n.connect(dest); return n; }
+function twO(dest, t0, dur, type, f0, f1, g, lp, det) {
+  const o = AC.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t0); if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t0 + dur); if (det) o.detune.value = det;
+  const a = AC.createGain(); a.gain.setValueAtTime(0.0001, t0); a.gain.exponentialRampToValueAtTime(g, t0 + Math.min(0.006, dur / 4)); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  let n = o; if (lp) { const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; f.Q.value = 0.8; o.connect(f); n = f; }
+  n.connect(a); a.connect(dest); o.start(t0); o.stop(t0 + dur + 0.02);
+}
+function twN(dest, t0, dur, f, q, g, type, f1) {
+  const s = AC.createBufferSource(); s.buffer = NOISE; const fl = AC.createBiquadFilter(); fl.type = type || 'bandpass'; fl.frequency.setValueAtTime(f, t0); if (f1) fl.frequency.exponentialRampToValueAtTime(f1, t0 + dur); fl.Q.value = q;
+  const a = AC.createGain(); a.gain.setValueAtTime(0.0001, t0); a.gain.exponentialRampToValueAtTime(g, t0 + Math.min(0.004, dur / 4)); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  s.connect(fl); fl.connect(a); a.connect(dest); s.start(t0, Math.random() * 0.5); s.stop(t0 + dur + 0.02);
+}
+let TW_DIST = null;
+function twDist() { if (TW_DIST) return TW_DIST; const c = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; c[i] = Math.tanh(x * 3.2); } TW_DIST = c; return c; }
+function twStartSound(s, d) { if (!twOk()) return; try { if (s === 'L') twRave(d); else twLamp(d); } catch (e) {} }
+function twRave(d) {
+  const bus = twBus('L'), t0 = AC.currentTime + 0.03, D = d.dur, B = 60 / 128, S16 = B / 4, steps = Math.floor(D / S16), tier = d.tier;
+  const out = AC.createGain(); out.gain.setValueAtTime(0.0001, t0); out.gain.exponentialRampToValueAtTime(1, t0 + 0.08); out.gain.setValueAtTime(1, t0 + D - 0.25); out.gain.exponentialRampToValueAtTime(0.0001, t0 + D + 0.15); out.connect(bus);
+  const notes = [220, 261.6, 329.6, 440, 523.2, 440, 329.6, 261.6];
+  // kick
+  let kick = out; if (d.bass) { const ws = AC.createWaveShaper(); ws.curve = twDist(); const kg = AC.createGain(); kg.gain.value = 0.8; ws.connect(kg); kg.connect(out); kick = ws; }
+  for (let b = 0; b * B < D - 0.05; b++) { const t = t0 + b * B;
+    if (d.bass) { twO(kick, t, 0.32, 'sine', 175, 40, 0.75); twN(out, t, 0.012, 3500, 1, 0.14); }
+    else twO(out, t, 0.22, 'sine', 140, 48, d.strobe ? 0.42 : 0.5);
+  }
+  for (let i = 0; i < steps; i++) { const t = t0 + i * S16, inBeat = i % 4;
+    if (inBeat === 2) twN(out, t, 0.045, 7500, 0.9, d.show ? 0.07 : 0.09, 'highpass');                    // offbeat hat
+    if (d.show && inBeat !== 2) twN(out, t, 0.02, 9000, 1, 0.025, 'highpass');                          // busier hats on the Light Show
+    if (d.strobe) { // choppy gated supersaw stabs
+      const gate = [1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1][i % 16];
+      if (gate) for (const det of [-14, 0, 14]) twO(out, t, 0.05, 'sawtooth', i % 32 < 16 ? 220 : 196, 0, 0.022, 2600, det);
+    } else if (d.show) { // busy 16th arp
+      twO(out, t, 0.09, 'square', notes[i % 8], 0, 0.04, 2200);
+    } else if (i % 2 === 0) twO(out, t, 0.11, 'square', notes[(i / 2) % 4], 0, d.bass ? 0.03 : 0.045, 1800);
+    if (d.bass && tier >= 3 && inBeat === 2) twO(out, t, 0.2, 'sawtooth', 55, 0, 0.12, 320);           // offbeat sub wub
+    if (d.show && tier >= 3 && i % 2 === 1) twO(twPan(out, i % 4 === 1 ? -0.5 : 0.5), t, 0.07, 'triangle', notes[(i * 3) % 8] * 2, 0, 0.028, 4000);  // counter arp
+    if (d.show && tier >= 5 && Math.random() < 0.45) twO(twPan(out, Math.random() * 1.6 - 0.8), t + Math.random() * S16, 0.03, 'sine', 1800 + Math.random() * 1400, 0, 0.012);  // sparkles
+    if (d.strobe && tier >= 3 && i % 16 === 12) twN(out, t, 0.06, 5200, 1.2, 0.09);                    // freeze-flash snap
+  }
+  // riser across the show; louder on the strobe from T3
+  twN(out, t0, D, 500, 1.4, d.strobe && tier >= 3 ? 0.07 : 0.035, 'bandpass', 5000);
+  if (d.strobe && tier >= 5) { twN(bus, t0 + D, 0.5, 900, 0.7, 0.18, 'lowpass', 120); twO(bus, t0 + D, 0.45, 'sine', 120, 38, 0.3); }       // blackout
+  if (d.bass && tier >= 5) { twO(bus, t0 + D, 1.0, 'sine', 95, 28, 0.5); twN(bus, t0 + D, 0.6, 700, 0.6, 0.22, 'lowpass', 80); }          // the drop
+  if (d.show && tier >= 5) twN(bus, t0 + D, 0.4, 8000, 0.8, 0.05, 'highpass');
+}
+function twLamp(d) {
+  const bus = twBus('R'), t0 = AC.currentTime + 0.02, D = d.dur, tier = d.tier;
+  twN(bus, t0, 0.14, 380, 0.8, 0.32, 'lowpass'); twN(bus, t0 + 0.01, 0.035, 2600, 5, 0.12); twO(bus, t0, 0.12, 'triangle', 95, 60, 0.12);   // clunk
+  const base = d.interro ? 130 : d.search ? 98 : 110, hum = AC.createGain(), lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = d.blind ? 1100 : 650; lp.connect(hum); hum.connect(bus);
+  const lvl = 0.05 + (tier >= 5 ? 0.012 : 0);
+  hum.gain.setValueAtTime(0.0001, t0 + 0.08); hum.gain.exponentialRampToValueAtTime(lvl, t0 + 0.3); hum.gain.setValueAtTime(lvl, t0 + D - 0.2); hum.gain.exponentialRampToValueAtTime(0.0001, t0 + D + 0.1);
+  const os = [[base, 1], [base * 1.007, 0.8], [base * 2, 0.25]]; if (tier >= 3) os.push([base * 3, 0.12]); if (d.blind) os.push([base * 4, tier >= 3 ? 0.08 : 0.05]);
+  for (const [f, g] of os) { const o = AC.createOscillator(), a = AC.createGain(); o.type = d.search ? 'triangle' : 'sine'; o.frequency.value = f; a.gain.value = g; o.connect(a); a.connect(lp); o.start(t0); o.stop(t0 + D + 0.2); }
+  if (d.interro || d.search) { const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = d.interro ? 3 : 7; lg.gain.value = lvl * 0.35; lfo.connect(lg); lg.connect(hum.gain); lfo.start(t0); lfo.stop(t0 + D + 0.2); }
+  twN(bus, t0 + D, 0.05, 1800, 3, 0.08); twN(bus, t0 + D, 0.1, 300, 0.8, 0.12, 'lowpass');    // switch-off click
+}
+const TW_SGAP = { mark: 0.09, mark2: 0.09, dazzle: 0.1, servo: 0.25, whir: 0.25, flash: 0.3, whiteout: 0.5 };
+function twSfx(k) {
+  if (!twOk()) return; const t = AC.currentTime; if (t - (TW_SLAST[k] || 0) < (TW_SGAP[k] || 0.1)) return; TW_SLAST[k] = t;
+  const o = TWBUS[k === 'dazzle' ? 'L' : 'R'] || SFXB || MASTER;
+  switch (k) {
+    case 'mark': twN(o, t, 0.025, 3200, 6, 0.05); break;                                          // soft tick
+    case 'mark2': twN(o, t, 0.022, 2600, 7, 0.05); twO(o, t, 0.045, 'sine', 1150, 850, 0.018); break;   // tick with a tiny downward blip
+    case 'flash': twN(o, t, 0.18, 2200, 0.6, 0.07, 'bandpass', 700); twO(o, t, 0.15, 'sine', 280, 110, 0.05); break;   // soft fwump
+    case 'servo': twO(o, t, 0.16, 'sawtooth', 170, 250, 0.02, 700); break;
+    case 'whir': twO(o, t, 0.2, 'sawtooth', 140, 190, 0.014, 500); break;
+    case 'whiteout': twN(o, t, 0.5, 900, 0.6, 0.14, 'lowpass', 150); twO(o, t, 0.4, 'sine', 120, 42, 0.18); break;
+    case 'dazzle': twN(o, t, 0.03, 8500, 2, 0.04, 'bandpass'); break;
+  }
+}
+
 const SPAWN_X = 50;
 /* ---------- main: run flow, per-frame update, input, start ---------- */
 let orderMemo = { ver: -1, list: [], pulse: [] };
@@ -6419,7 +6781,7 @@ function tick(dt) {
   // movement
   { const [ix, iy] = inputVec(); if ((ix || iy) && !GS.moved) { GS.moved = true; hideHint(); } movePlayer(ix * S.speed * dt, iy * S.speed * dt); }
   deckBarrier();
-  guard('enemies', updateEnemies, dt); guard('portals', updatePortals, dt); guard('weapons', updateWeapons, dt); guard('mounts', updateMounts, dt); guard('drone', updateDrone, dt); guard('bullets', updateBullets, dt); guard('ext', updateExt, dt); guard('lobs', updateLobs, dt); guard('zones', updateZones, dt); guard('timers', updateTimers, dt); guard('trail', updateTrail, dt); guard('save', rsTick, dt);
+  guard('enemies', updateEnemies, dt); guard('portals', updatePortals, dt); guard('weapons', updateWeapons, dt); guard('mounts', updateMounts, dt); guard('drone', updateDrone, dt); guard('towers', twUpdate, dt); guard('bullets', updateBullets, dt); guard('ext', updateExt, dt); guard('lobs', updateLobs, dt); guard('zones', updateZones, dt); guard('timers', updateTimers, dt); guard('trail', updateTrail, dt); guard('save', rsTick, dt);
   for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); if (FX.length > 420) FX = FX.slice(FX.length - 420);
   for (const s of SHARDS_FX) s.t += dt; SHARDS_FX = SHARDS_FX.filter((s) => s.t < s.life);
 }
@@ -6456,7 +6818,7 @@ function loop(ms) {
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { if (GS.active) closeStation('manual'); else if (setEl.classList.contains('on')) { setEl.classList.remove('on'); $('#btnSet').classList.remove('active'); } return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (!GS.active && (e.key === 'e' || e.key === 'E' || e.key === 'Enter') && !e.repeat && tryOpenStation()) { e.preventDefault(); audioInit(); return; }   // v69: open the nearby station
+  if (!GS.active && (e.key === 'e' || e.key === 'E' || e.key === 'Enter') && !e.repeat && (tryOpenStation() || twTryActivate())) { e.preventDefault(); audioInit(); return; }   // v69: open the nearby station
   if (UI.menuOn && (e.key === 'Enter' || e.key === ' ')) { audioInit(); if (!GS.over || menuEl.classList.contains('on')) { if (rsRead()) { const b = menuEl.querySelector('[data-m="continue"]') || menuEl.querySelector('[data-m="play"]'); if (b && b.dataset.m === 'continue') continueRun(); else if (b) rsConfirm(b); else startRun(); } else startRun(); } return; }
   // with pause-while-shopping on, a fresh move key closes the menu and you walk off
   const mv = KEYMAP[e.key.length === 1 ? e.key.toLowerCase() : e.key];
@@ -6480,7 +6842,7 @@ function init() {
   showMenu('start');
   requestAnimationFrame(loop);
 }
-window.Game = { speedDR, spinMulOf,
+window.Game = { speedDR, spinMulOf, buyTower, sellTower, buyTowerTier, twActivate, twDef, twCost, twWhy, twOffer, twState, get TW_BTN() { return TW_BTN; }, TWR, get TWBUS() { return TWBUS; },
   get music() { return MUS; }, musicLevel, sfxLevel, get sfxBus() { return SFXB; },
   get GS() { return GS; }, P, M, V, SAVE, WG, get EN() { return EN; }, get BUL() { return BUL; }, get TOWERS() { return TOWERS; }, get ST() { return GS_ST; }, joy, keysDown,
   startRun, startWave, mkEnemy, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
@@ -6547,6 +6909,8 @@ function continueRun() {
   // v51: Forge mounts were removed. Refund what a legacy save spent on them and clear the slots
   if (Array.isArray(GS.mounts)) for (const m of GS.mounts) if (m && m.id) { const k = 'm_' + m.id; GS.shards += GS.spent && GS.spent[k] || 0; if (GS.spent) delete GS.spent[k]; }
   GS.mounts = [null, null];
+  // v78: tower installs (older saves have none); a show in progress is not resumed
+  if (!GS.tw) GS.tw = { L: { own: false }, R: { own: false } }; for (const q of ['L', 'R']) { if (!GS.tw[q]) GS.tw[q] = { own: false }; GS.tw[q].actT = 0; }
   // v77: Forge bots and turrets were removed. Refund what an older save spent on them at the normal sell rate and drop them
   if (GS.spent) for (const k of Object.keys(GS.spent)) if (k.startsWith('fb_') || k.startsWith('ft_')) { GS.shards += Math.floor((GS.spent[k] || 0) * Math.min(0.7, SELL_BASE + res('fair'))); delete GS.spent[k]; }
   delete GS.fbots; delete GS.fturrets; delete GS.fgEarn; delete GS.fgDrill; delete GS.fgRevived;
