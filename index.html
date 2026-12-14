@@ -250,7 +250,7 @@ body:has(#menu.on) #settings:not(.on){transform:translate(-50%,-48%)}
 #stOpen span:last-child{margin-right:-.22em}
 #stOpen:active{filter:brightness(1.25)}
 
-#stOpen.dim{filter:saturate(.4);opacity:.7!important}
+#stOpen.dim.on{filter:saturate(.4);opacity:.7}
 #stOpen .gl{width:13px;height:13px;margin-left:-2px;color:#9fd4ff}
 
 </style>
@@ -4366,33 +4366,33 @@ function drawExt(ctx) {
    in line with each tower for a rising Shard cost. Towers are never targeted and can't die. ---------- */
 const TW_PRICE = { L: 900, R: 800 };
 const TW_BASE = {
-  L: { name: 'Party Beams', icon: 'disco', beams: 4, spin: 1.4, hit: 40, wid: 9, dur: 5, gap: 0.18, ring2: false, slow: 0, slowT: 1.2, col: '#ff7ad9' },
-  R: { name: 'Spotlight', icon: 'spot', lights: 1, rad: 150, amp: 0.25, spd: 380, dur: 5, linger: 0.4, col: '#ffe9b0' },
+  L: { name: 'Party Beams', icon: 'disco', volley: 1, fire: 1, hit: 70, wid: 4.2, dur: 5, ring2: 0, splash: 0, slow: 0, slowT: 1.2, col: '#ff7ad9' },
+  R: { name: 'Spotlight', icon: 'spot', lights: 1, rad: 150, amp: 0.25, spd: 380, dur: 5, linger: 0.4, col: '#ffffff' },
 };
-const TW_DESC = { L: 'Multi-colour party beams spin across the arena for 5 s, 40 per hit', R: 'A spotlight finds the biggest crowd for 5 s. Lit enemies take 25% more damage' };
+const TW_DESC = { L: 'A rainbow volley: quick beams hit enemies one after another for 5 s, 70 per beam', R: 'A spotlight finds the biggest crowd for 5 s. Lit enemies take 25% more damage' };
 const TW_COOL = 12;   // seconds after a show ends before the button is ready again
 function twCost(uses) { return Math.round((120 + 6 * Math.max(1, GS.wave)) * Math.pow(1.3, uses || 0) / 5) * 5; }   // rises 30% each use, resets each run
 Object.assign(CRAFTS, {
-  strobe:     { from: 'twL', name: 'Strobe Rig', price: 600, desc: 'The beams flash on the beat and hit for 55. Every flash slows what it hits by 25%', strobe: true, slow: 0.25, hit: 55 },
-  bassdrop:   { from: 'twL', name: 'Bass Drop', price: 600, desc: 'Thicker beams that hit 30% harder', hit: 52, wid: 13, bass: true },
-  lightshow:  { from: 'twL', name: 'Light Show', price: 600, desc: '6 beams instead of 4, spinning a little faster', beams: 6, spin: 1.7, show: true },
+  strobe:     { from: 'twL', name: 'Strobe Rig', price: 600, desc: 'Beams fire in strobing bursts on the beat, 100 each. Every beam slows its target by 25%', strobe: true, slow: 0.25, hit: 100 },
+  bassdrop:   { from: 'twL', name: 'Bass Drop', price: 600, desc: 'Thicker, harder beams, 95 each', hit: 95, wid: 6, bass: true },
+  lightshow:  { from: 'twL', name: 'Light Show', price: 600, desc: 'Two beams fire at a time instead of one, 45 each', volley: 2, hit: 45, show: true },
   interrog:   { from: 'twR', name: 'Interrogator', price: 600, desc: 'Lit enemies take 35% more damage instead of 25%', amp: 0.35, interro: true },
   blinding:   { from: 'twR', name: 'Blinding Light', price: 600, desc: 'Lit enemies are also slowed by 30%', slow: 0.3, slowT: 0.4, blind: true },
-  searchl:    { from: 'twR', name: 'Searchlights', price: 600, desc: '2 lights hunt separate crowds, each 85% the size', lights: 2, rad: 128, search: true },
+  searchl:    { from: 'twR', name: 'Searchlights', price: 600, desc: 'One big, fast light that hunts the biggest crowd', lights: 1, rad: 180, spd: 540, search: true },
 });
 Object.assign(CRAFT_TIERS, {
-  strobe: [['Slow is 35% and lasts 2 s', (d) => { d.slow = 0.35; d.slowT = 2; }], ['The show runs 1 s longer', (d) => { d.dur += 1; }],
-    ['Freeze Flash: every 4th beat a white flash freezes enemies under a beam for 0.6 s', (d) => { d.freezeFlash = 0.6; }],
+  strobe: [['Slow is 35% and lasts 2 s', (d) => { d.slow = 0.35; d.slowT = 2; }], ['The show runs 1 s longer and beams hit 20% harder', (d) => { d.dur += 1; d.hit *= 1.2; }],
+    ['Freeze Flash: every 4th beat, a white flash freezes the enemies that beat hits for 0.6 s', (d) => { d.freezeFlash = 0.6; }],
     ['Slow is 45%, and slowed enemies take 20% more beam damage', (d) => { d.slow = 0.45; d.slowAmp = 0.2; }],
     ['Blackout: the show ends with a flash that freezes every enemy in reach for 1.5 s, and frozen enemies take 25% more damage', (d) => { d.blackout = true; }]],
-  bassdrop: [['+30% beam damage', (d) => { d.hit *= 1.3; }], ['Beams are 40% wider', (d) => { d.wid *= 1.4; }],
-    ['Kick Pulse: on every beat the beams thump and hit twice as hard', (d) => { d.kick = true; }],
+  bassdrop: [['+30% beam damage', (d) => { d.hit *= 1.3; }], ['Beams are 40% wider and splash nearby enemies for half damage', (d) => { d.wid *= 1.4; d.splash = 0.5; }],
+    ['Kick Pulse: on every beat, 3 extra beams fire at once and hit twice as hard', (d) => { d.kick = 3; }],
     ['+30% damage, and the beams ignore 40% of armour', (d) => { d.hit *= 1.3; d.armourBonus = 0.4; }],
-    ['The Drop: the show ends with a shockwave that hits every enemy in reach for 4x beam damage', (d) => { d.drop = true; }]],
-  lightshow: [['+2 beams', (d) => { d.beams += 2; }], ['Spins 25% faster and the show runs 1 s longer', (d) => { d.spin *= 1.25; d.dur += 1; }],
-    ['Second Ring: a counter-spinning ring of beams joins in', (d) => { d.ring2 = true; }],
-    ['+2 beams on each ring', (d) => { d.beams += 2; }],
-    ['Mirrorball: an enemy hit by 3 different colours in a row is dazzled and takes 30% more damage for 3 s', (d) => { d.mirror = true; }]],
+    ['The Drop: the show ends with a shockwave that hits every enemy in reach for 3x beam damage', (d) => { d.drop = true; }]],
+  lightshow: [['3 beams at a time', (d) => { d.volley += 1; }], ['Fires 25% faster and the show runs 1 s longer', (d) => { d.fire *= 1.25; d.dur += 1; }],
+    ['Counter Ring: 2 more beams fire at the same time, sweeping the crowd the other way', (d) => { d.ring2 = 2; }],
+    ['+1 beam at a time', (d) => { d.volley += 1; }],
+    ['Mirrorball: an enemy hit 3 times in 2 s is dazzled and takes 30% more damage for 3 s', (d) => { d.mirror = true; }]],
   interrog: [['The light is 20% wider', (d) => { d.rad *= 1.2; }], ['The mark lingers 2 s after an enemy leaves the light', (d) => { d.linger = 2; }],
     ['Heat Lamp: lit enemies also burn for 20 damage a second', (d) => { d.heat = 20; }],
     ['Lit enemies take 50% more damage', (d) => { d.amp = 0.5; }],
@@ -4401,10 +4401,10 @@ Object.assign(CRAFT_TIERS, {
     ['Flashbang: every 1.5 s the light flashes and freezes lit enemies for 0.5 s', (d) => { d.flash = 0.5; }],
     ['The slow lingers 2.5 s after leaving the light, and frozen enemies take 20% more damage', (d) => { d.slowT = 2.5; d.frzAmp = 0.2; }],
     ['Whiteout: the light grows 30% over the show and ends with a blast that freezes every lit enemy for 2 s', (d) => { d.whiteout = true; }]],
-  searchl: [['Lights move 40% faster', (d) => { d.spd *= 1.4; }], ['The show runs 1 s longer', (d) => { d.dur += 1; }],
-    ['3 lights', (d) => { d.lights = 3; }],
+  searchl: [['Moves 40% faster', (d) => { d.spd *= 1.4; }], ['The show runs 1 s longer', (d) => { d.dur += 1; }],
+    ['A second light joins, each light 90% of the size', (d) => { d.lights = 2; d.rad *= 0.9; }],
     ['Every light is 20% wider', (d) => { d.rad *= 1.2; }],
-    ['Floodlights: 4 lights, and an enemy caught in 2 lights at once takes another 15% more damage', (d) => { d.lights = 4; d.overlap = 0.15; }]],
+    ['Floodlights: a third light, and an enemy caught in 2 lights at once takes another 15% more damage', (d) => { d.lights = 3; d.overlap = 0.15; }]],
 });
 function twState(s) { if (!GS.tw) GS.tw = { L: { own: false }, R: { own: false } }; return GS.tw[s]; }
 function twDef(s) {
@@ -4434,83 +4434,123 @@ function twOffer() {
   for (const b of TW_BTN) { if (!twState(b.s).own) continue; const d = Math.hypot(P.x - b.x, P.y - b.y); if (d < TW_RANGE && d < bd) { bd = d; best = b; } }
   return best;
 }
-function twWhy(s) { const st = twState(s); if (st.actT > 0) return 'Running'; if (st.cdT > 0) return 'Ready in ' + Math.ceil(st.cdT) + 's'; if (GS.phase !== 'wave') return 'Waves only'; return ''; }
+function twWhy(s) { const st = twState(s); if (st.actT > 0) return 'Running ' + Math.ceil(st.actT) + 's'; if (st.cdT > 0) return 'Ready in ' + Math.ceil(st.cdT) + 's'; if (GS.phase !== 'wave') return 'Waves only'; return ''; }
 function twActivate(s) {
   const st = twState(s); if (!st.own || twWhy(s)) return false;
   const c = twCost(st.uses); if (!canPay(c)) { toast('Not enough Shards'); return false; }
   pay(c); st.uses = (st.uses || 0) + 1; const d = twDef(s); st.actT = d.dur; st.dur = d.dur;
-  const R = TWR[s]; R.t = 0; R.beat = -1; R.flashT = 0; R.spots = null; R.grow = 1;
+  const R = TWR[s]; R.t = 0; R.step = -1; R.beat = -1; R.flashT = 0; R.fx = []; R.list = null; R.ptr = 0; R.cc = R.cc || 0; R.kickT = 0; R.t0 = performance.now();
+  if (R.spots) for (const sp of R.spots) { sp.re = 0; sp.vx = 0; sp.vy = 0; }
   twStartSound(s, d); return true;
 }
 function twTryActivate() { const b = twOffer(); if (!b) return false; if (!twActivate(b.s)) { sfx('deny'); return true; } return true; }
 
 /* ---------- live state (not saved) ---------- */
-const TWR = { L: { t: 0, beat: -1, ang: 0 }, R: { t: 0, beat: -1, spots: null, aim: -Math.PI / 2 } };
+const TWR = { L: { t: 0, step: -1, spin: 0, spinV: 0, vis: 0, fx: [], cc: 0 }, R: { t: 0, beat: -1, spots: null, aim: -Math.PI / 2, vis: 0, fx: [] } };
 function twScale(d) { return GS.stats.dmgMul * mountScale(); }
 function twReach() { return TOWER_REACH * 1.25; }
-function twBeams(d, R) {
-  const L = twReach(), out = [], T = TOWERS[0]; if (!T) return out;
-  const ring = (n, a0, sign, off) => { for (let i = 0; i < n; i++) { const a = a0 * sign + off + i * TAU / n; out.push({ a, x1: T.x + Math.cos(a) * L, y1: T.y + Math.sin(a) * L, c: i % 3 + (off ? 3 : 0), i }); } };
-  ring(d.beams, R.t * d.spin, 1, 0); if (d.ring2) ring(d.beams, R.t * d.spin * 0.8, -1, TAU / (2 * d.beams) + 0.0001);
-  return out;
-}
 const TW_BEAT = 60 / 128;
+const TW_RAIN = [0, 28, 55, 125, 185, 225, 275];   // red, orange, yellow, green, cyan, blue, violet
+function twHue(c) { return TW_RAIN[((c % 7) + 7) % 7]; }
 function twMeter(n) { if (window.__twdm !== undefined) window.__twdm += n || 0; }   // test-only meter
+const TW_GATE = [1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1];   // Strobe Rig's gated pattern (the music uses the same one)
+const twClamp01 = (v) => v < 0 ? 0 : v > 1 ? 1 : v, twSS = (v) => { v = twClamp01(v); return v * v * (3 - 2 * v); };
 function twUpdate(dt) {
   if (!GS.tw) return;
   for (const s of ['L', 'R']) {
-    const st = GS.tw[s]; if (!st || !st.own) continue;
-    if (st.actT > 0) {
-      const d = twDef(s), R = TWR[s]; R.t += dt; st.actT -= dt;
+    const st = GS.tw[s], R = TWR[s]; if (!st) continue;
+    for (const f of R.fx) f.t += dt; if (R.fx.length) R.fx = R.fx.filter((f) => f.t < f.life);
+    if (R.dropT > 0) R.dropT -= dt; if (R.whiteT > 0) R.whiteT -= dt; if (R.kickT > 0) R.kickT -= dt; if (R.flashT > 0) R.flashT -= dt;
+    if (!st.own) { R.vis = 0; continue; }
+    const act = st.actT > 0; R.vis = twClamp01(R.vis + (act ? dt / 0.3 : -dt / 0.5));
+    if (s === 'L') { R.spinV += ((act ? 5 : 0) - R.spinV) * (1 - Math.exp(-dt * 3)); R.spin += R.spinV * dt; }
+    if (act) {
+      const d = twDef(s); R.t += dt; st.actT -= dt;
       if (s === 'L') twLeft(d, R, dt); else twRight(d, R, dt);
       if (st.actT <= 0) { st.actT = 0; st.cdT = TW_COOL; twFinish(s, d, R); }
-    } else if (st.cdT > 0) st.cdT = Math.max(0, st.cdT - dt);
-  }
-}
-function twLeft(d, R, dt) {
-  const T = TOWERS[0]; if (!T) return;
-  const beat = Math.floor(R.t / TW_BEAT), newBeat = beat !== R.beat; R.beat = beat;
-  const ph8 = (R.t % (TW_BEAT / 2)) / (TW_BEAT / 2); R.on = !d.strobe || ph8 < 0.45;
-  const kickNow = d.kick && (R.t % TW_BEAT) < 0.12;
-  R.kick = kickNow; if (newBeat && d.freezeFlash && beat % 4 === 3) R.flashT = 0.16; else R.flashT = Math.max(0, (R.flashT || 0) - dt);
-  if (!R.on) return;
-  const beams = twBeams(d, R), sc = twScale(d) * (kickNow ? 2 : 1), w = d.wid / 2, gap = d.strobe ? TW_BEAT / 2 * 0.9 : d.gap;
-  const src = { tw: 'L', armourBonus: d.armourBonus || 0, nohk: true };
-  for (const e of EN) {
-    if (e.dead || e.veiled) continue;
-    if (GS.t - (e._twHit || -9) < gap) continue;
-    for (const b of beams) {
-      if (segDist(T.x, T.y, b.x1, b.y1, e.x, e.y) > e.r + w) continue;
-      e._twHit = GS.t;
-      let dmg = d.hit * sc; if (d.slowAmp && (e.slowT > 0 || e.freezeT > 0)) dmg *= 1 + d.slowAmp;
-      if (d.slow) applySlow(e, d.slow, d.slowT);
-      if (R.flashT > 0 && d.freezeFlash) applyFreeze(e, d.freezeFlash);
-      if (d.mirror) { const h = e._twC || (e._twC = []); if (h[h.length - 1] !== b.c) h.push(b.c); if (h.length > 3) h.shift(); if (new Set(h).size >= 3) { e.markT = Math.max(e.markT || 0, 3); e.markA = Math.max(e.markA || 0, 0.3); h.length = 0; twSfx('dazzle'); } }
-      twMeter(hurt(e, dmg, src)); break;
+    } else {
+      if (st.cdT > 0) st.cdT = Math.max(0, st.cdT - dt);
+      if (s === 'R' && R.spots && R.vis > 0) twMoveSpots(R, twDef('R'), dt, false);
+      if (s === 'R') twAim(R, dt);
     }
   }
 }
+/* ----- Left Tower: a rainbow volley, quick beams straight from the head to one enemy after another ----- */
+function twList(R, T, L) {
+  const l = []; for (const e of EN) if (!e.dead && !e.veiled && Math.hypot(e.x - T.x, e.y - T.y) < L) { e._twA = Math.atan2(e.y - T.y, e.x - T.x); l.push(e); }
+  l.sort((a, b) => a._twA - b._twA); return l;
+}
+function twShoot(d, R, e, mult, T, beat, step) {
+  const sc = twScale(d), src = { tw: 'L', armourBonus: d.armourBonus || 0, nohk: true };
+  if (e._twC == null) e._twC = R.cc++ % 7;
+  let dmg = d.hit * sc * mult; if (d.slowAmp && (e.slowT > 0 || e.freezeT > 0)) dmg *= 1 + d.slowAmp;
+  if (d.slow) applySlow(e, d.slow, d.slowT);
+  if (d.freezeFlash && beat % 4 === 3) applyFreeze(e, d.freezeFlash);
+  if (d.mirror) { if (GS.t - (e._twT || -9) < 2) e._twN = (e._twN || 0) + 1; else e._twN = 1; e._twT = GS.t; if (e._twN >= 3) { e.markT = Math.max(e.markT || 0, 3); e.markA = Math.max(e.markA || 0, 0.3); e._twN = 0; twSfx('dazzle'); } }
+  const ex = e.x, ey = e.y;
+  twMeter(hurt(e, dmg, src));
+  if (d.splash) for (const o of EN) if (o !== e && !o.dead && Math.abs(o.x - ex) < 60 && Math.abs(o.y - ey) < 60 && Math.hypot(o.x - ex, o.y - ey) < 60) twMeter(hurt(o, dmg * d.splash, src));
+  R.fx.push({ x1: ex, y1: ey, hue: twHue(e._twC), t: 0, life: 0.2, w: d.wid * (mult > 1 ? 1.5 : 1) });
+}
+function twLeft(d, R, dt) {
+  const T = TOWERS[0]; if (!T) return;
+  const S16 = TW_BEAT / 4 / d.fire, stepNow = Math.floor(R.t / S16), L = twReach();
+  R.listT = (R.listT || 0) - dt;
+  if (!R.list || R.listT <= 0 || R.ptr >= R.list.length * 2) { R.list = twList(R, T, L); R.listT = 0.35; R.ptr = 0; R.ptr2 = 0; }
+  if (stepNow - R.step > 4) R.step = stepNow - 4;
+  while (R.step < stepNow) {
+    R.step++; const i = R.step, n = R.list.length, beat = Math.floor(i / 4), onBeat = i % 4 === 0;
+    if (onBeat && (d.strobe || d.kick)) R.flashT = d.strobe ? 0.14 : 0;
+    if (onBeat && d.kick) R.kickT = 0.18;
+    if (!n) continue;
+    if (d.strobe && !TW_GATE[i % 16]) continue;
+    const stride = Math.max(1, Math.round(n * 0.382)), used = new Set();
+    const pick = (dir) => { for (let k = 0; k < n; k++) { R.ptr += 1; const idx = (((dir > 0 ? R.ptr : -R.ptr) * stride) % n + n) % n, e = R.list[idx]; if (e && !e.dead && (!used.has(e) || used.size >= n)) { used.add(e); return e; } } return null; };
+    const shots = [];
+    for (let k = 0; k < d.volley; k++) shots.push([pick(1), 1]);
+    for (let k = 0; k < (d.ring2 || 0); k++) shots.push([pick(-1), 1]);
+    if (onBeat && d.kick) for (let k = 0; k < d.kick; k++) shots.push([pick(1), 2]);
+    for (const [e, m] of shots) if (e && !e.dead) twShoot(d, R, e, m, T, beat, i);
+  }
+}
+/* ----- Right Tower: the spotlight ----- */
 function twDensest(rad, avoid) {
   let best = null, bn = 0; const pool = EN.length > 60 ? EN.filter((_, i) => i % Math.ceil(EN.length / 60) === 0) : EN;
   for (const e of pool) {
     if (e.dead || e.veiled) continue; if (avoid.some((p) => Math.hypot(p.x - e.x, p.y - e.y) < rad * 1.4)) continue;
-    let n = 0; for (const o of EN) if (!o.dead && Math.abs(o.x - e.x) < rad && Math.abs(o.y - e.y) < rad) n++;
-    if (n > bn) { bn = n; best = e; }
+    let n = 0, cx = 0, cy = 0; for (const o of EN) if (!o.dead && Math.abs(o.x - e.x) < rad && Math.abs(o.y - e.y) < rad && Math.hypot(o.x - e.x, o.y - e.y) < rad) { n++; cx += o.x; cy += o.y; }
+    if (n > bn) { bn = n; best = { x: cx / n, y: cy / n, n }; }
   }
   return best;
 }
+function twDamp(cur, tgt, vel, st, dt) {   // critically damped spring: eased start and stop, frame-rate independent
+  const om = 2 / st, x = om * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), ch = cur - tgt, tmp = (vel + om * ch) * dt;
+  return [tgt + (ch + tmp) * e, (vel - om * tmp) * e];
+}
+function twMoveSpots(R, d, dt, live) {
+  const st = Math.max(0.22, 0.5 * 380 / d.spd);
+  for (const sp of R.spots) { let r = twDamp(sp.x, sp.tx, sp.vx || 0, st, dt); sp.x = r[0]; sp.vx = r[1]; r = twDamp(sp.y, sp.ty, sp.vy || 0, st, dt); sp.y = r[0]; sp.vy = r[1]; }
+}
+function twAim(R, dt) {
+  const T = TOWERS[1]; if (!T || !R.spots) return; const ta = Math.atan2(R.spots[0].y - T.y, R.spots[0].x - T.x);
+  let df = ta - R.aim; df = Math.atan2(Math.sin(df), Math.cos(df)); R.aim += df * (1 - Math.exp(-dt * 8));
+}
 function twRight(d, R, dt) {
   const T = TOWERS[1]; if (!T) return;
-  if (!R.spots || R.spots.length !== d.lights) { const old = R.spots || []; R.spots = []; for (let i = 0; i < d.lights; i++) R.spots.push(old[i] || { x: MAP_C.x + (i - (d.lights - 1) / 2) * 120, y: MAP_C.y, tx: MAP_C.x, ty: MAP_C.y, re: 0 }); }
-  const st = GS.tw.R, k = d.whiteout ? 1 + 0.3 * Math.min(1, R.t / (st.dur || d.dur)) : 1, rad = d.rad * k; R.rad = rad;
-  const beat = Math.floor(R.t / 1.5); if (d.flash && beat !== R.beat && R.t > 0.3) { R.beat = beat; R.flashT = 0.2; twSfx('flash'); } R.flashT = Math.max(0, (R.flashT || 0) - dt);
+  if (!R.spots || R.spots.length !== d.lights) { const old = R.spots || []; R.spots = []; for (let i = 0; i < d.lights; i++) R.spots.push(old[i] || { x: MAP_C.x + (i - (d.lights - 1) / 2) * 120, y: MAP_C.y, tx: MAP_C.x, ty: MAP_C.y, vx: 0, vy: 0, re: 0 }); }
+  const st = GS.tw.R, k = d.whiteout ? 1 + 0.3 * twSS(R.t / (st.dur || d.dur)) : 1, rad = d.rad * k; R.rad = rad;
+  const beat = Math.floor(R.t / 1.5); if (d.flash && beat !== R.beat && R.t > 0.3) { R.beat = beat; R.flashT = 0.2; twSfx('flash'); }
   const taken = [];
   for (const sp of R.spots) {
-    sp.re -= dt; if (sp.re <= 0) { sp.re = 0.4; const e = twDensest(rad, taken); if (e) { if (Math.hypot(sp.tx - e.x, sp.ty - e.y) > rad) twSfx(d.search ? 'servo' : 'whir'); sp.tx = e.x; sp.ty = e.y; } }
+    sp.re -= dt;
+    if (sp.re <= 0) {
+      sp.re = 0.5; let n0 = 0; for (const o of EN) if (!o.dead && Math.hypot(o.x - sp.tx, o.y - sp.ty) < rad) n0++;
+      const c = twDensest(rad, taken);
+      if (c && (n0 === 0 || c.n >= n0 * 1.35 + 1)) { if (Math.hypot(sp.tx - c.x, sp.ty - c.y) > rad * 0.8) twSfx(d.search ? 'servo' : 'whir'); sp.tx = c.x; sp.ty = c.y; }
+    }
     taken.push({ x: sp.tx, y: sp.ty });
-    const dx = sp.tx - sp.x, dy = sp.ty - sp.y, dist = Math.hypot(dx, dy), mv = Math.min(dist, d.spd * dt); if (dist > 0.1) { sp.x += dx / dist * mv; sp.y += dy / dist * mv; }
   }
-  R.aim = Math.atan2(R.spots[0].y - T.y, R.spots[0].x - T.x);
+  twMoveSpots(R, d, dt, true); twAim(R, dt);
   const sc = twScale(d);
   for (const e of EN) {
     if (e.dead || e.veiled) continue; let n = 0;
@@ -4520,7 +4560,7 @@ function twRight(d, R, dt) {
     e.markT = Math.max(e.markT || 0, d.linger); e.markA = Math.max(e.markA || 0, d.amp + (n >= 2 && d.overlap ? d.overlap : 0)); e._twLitT = GS.t;
     if (fresh) twSfx(d.interro ? 'mark2' : 'mark');
     if (d.slow) applySlow(e, d.slow, d.slowT);
-    if (R.flashT > 0.15 && d.flash) { applyFreeze(e, d.flash); }
+    if (R.flashT > 0.15 && d.flash) applyFreeze(e, d.flash);
     if (d.frzAmp) e.frzAmp = Math.max(e.frzAmp || 0, d.frzAmp);
     if (d.heat) twMeter(hurt(e, d.heat * sc * dt, { dot: true, tw: 'R', nohk: true }));
     if (d.expose) e.acidT = Math.max(e.acidT || 0, GS.t + 0.5);
@@ -4528,77 +4568,88 @@ function twRight(d, R, dt) {
 }
 function twFinish(s, d, R) {
   const T = TOWERS[s === 'L' ? 0 : 1]; if (!T) return; const L = twReach();
-  if (s === 'L' && d.blackout) { for (const e of EN) if (!e.dead && Math.hypot(e.x - T.x, e.y - T.y) < L) { applyFreeze(e, 1.5); e.frzAmp = Math.max(e.frzAmp || 0, 0.25); } FX.push({ type: 'ring', x: T.x, y: T.y, r: L, col: '#ffffff', t: 0, life: 0.35 }); }
-  if (s === 'L' && d.drop) { const dmg = d.hit * 4 * twScale(d); for (const e of EN) if (!e.dead && Math.hypot(e.x - T.x, e.y - T.y) < L) twMeter(hurt(e, dmg, { tw: 'L', armourBonus: d.armourBonus || 0, nohk: true })); TWR.L.dropT = 0.6; }
-  if (s === 'R' && d.whiteout && R.spots) { for (const e of EN) if (!e.dead && R.spots.some((sp) => Math.hypot(e.x - sp.x, e.y - sp.y) < (R.rad || d.rad) + e.r)) applyFreeze(e, 2); TWR.R.whiteT = 0.5; twSfx('whiteout'); }
+  if (s === 'L' && d.blackout) { for (const e of EN) if (!e.dead && Math.hypot(e.x - T.x, e.y - T.y) < L) { applyFreeze(e, 1.5); e.frzAmp = Math.max(e.frzAmp || 0, 0.25); } R.fx.push({ ring: true, x1: T.x, y1: T.y, t: 0, life: 0.4, hue: -1, w: L }); }
+  if (s === 'L' && d.drop) { const dmg = d.hit * 3 * twScale(d); for (const e of EN) if (!e.dead && Math.hypot(e.x - T.x, e.y - T.y) < L) twMeter(hurt(e, dmg, { tw: 'L', armourBonus: d.armourBonus || 0, nohk: true })); R.dropT = 0.6; }
+  if (s === 'R' && d.whiteout && R.spots) { for (const e of EN) if (!e.dead && R.spots.some((sp) => Math.hypot(e.x - sp.x, e.y - sp.y) < (R.rad || d.rad) + e.r)) applyFreeze(e, 2); R.whiteT = 0.5; twSfx('whiteout'); }
 }
 
 /* ---------- drawing ---------- */
-const TW_HUES = [320, 190, 55, 275, 140, 20];
-function twHue(c, t) { return (TW_HUES[c % 6] + t * 70) % 360; }
+const TW_TEX = {};
+function twConeTex(col) {   // soft-edged cone along +x: bright near the lamp, fading along its length; built once per colour
+  const k = 'c' + col; if (TW_TEX[k]) return TW_TEX[k];
+  const W = 192, H = 96, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), im = x.createImageData(W, H), dd = im.data;
+  for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+    const u = px / (W - 1), v = (py / (H - 1)) * 2 - 1, w = 0.1 + 0.9 * u, tt = Math.abs(v) / w; if (tt >= 1) continue;
+    const edge = 1 - twSS((tt - 0.45) / 0.55), along = Math.pow(1 - u, 0.8) * 0.75 + 0.25, i = (py * W + px) * 4;
+    dd[i] = col[0]; dd[i + 1] = col[1]; dd[i + 2] = col[2]; dd[i + 3] = Math.round(255 * edge * along);
+  }
+  x.putImageData(im, 0, 0); return (TW_TEX[k] = c);
+}
+function twPoolTex(col) {   // pool of light: bright centre, soft falloff
+  const k = 'p' + col; if (TW_TEX[k]) return TW_TEX[k];
+  const S = 128, c = document.createElement('canvas'); c.width = S; c.height = S; const x = c.getContext('2d'), g = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2), r = col.join(',');
+  g.addColorStop(0, 'rgba(' + r + ',1)'); g.addColorStop(0.35, 'rgba(' + r + ',0.62)'); g.addColorStop(0.75, 'rgba(' + r + ',0.28)'); g.addColorStop(0.94, 'rgba(' + r + ',0.14)'); g.addColorStop(1, 'rgba(' + r + ',0)');
+  x.fillStyle = g; x.fillRect(0, 0, S, S); return (TW_TEX[k] = c);
+}
 function drawTowers(ctx, t) {
   if (!GS.tw || !TOWERS.length) return;
   if ((TWBUS.L || TWBUS.R) && (paused() || GS.over)) { twStopSound('L'); twStopSound('R'); }   // the show music never plays over a paused game
-  const s = V.s, dp = V.dpr || 1;
+  const s = V.s;
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  // wires and buttons first (they sit on the floor and wall)
   twEnsure();
   for (const b of TW_BTN) {
-    const st = twState(b.s); if (!st.own) continue; const on = st.actT > 0, T = b.T, half = (T.hw || 22);
+    const st = twState(b.s); if (!st.own) continue; const R = TWR[b.s], vis = twSS(R.vis), on = st.actT > 0, T = b.T, half = T.hw || 22;
     const x0 = sx(b.x), y0 = sy(b.y), x1 = sx(T.x - b.dir * half), y1 = sy(T.y);
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.strokeStyle = 'rgba(11,15,28,0.9)'; ctx.lineWidth = 5 * s; ctx.stroke();
-    ctx.strokeStyle = on ? (b.s === 'L' ? 'hsl(' + twHue(0, t * 3) + ',90%,70%)' : '#ffe9b0') : 'rgba(142,166,232,0.45)'; ctx.lineWidth = 2 * s; ctx.stroke();
-    if (on) { ctx.globalCompositeOperation = 'lighter'; for (let k = 0; k < 3; k++) { const f = ((t * 1.6 + k / 3) % 1), px = x0 + (x1 - x0) * f, py = y0 + (y1 - y0) * f; ctx.beginPath(); ctx.arc(px, py, 2.6 * s, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fill(); } ctx.globalCompositeOperation = 'source-over'; }
-    // the button: a small plate on the wall
+    ctx.strokeStyle = 'rgba(142,166,232,0.45)'; ctx.lineWidth = 2 * s; ctx.stroke();
+    if (vis > 0.01) { ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = b.s === 'L' ? 'hsla(' + (t * 90 % 360) + ',90%,70%,' + vis + ')' : 'rgba(240,246,255,' + vis * 0.9 + ')'; ctx.lineWidth = 2 * s; ctx.stroke();
+      for (let k = 0; k < 3; k++) { const f = ((t * 1.2 + k / 3) % 1), px = x0 + (x1 - x0) * f, py = y0 + (y1 - y0) * f; ctx.beginPath(); ctx.arc(px, py, 2.6 * s, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,' + 0.85 * vis * Math.sin(f * Math.PI) + ')'; ctx.fill(); } ctx.globalCompositeOperation = 'source-over'; }
     const w = 16 * s, h = 26 * s; ctx.beginPath(); ctx.roundRect(x0 - w / 2, y0 - h / 2, w, h, 4 * s); ctx.fillStyle = AR_COL.core; ctx.fill(); ctx.strokeStyle = '#8ea6e8'; ctx.lineWidth = 1.6 * s; ctx.stroke();
     const ready = !twWhy(b.s), cr = 4.6 * s;
-    ctx.beginPath(); ctx.arc(x0, y0, cr, 0, TAU); ctx.fillStyle = on ? (b.s === 'L' ? 'hsl(' + twHue(1, t * 3) + ',90%,68%)' : '#ffe9b0') : ready ? (b.s === 'L' ? '#ff7ad9' : '#ffd88a') : 'rgba(142,166,232,0.35)'; ctx.fill();
-    if (st.cdT > 0) { ctx.beginPath(); ctx.arc(x0, y0, cr + 3 * s, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - st.cdT / TW_COOL)); ctx.strokeStyle = 'rgba(142,166,232,0.9)'; ctx.lineWidth = 1.6 * s; ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(x0, y0, cr, 0, TAU); ctx.fillStyle = on ? (b.s === 'L' ? 'hsl(' + (t * 90 % 360) + ',90%,68%)' : '#f4f8ff') : ready ? (b.s === 'L' ? '#ff7ad9' : '#dfe9ff') : 'rgba(142,166,232,0.35)'; ctx.fill();
+    if (on) { ctx.beginPath(); ctx.arc(x0, y0, cr + 3 * s, -Math.PI / 2, -Math.PI / 2 + TAU * (st.actT / (st.dur || 5))); ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 1.6 * s; ctx.stroke(); }
+    else if (st.cdT > 0) { ctx.beginPath(); ctx.arc(x0, y0, cr + 3 * s, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - st.cdT / TW_COOL)); ctx.strokeStyle = 'rgba(142,166,232,0.9)'; ctx.lineWidth = 1.6 * s; ctx.stroke(); }
     else if (ready) { const p = 0.5 + 0.5 * Math.sin(t * 4); ctx.beginPath(); ctx.arc(x0, y0, cr + (2.5 + p * 1.5) * s, 0, TAU); ctx.strokeStyle = 'rgba(255,255,255,' + (0.25 + p * 0.25) + ')'; ctx.lineWidth = 1.2 * s; ctx.stroke(); }
   }
-  // effects (additive)
   const L = GS.tw.L, Rr = GS.tw.R;
-  if (L && L.own && L.actT > 0) twDrawBeams(ctx, twDef('L'), TWR.L, t);
-  if (Rr && Rr.own && Rr.actT > 0) twDrawSpots(ctx, twDef('R'), TWR.R, t);
-  if (TWR.L.dropT > 0) { TWR.L.dropT -= 1 / 60; const T = TOWERS[0], k = 1 - TWR.L.dropT / 0.6; ctx.globalCompositeOperation = 'lighter'; ctx.beginPath(); ctx.arc(sx(T.x), sy(T.y), twReach() * k * s, 0, TAU); ctx.strokeStyle = 'rgba(255,120,220,' + (1 - k) * 0.8 + ')'; ctx.lineWidth = (10 - 7 * k) * s; ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
-  if (TWR.R.whiteT > 0) TWR.R.whiteT -= 1 / 60;
-  // tower heads on top
-  for (const side of ['L', 'R']) { const st = twState(side); if (st.own) twDrawHead(ctx, side, twDef(side), t, st.actT > 0); }
+  if (L && L.own) twDrawVolley(ctx, twDef('L'), TWR.L, t);
+  if (Rr && Rr.own && TWR.R.vis > 0.01) twDrawSpots(ctx, twDef('R'), TWR.R, t);
+  if (TWR.L.dropT > 0) { const T = TOWERS[0], k = 1 - TWR.L.dropT / 0.6; ctx.globalCompositeOperation = 'lighter'; ctx.beginPath(); ctx.arc(sx(T.x), sy(T.y), twReach() * k * s, 0, TAU); ctx.strokeStyle = 'rgba(255,120,220,' + (1 - k) * 0.8 + ')'; ctx.lineWidth = (10 - 7 * k) * s; ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
+  for (const side of ['L', 'R']) { const st = twState(side); if (st.own) twDrawHead(ctx, side, twDef(side), t, TWR[side].vis > 0.5); }
+  // thin countdown arc around the head while a show runs
+  for (const side of ['L', 'R']) { const st = twState(side); if (!st.own || st.actT <= 0) continue; const T = TOWERS[side === 'L' ? 0 : 1], r = (T.hr || 15) * 1.6 * s;
+    ctx.beginPath(); ctx.arc(sx(T.x), sy(T.y), r, -Math.PI / 2, -Math.PI / 2 + TAU * (st.actT / (st.dur || 5))); ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.5 * s; ctx.stroke(); }
   ctx.restore();
 }
-function twDrawBeams(ctx, d, R, t) {
-  if (!R.on) return; const T = TOWERS[0], s = V.s, x0 = sx(T.x), y0 = sy(T.y), beams = twBeams(d, R), w = d.wid * s * (R.kick ? 1.35 : 1);
+function twDrawVolley(ctx, d, R, t) {
+  const T = TOWERS[0], s = V.s, x0 = sx(T.x), y0 = sy(T.y); if (!R.fx.length && !(R.flashT > 0) && !(R.kickT > 0)) return;
   ctx.globalCompositeOperation = 'lighter';
-  const fade = Math.min(1, R.t / 0.25, GS.tw.L.actT / 0.3);
-  for (const b of beams) {
-    const hue = twHue(b.c, t), x1 = sx(b.x1), y1 = sy(b.y1);
-    const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, 'hsla(' + hue + ',95%,65%,' + 0.5 * fade + ')'); g.addColorStop(0.75, 'hsla(' + hue + ',95%,60%,' + 0.22 * fade + ')'); g.addColorStop(1, 'hsla(' + hue + ',95%,60%,0)');
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
-    ctx.strokeStyle = g; ctx.lineWidth = w * 2.2; ctx.stroke();
-    const g2 = ctx.createLinearGradient(x0, y0, x1, y1); g2.addColorStop(0, 'hsla(' + hue + ',100%,85%,' + 0.95 * fade + ')'); g2.addColorStop(0.85, 'hsla(' + hue + ',100%,80%,' + 0.5 * fade + ')'); g2.addColorStop(1, 'hsla(' + hue + ',100%,80%,0)');
-    ctx.strokeStyle = g2; ctx.lineWidth = Math.max(1.2, w * 0.45); ctx.stroke();
+  for (const f of R.fx) {
+    const k = f.t / f.life, a = Math.pow(1 - k, 1.4), x1 = sx(f.x1), y1 = sy(f.y1);
+    if (f.ring) { ctx.beginPath(); ctx.arc(x1, y1, f.w * s * k, 0, TAU); ctx.strokeStyle = 'rgba(255,255,255,' + (1 - k) * 0.7 + ')'; ctx.lineWidth = 6 * s * (1 - k); ctx.stroke(); continue; }
+    const w = f.w * s * (1 - 0.4 * k);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.strokeStyle = 'hsla(' + f.hue + ',100%,58%,' + 0.38 * a + ')'; ctx.lineWidth = w * 2.6; ctx.stroke();
+    ctx.strokeStyle = 'hsla(' + f.hue + ',100%,82%,' + a + ')'; ctx.lineWidth = Math.max(1.2 * (V.dpr || 1), w); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x1, y1, (7 + 12 * k) * s, 0, TAU); ctx.strokeStyle = 'hsla(' + f.hue + ',100%,75%,' + 0.7 * (1 - k) + ')'; ctx.lineWidth = 1.6 * s; ctx.stroke();
   }
-  if (R.flashT > 0) { ctx.beginPath(); ctx.arc(x0, y0, twReach() * s, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,' + R.flashT * 0.35 + ')'; ctx.fill(); }
-  if (d.kick && R.kick) { ctx.beginPath(); ctx.arc(x0, y0, (30 + 80 * ((R.t % TW_BEAT) / 0.12)) * s, 0, TAU); ctx.strokeStyle = 'rgba(255,140,230,0.5)'; ctx.lineWidth = 2.5 * s; ctx.stroke(); }
+  if (R.flashT > 0) { ctx.beginPath(); ctx.arc(x0, y0, 120 * s, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,' + R.flashT * 1.4 + ')'; ctx.fill(); }
+  if (d.kick && R.kickT > 0) { const k = 1 - R.kickT / 0.18; ctx.beginPath(); ctx.arc(x0, y0, (30 + 90 * k) * s, 0, TAU); ctx.strokeStyle = 'rgba(255,140,230,' + 0.55 * (1 - k) + ')'; ctx.lineWidth = 2.5 * s; ctx.stroke(); }
   ctx.globalCompositeOperation = 'source-over';
 }
-function twSpotCol(d) { return d.interro && d.tier >= 3 ? [255, 176, 140] : d.blind ? [225, 238, 255] : [255, 236, 190]; }
+function twSpotCol(d) { return d.blind ? [222, 236, 255] : [236, 244, 255]; }
 function twDrawSpots(ctx, d, R, t) {
   if (!R.spots) return; const T = TOWERS[1], s = V.s, x0 = sx(T.x), y0 = sy(T.y), c = twSpotCol(d), cs = c.join(','), rad = (R.rad || d.rad) * s;
-  const fade = Math.min(1, R.t / 0.25, GS.tw.R.actT / 0.3);
+  const fade = twSS(R.vis), cone = twConeTex(c), pool = twPoolTex(c);
   ctx.globalCompositeOperation = 'lighter';
   for (const sp of R.spots) {
-    const x = sx(sp.x), y = sy(sp.y), dx = x - x0, dy = y - y0, dist = Math.hypot(dx, dy) || 1, a = Math.atan2(dy, dx), half = Math.asin(Math.min(0.99, rad / dist));
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + Math.cos(a - half) * dist * Math.cos(half), y0 + Math.sin(a - half) * dist * Math.cos(half));
-    ctx.arc(x, y, rad, a - half - Math.PI / 2, a + half + Math.PI / 2); ctx.closePath();
-    const g = ctx.createLinearGradient(x0, y0, x, y); g.addColorStop(0, 'rgba(' + cs + ',' + 0.16 * fade + ')'); g.addColorStop(1, 'rgba(' + cs + ',' + 0.05 * fade + ')'); ctx.fillStyle = g; ctx.fill();
-    const rg = ctx.createRadialGradient(x, y, 0, x, y, rad); rg.addColorStop(0, 'rgba(' + cs + ',' + 0.24 * fade + ')'); rg.addColorStop(0.8, 'rgba(' + cs + ',' + 0.12 * fade + ')'); rg.addColorStop(1, 'rgba(' + cs + ',0)');
-    ctx.beginPath(); ctx.arc(x, y, rad, 0, TAU); ctx.fillStyle = rg; ctx.fill();
-    ctx.strokeStyle = 'rgba(' + cs + ',' + 0.55 * fade + ')'; ctx.lineWidth = 1.5 * s; ctx.stroke();
-    if (d.interro && d.tier >= 3) { ctx.beginPath(); for (const q of [0, 1, 2, 3]) { const qa = q * Math.PI / 2 + t * 0.8; ctx.moveTo(x + Math.cos(qa) * rad * 0.62, y + Math.sin(qa) * rad * 0.62); ctx.lineTo(x + Math.cos(qa) * rad * 0.86, y + Math.sin(qa) * rad * 0.86); } ctx.strokeStyle = 'rgba(' + cs + ',' + 0.7 * fade + ')'; ctx.lineWidth = 2 * s; ctx.stroke(); }
-    if (d.blind && d.tier >= 3) { ctx.beginPath(); ctx.arc(x, y, rad * (0.92 + 0.05 * Math.sin(t * 9)), 0, TAU); ctx.setLineDash([6 * s, 6 * s]); ctx.strokeStyle = 'rgba(255,255,255,' + 0.45 * fade + ')'; ctx.lineWidth = 1.5 * s; ctx.stroke(); ctx.setLineDash([]); }
-    if (R.flashT > 0) { ctx.beginPath(); ctx.arc(x, y, rad, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,' + R.flashT * 1.6 + ')'; ctx.fill(); }
-    if (TWR.R.whiteT > 0) { ctx.beginPath(); ctx.arc(x, y, rad * (1 + (0.5 - TWR.R.whiteT)), 0, TAU); ctx.fillStyle = 'rgba(255,255,255,' + TWR.R.whiteT * 0.8 + ')'; ctx.fill(); }
+    const x = sx(sp.x), y = sy(sp.y), dx = x - x0, dy = y - y0, dist = Math.hypot(dx, dy) || 1, a = Math.atan2(dy, dx);
+    ctx.save(); ctx.translate(x0, y0); ctx.rotate(a); ctx.globalAlpha = 0.115 * fade; ctx.drawImage(cone, 0, -rad, dist, rad * 2); ctx.restore();
+    ctx.globalAlpha = 0.17 * fade; ctx.drawImage(pool, x - rad, y - rad, rad * 2, rad * 2);
+    ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(x, y, rad, 0, TAU); ctx.strokeStyle = 'rgba(' + cs + ',' + 0.3 * fade + ')'; ctx.lineWidth = 1.3 * s; ctx.stroke();
+    if (d.interro && d.tier >= 3) { ctx.beginPath(); for (const q of [0, 1, 2, 3]) { const qa = q * Math.PI / 2 + t * 0.8; ctx.moveTo(x + Math.cos(qa) * rad * 0.62, y + Math.sin(qa) * rad * 0.62); ctx.lineTo(x + Math.cos(qa) * rad * 0.86, y + Math.sin(qa) * rad * 0.86); } ctx.strokeStyle = 'rgba(' + cs + ',' + 0.55 * fade + ')'; ctx.lineWidth = 2 * s; ctx.stroke(); }
+    if (d.blind && d.tier >= 3) { ctx.beginPath(); ctx.arc(x, y, rad * (0.92 + 0.03 * Math.sin(t * 6)), 0, TAU); ctx.setLineDash([6 * s, 6 * s]); ctx.strokeStyle = 'rgba(255,255,255,' + 0.4 * fade + ')'; ctx.lineWidth = 1.5 * s; ctx.stroke(); ctx.setLineDash([]); }
+    if (R.flashT > 0) { ctx.beginPath(); ctx.arc(x, y, rad, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.5, R.flashT * 1.6) + ')'; ctx.fill(); }
+    if (R.whiteT > 0) { ctx.beginPath(); ctx.arc(x, y, rad * (1 + (0.5 - R.whiteT)), 0, TAU); ctx.fillStyle = 'rgba(255,255,255,' + R.whiteT * 0.8 + ')'; ctx.fill(); }
   }
   ctx.globalCompositeOperation = 'source-over';
 }
@@ -4606,11 +4657,11 @@ function twDrawHead(ctx, side, d, t, on) {
   const T = TOWERS[side === 'L' ? 0 : 1]; if (!T) return; const s = V.s, x = sx(T.x), y = sy(T.y), r = (T.hr || 15) * s, tier = d.tier;
   const disc = (rr, fill, stroke, lw) => { ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw * s; ctx.stroke(); } };
   if (side === 'L') {
-    const rot = on ? TWR.L.t * d.spin : 0;
+    const rot = TWR.L.spin;
     if (tier >= 5) { ctx.beginPath(); for (let k = 0; k < 8; k++) { const a = rot * 0.5 + k * TAU / 8; ctx.moveTo(x + Math.cos(a - 0.12) * r * 1.02, y + Math.sin(a - 0.12) * r * 1.02); ctx.lineTo(x + Math.cos(a) * r * 1.38, y + Math.sin(a) * r * 1.38); ctx.lineTo(x + Math.cos(a + 0.12) * r * 1.02, y + Math.sin(a + 0.12) * r * 1.02); } ctx.closePath(); ctx.fillStyle = AR_COL.core; ctx.fill(); ctx.strokeStyle = AR_COL.prop; ctx.lineWidth = 1.4 * s; ctx.stroke(); }
     disc(r, AR_COL.core, AR_COL.prop, 2);
     if (tier >= 3) disc(r * 0.82, null, 'rgba(184,197,255,0.5)', 1.2);
-    const lens = (n, rr, sz, off) => { for (let k = 0; k < n; k++) { const a = rot * (off ? -1 : 1) + k * TAU / n + (off || 0); ctx.beginPath(); ctx.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr, sz, 0, TAU); ctx.fillStyle = 'hsl(' + twHue(k + (off ? 3 : 0), on ? t : 0) + ',85%,' + (on ? 72 : 58) + '%)'; ctx.fill(); } };
+    const lens = (n, rr, sz, off) => { for (let k = 0; k < n; k++) { const a = rot * (off ? -1 : 1) + k * TAU / n + (off || 0); ctx.beginPath(); ctx.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr, sz, 0, TAU); ctx.fillStyle = 'hsl(' + twHue(k + (off ? 3 : 0)) + ',85%,' + (on ? 72 : 58) + '%)'; ctx.fill(); } };
     lens(6, r * 0.58, 2.1 * s, 0); if (tier >= 3) lens(6, r * 0.82, 1.6 * s, TAU / 12);
     disc(r * (tier >= 5 ? 0.3 : 0.24), on ? '#ffffff' : '#d9e1ff', null, 0);
   } else {
@@ -5787,7 +5838,7 @@ function buildStations() {
 }
 function boxDist(st, px, py) { const dx = px - st.x, dy = py - st.y, c = Math.cos(st.r), s = Math.sin(st.r); const lx = Math.abs(dx * c + dy * s) - st.w / 2, ly = Math.abs(-dx * s + dy * c) - st.h / 2; return Math.hypot(Math.max(lx, 0), Math.max(ly, 0)) + Math.min(Math.max(lx, ly), 0); }
 function updateStations() {
-  if (GS.deck || GS.over) { if (OBTN) OBTN.classList.remove('on'); return; }
+  if (GS.deck || GS.over) { if (OBTN) OBTN.classList.remove('on', 'dim'); return; }
   let best = null;
   for (const st of GS_ST) {
     st.d = boxDist(st, P.x, P.y);
@@ -5812,7 +5863,7 @@ function updateOpenBtn() {
     OBTN.addEventListener('click', (e) => { e.stopPropagation(); audioInit(); if (!tryOpenStation()) twTryActivate(); });
     document.getElementById('app').appendChild(OBTN); }
   const st = openOffer(); ST_OFFER = st;
-  if (!st) { const tb = twOffer(); if (!tb) { OBTN._st = null; OBTN.classList.remove('on'); return; }   // v78: tower wall button
+  if (!st) { const tb = twOffer(); if (!tb) { OBTN._st = null; OBTN.classList.remove('on', 'dim'); return; }   // v78: tower wall button
     const why = twWhy(tb.s), key = 'tw' + tb.s + why + twCost(twState(tb.s).uses);
     if (OBTN._st !== key) { OBTN._st = key; OBTN.style.setProperty('--c', tb.s === 'L' ? '#ff7ad9' : '#ffd88a'); OBTN.classList.toggle('dim', !!why);
       OBTN.innerHTML = '<span class="so-dot"></span><span>' + (why || 'Activate ' + fmtN(twCost(twState(tb.s).uses))) + '</span>' + (why ? '' : GLOW_SVG); OBTN.setAttribute('aria-label', (tb.s === 'L' ? 'Left' : 'Right') + ' Tower ' + (why || 'activate')); }
@@ -6684,7 +6735,7 @@ let TW_DIST = null;
 function twDist() { if (TW_DIST) return TW_DIST; const c = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; c[i] = Math.tanh(x * 3.2); } TW_DIST = c; return c; }
 function twStartSound(s, d) { if (!twOk()) return; try { if (s === 'L') twRave(d); else twLamp(d); } catch (e) {} }
 function twRave(d) {
-  const bus = twBus('L'), t0 = AC.currentTime + 0.03, D = d.dur, B = 60 / 128, S16 = B / 4, steps = Math.floor(D / S16), tier = d.tier;
+  const bus = twBus('L'), t0 = AC.currentTime + 0.03, D = d.dur, B = 60 / (128 * (d.fire || 1)), S16 = B / 4, steps = Math.floor(D / S16), tier = d.tier;
   const out = AC.createGain(); out.gain.setValueAtTime(0.0001, t0); out.gain.exponentialRampToValueAtTime(1, t0 + 0.08); out.gain.setValueAtTime(1, t0 + D - 0.25); out.gain.exponentialRampToValueAtTime(0.0001, t0 + D + 0.15); out.connect(bus);
   const notes = [220, 261.6, 329.6, 440, 523.2, 440, 329.6, 261.6];
   // kick
@@ -6697,7 +6748,7 @@ function twRave(d) {
     if (inBeat === 2) twN(out, t, 0.045, 7500, 0.9, d.show ? 0.07 : 0.09, 'highpass');                    // offbeat hat
     if (d.show && inBeat !== 2) twN(out, t, 0.02, 9000, 1, 0.025, 'highpass');                          // busier hats on the Light Show
     if (d.strobe) { // choppy gated supersaw stabs
-      const gate = [1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1][i % 16];
+      const gate = TW_GATE[i % 16];
       if (gate) for (const det of [-14, 0, 14]) twO(out, t, 0.05, 'sawtooth', i % 32 < 16 ? 220 : 196, 0, 0.022, 2600, det);
     } else if (d.show) { // busy 16th arp
       twO(out, t, 0.09, 'square', notes[i % 8], 0, 0.04, 2200);
