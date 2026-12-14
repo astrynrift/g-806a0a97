@@ -3042,14 +3042,14 @@ function killEnemy(e, src) {
   onWeaponKill(e, src);
   earn(e.sh * KILL_SH_MUL * GS.stats.golden);
   if (e.cores) { GS.coresRun += e.cores; GS.cores += e.cores; toast('+' + e.cores + (e.cores > 1 ? ' Cores' : ' Core')); }
-  FX.push({ type: 'ring', x: e.x, y: e.y, r: e.r, col: e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : e.kind === 'boss' ? BOSS.col : ETYPES[e.kind].col, t: 0, life: e.boss ? 0.8 : 0.32 });
+  FX.push({ en: 1,  type: 'ring', x: e.x, y: e.y, r: e.r, col: e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : e.kind === 'boss' ? BOSS.col : ETYPES[e.kind].col, t: 0, life: e.boss ? 0.8 : 0.32 });
   if (e.boss) { WV.boss = null; sfx('bossdown'); toastBig(e.kind === 'sov' ? 'Sovereign defeated' : 'Boss defeated', e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : BOSS.col); }
   else sfx('pop');
   if (e.kind === 'splitter' && !e.small) for (let i = 0; i < 3; i++) { const a = e.ang + i * TAU / 3, x = e.x + Math.cos(a) * 10, y = e.y + Math.sin(a) * 10; if (walkable(x, y)) { mkEnemy('chaser', x, y, { small: true }); WV.total++; } }
   if (e.kind === 'titan') titanSplit(e);
   if (hasPerk('chain') && !e.boss && !e.mini && !(src && src.spark)) {
     GS.chainN++; if (GS.chainN >= 5) { GS.chainN = 0; let best = null, bd = 1e9; SH.query(e.x, e.y, 170, (o) => { if (o.dead || o === e) return; const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < bd) { bd = d; best = o; } });
-      if (best) { FX.push({ type: 'zap', pts: [[e.x, e.y], [best.x, best.y]], col: '#d8ccff', t: 0, life: 0.18 }); hurt(best, e.baseHp * 0.25, { spark: true }); } }
+      if (best) { FX.push({ en: 1,  type: 'zap', pts: [[e.x, e.y], [best.x, best.y]], col: '#d8ccff', t: 0, life: 0.18 }); hurt(best, e.baseHp * 0.25, { spark: true }); } }
   }
 }
 function endWave() {
@@ -3179,7 +3179,7 @@ const MOVES = {
     start(e, m) { m.R = 280 + 15 * Math.min(e.sov, 6); const ng = 3, gw = e.sov >= 3 ? 0.8 : 0.95, g0 = Math.random() * TAU; m.gaps = []; for (let i = 0; i < ng; i++) m.gaps.push(g0 + (i / ng) * TAU); m.gw = gw;
       bmTele({ type: 'slam', x: e.x, y: e.y, r: m.R, gaps: m.gaps, gw, col: bmCol(e), life: m.tele, own: e }); sfx('tele'); },
     act(e, m) { SHOCK.push({ x: e.x, y: e.y, r: e.r * 0.6, R: m.R, spd: 430, dmg: e.dmg * 0.35 * bmEase(GS.wave), gaps: m.gaps, gw: m.gw, col: bmCol(e), hit: false });
-      sfx('slam'); FX.push({ type: 'blast', x: e.x, y: e.y, r: e.r * 1.6, col: bmCol(e), t: 0, life: 0.35 }); return true; } },
+      sfx('slam'); FX.push({ en: 1,  type: 'blast', x: e.x, y: e.y, r: e.r * 1.6, col: bmCol(e), t: 0, life: 0.35 }); return true; } },
   lance: { name: 'Lance Triad', tele: 0.55,
     start(e, m) { m.k = 0; m.next = 0; m.bursts = bmHalf(e) ? 4 : 3; bmTele({ type: 'aim', x: e.x, y: e.y, a: Math.atan2(P.y - e.y, P.x - e.x), len: 480, col: bmCol(e), life: m.tele, own: e, track: true }); },
     act(e, m, dt) { m.next -= dt; if (m.next > 0) return false; m.next = 0.24; const a = Math.atan2(P.y - e.y, P.x - e.x);
@@ -3190,8 +3190,8 @@ function bmVeilTele(e, m, k, life) { bmTele({ type: 'veil', x: e.x + Math.cos(m.
 function bmRush(e, m, dt, speed, dmgK) {
   const s0 = m.s; m.s = Math.min(m.len, m.s + speed * dt); const ox = e.x, oy = e.y; bmAt(m.pts, m.s, _bm); e.x = _bm[0]; e.y = _bm[1];
   if (m.s - s0 > 0.01) e.ang = Math.atan2(e.y - oy, e.x - ox);
-  if (!m.hit && segDist(ox, oy, e.x, e.y, P.x, P.y) < e.r * 0.9 + P.r) { m.hit = true; e.hitCd = 1; bmLog(m.id, e.dmg * dmgK * bmEase(GS.wave)); playerHit(e.dmg * dmgK * bmEase(GS.wave), e); if (!GS.deck) FX.push({ type: 'ring', x: P.x, y: P.y, r: P.r + 8, col: bmCol(e), t: 0, life: 0.3 }); }
-  if (((m.s / 40) | 0) !== ((s0 / 40) | 0)) FX.push({ type: 'ring', x: e.x, y: e.y, r: e.r * 0.8, col: bmCol(e), t: 0, life: 0.22 });
+  if (!m.hit && segDist(ox, oy, e.x, e.y, P.x, P.y) < e.r * 0.9 + P.r) { m.hit = true; e.hitCd = 1; bmLog(m.id, e.dmg * dmgK * bmEase(GS.wave)); playerHit(e.dmg * dmgK * bmEase(GS.wave), e); if (!GS.deck) FX.push({ en: 1,  type: 'ring', x: P.x, y: P.y, r: P.r + 8, col: bmCol(e), t: 0, life: 0.3 }); }
+  if (((m.s / 40) | 0) !== ((s0 / 40) | 0)) FX.push({ en: 1,  type: 'ring', x: e.x, y: e.y, r: e.r * 0.8, col: bmCol(e), t: 0, life: 0.22 });
   return m.s >= m.len - 0.01;
 }
 function bmShot(e, x, y, a, spd, dmgK, r, kind) {
@@ -3217,7 +3217,7 @@ function bmGap(e) {
 /* returns a speed multiplier for this frame (bosses plant their feet while winding up) */
 function moveBrain(e, dt, dist, blind) {
   if (!e.kit) { e.kit = bmKit(e); e.ki = (Math.random() * e.kit.length) | 0; e.atkT = e.boss ? 1.6 : rnd(1.2, 2.2); }
-  if (!e.half && bmHalf(e)) { e.half = true; FX.push({ type: 'pulse', x: e.x, y: e.y, r: e.r * 3, col: bmCol(e), t: 0, life: 0.6 }); if (e.boss) sfx('enrage'); e.atkT = Math.min(e.atkT, 0.4); }
+  if (!e.half && bmHalf(e)) { e.half = true; FX.push({ en: 1,  type: 'pulse', x: e.x, y: e.y, r: e.r * 3, col: bmCol(e), t: 0, life: 0.6 }); if (e.boss) sfx('enrage'); e.atkT = Math.min(e.atkT, 0.4); }
   const m = e.mv;
   if (!m) {
     e.atkT -= dt * fireMul(e);
@@ -3346,7 +3346,7 @@ function podUpdate(e, dt, blind) {
   if (e.cd <= 0 && !blind && Math.hypot(P.x - e.x, P.y - e.y) < 520) { e.cd = TITAN.podCd; enemyShot(e.x, e.y, Math.atan2(P.y - e.y, P.x - e.x), TITAN.podShot, e.dmg, 6, '#ff2e4c', 'pod', t); }
 }
 function titanSplit(e) {
-  if (e.pods) for (const p of e.pods) if (!p.dead) { p.dead = true; p.hp = 0; WV.killed++; FX.push({ type: 'ring', x: p.x, y: p.y, r: p.r, col: ETYPES.pod.col, t: 0, life: 0.3 }); }
+  if (e.pods) for (const p of e.pods) if (!p.dead) { p.dead = true; p.hp = 0; WV.killed++; FX.push({ en: 1,  type: 'ring', x: p.x, y: p.y, r: p.r, col: ETYPES.pod.col, t: 0, life: 0.3 }); }
   for (let i = 0; i < 3; i++) { const a = e.ang + i * TAU / 3; let x = e.x + Math.cos(a) * 18, y = e.y + Math.sin(a) * 18; if (!walkable(x, y)) { x = e.x; y = e.y; }
     const c = mkEnemy('shardcore', x, y); c.baseHp = c.hp = e.baseHp * TITAN.coreHpK; WV.total++; }
 }
@@ -3362,7 +3362,7 @@ function lateBrain(e, dt, dx, dy, dist, blind) {
       if (e.stT > 0) return 0;
       e.st = 'walk'; e.cd = rnd(2.5, 3.5);
       const pa = Math.atan2(P.y - e.y, P.x - e.x), pd = Math.hypot(P.x - e.x, P.y - e.y);
-      FX.push({ type: 'blast', x: e.x + Math.cos(e.face) * e.r, y: e.y + Math.sin(e.face) * e.r, r: 40, col: ETYPES.warden.col, t: 0, life: 0.3 });
+      FX.push({ en: 1,  type: 'blast', x: e.x + Math.cos(e.face) * e.r, y: e.y + Math.sin(e.face) * e.r, r: 40, col: ETYPES.warden.col, t: 0, life: 0.3 });
       if (!blind && pd < WARDEN.bashR + P.r && angDiff(pa, e.face) < WARDEN.bashCone / 2) { bmLog('bash', e.dmg * WARDEN.bashK); playerHit(e.dmg * WARDEN.bashK, e); }
       return 0;
     }
@@ -3382,7 +3382,7 @@ function lateBrain(e, dt, dx, dy, dist, blind) {
         const away = Math.atan2(P.y - e.y, P.x - e.x); let spot = null;   // land on the far side of the player
         for (const off of [0, 0.6, -0.6, 1.2, -1.2]) { const a = away + off, x = P.x + Math.cos(a) * STALK.behind, y = P.y + Math.sin(a) * STALK.behind; if (walkable(x, y) && !deckBlocks(x, y, e.r)) { spot = [x, y]; break; } }
         if (!spot) { e.cd = 1; return 1; }
-        for (let i = 1; i <= 4; i++) { const k = i / 5; FX.push({ type: 'ring', x: e.x + (spot[0] - e.x) * k, y: e.y + (spot[1] - e.y) * k, r: e.r * 0.7, col: 'rgba(242,245,255,0.45)', t: 0, life: 0.25 + 0.08 * i }); }   // faint ghost trail
+        for (let i = 1; i <= 4; i++) { const k = i / 5; FX.push({ en: 1,  type: 'ring', x: e.x + (spot[0] - e.x) * k, y: e.y + (spot[1] - e.y) * k, r: e.r * 0.7, col: 'rgba(242,245,255,0.45)', t: 0, life: 0.25 + 0.08 * i }); }   // faint ghost trail
         e.veiled = true; e.st = 'sigil'; e.stT = STALK.sigil; e.x = spot[0]; e.y = spot[1]; e.ang = Math.atan2(P.y - e.y, P.x - e.x);
         if (SIGILS.length < 40) SIGILS.push({ x: e.x, y: e.y, t: 0, life: STALK.sigil, own: e }); sfx('tele');
       }
@@ -3391,7 +3391,7 @@ function lateBrain(e, dt, dx, dy, dist, blind) {
     if (e.st === 'sigil') {
       if (e.stT > 0) return 0;
       e.veiled = false; e.st = 'exposed'; e.stT = STALK.exposed; e.ang = Math.atan2(P.y - e.y, P.x - e.x);
-      FX.push({ type: 'ring', x: e.x, y: e.y, r: STALK.strikeR, col: ETYPES.stalker.col, t: 0, life: 0.3 });
+      FX.push({ en: 1,  type: 'ring', x: e.x, y: e.y, r: STALK.strikeR, col: ETYPES.stalker.col, t: 0, life: 0.3 });
       if (!blind && Math.hypot(P.x - e.x, P.y - e.y) < STALK.strikeR + P.r) { bmLog('stalker', e.dmg * STALK.strikeK); playerHit(e.dmg * STALK.strikeK, e); e.hitCd = 0.8; }
       return 0;
     }
@@ -3410,7 +3410,7 @@ function lateHurt(e, amt, src) {
     // a direct projectile: blocked if it comes in through the front 120 deg
     const from = Math.atan2(-src.vy, -src.vx);
     if (angDiff(from, e.face) < WARDEN.arc) { amt *= 1 - WARDEN.block; e.blockT = 0.12;
-      if (GS.t - BLOCK_FX_T > 0.05 && FX.length < 480) { BLOCK_FX_T = GS.t; FX.push({ type: 'ring', x: e.x + Math.cos(e.face) * (e.r + 6), y: e.y + Math.sin(e.face) * (e.r + 6), r: 5, col: '#ffffff', t: 0, life: 0.16 }); } }
+      if (GS.t - BLOCK_FX_T > 0.05 && FX.length < 480) { BLOCK_FX_T = GS.t; FX.push({ en: 1,  type: 'ring', x: e.x + Math.cos(e.face) * (e.r + 6), y: e.y + Math.sin(e.face) * (e.r + 6), r: 5, col: '#ffffff', t: 0, life: 0.16 }); } }
   }
   return amt;
 }
@@ -3421,7 +3421,7 @@ function updateLate(dt) {
     if (m.fuse >= 0) { m.fuse -= dt; if (m.fuse <= 0) boom = true; }
     else if (m.t >= MINE.arm && !GS.deck && GS.vanishT <= 0 && Math.hypot(P.x - m.x, P.y - m.y) < MINE.trig + P.r) { m.fuse = MINE.fuse; sfx('tele'); }
     if (boom || m.pop) {
-      FX.push({ type: 'blast', x: m.x, y: m.y, r: MINE.blast, col: ETYPES.sower.col, t: 0, life: 0.35 });
+      FX.push({ en: 1,  type: 'blast', x: m.x, y: m.y, r: MINE.blast, col: ETYPES.sower.col, t: 0, life: 0.35 });
       if (!GS.deck && Math.hypot(P.x - m.x, P.y - m.y) < MINE.blast + P.r * 0.5) { bmLog('mine', m.dmg); playerHit(m.dmg, null); }
       MINES[i] = MINES[MINES.length - 1]; MINES.pop(); continue;
     }
@@ -3437,7 +3437,7 @@ function boltHitsMine(b, ox, oy, rad) {
     if (segDist(ox, oy, b.x, b.y, m.x, m.y) < MINE.r + rad + 2) { m.pop = true; if (b.blast) { b.dead = true; explode(b, b.x, b.y); return; } if (!b.wave) { if (b.pierce > 0) b.pierce--; else b.dead = true; } return; }
   }
 }
-function lateWaveEnd() { for (const m of MINES) FX.push({ type: 'ring', x: m.x, y: m.y, r: MINE.r, col: ETYPES.sower.col, t: 0, life: 0.3 }); MINES.length = 0; SIGILS.length = 0; XO.length = 0; }
+function lateWaveEnd() { for (const m of MINES) FX.push({ en: 1,  type: 'ring', x: m.x, y: m.y, r: MINE.r, col: ETYPES.sower.col, t: 0, life: 0.3 }); MINES.length = 0; SIGILS.length = 0; XO.length = 0; }
 /* drawing: mines, landing sigils, Warden plates, exposed marks (main canvas, under the shots) */
 function drawLate(ctx) {
   const d = V.dpr, s = V.s; ctx.lineCap = 'round';
@@ -4476,8 +4476,8 @@ function twUpdate(dt) {
     if (!st.own) { R.vis = 0; continue; }
     const act = st.actT > 0; R.vis = twClamp01(R.vis + (act ? dt / 0.3 : -dt / 0.5));
     if (s === 'L') { R.spinV += ((act ? 5 : 0) - R.spinV) * (1 - Math.exp(-dt * 3)); R.spin += R.spinV * dt;
-      if (R.aimA == null) R.aimA = 0; if (R.lensT > 0) R.lensT -= dt;
-      if (act && R.aimT != null) { let df = R.aimT - R.aimA; df = Math.atan2(Math.sin(df), Math.cos(df)); R.aimA += df * (1 - Math.exp(-dt * 13)); } }
+      if (R.dotLit) for (const q in R.dotLit) R.dotLit[q] = Math.max(0, R.dotLit[q] - dt);
+ }
     if (act) {
       const d = twDef(s); R.t += dt; st.actT -= dt;
       if (s === 'L') twLeft(d, R, dt); else twRight(d, R, dt);
@@ -4504,9 +4504,11 @@ function twShoot(d, R, e, mult, T, beat, step) {
   const ex = e.x, ey = e.y;
   twMeter(hurt(e, dmg, src));
   if (d.splash) for (const o of EN) if (o !== e && !o.dead && Math.abs(o.x - ex) < 60 && Math.abs(o.y - ey) < 60 && Math.hypot(o.x - ex, o.y - ey) < 60) twMeter(hurt(o, dmg * d.splash, src));
-  const mz = (T.hr || 30) * 1.45, ox = T.x + Math.cos(R.aimA || 0) * mz, oy = T.y + Math.sin(R.aimA || 0) * mz;
+  const c = ((e._twC % 7) + 7) % 7, hr = T.hr || 30;   // v83: the beam leaves the dot of its own colour (outer ring at T3+ for odd colours when it exists)
+  const outer = d.tier >= 3 && c % 2 === 1, k = outer ? (c + 4) % 7 : c;
+  const da = outer ? -R.spin + k * TAU / 7 + TAU / 14 : R.spin + k * TAU / 7, dr = hr * (outer ? 0.82 : 0.58), ox = T.x + Math.cos(da) * dr, oy = T.y + Math.sin(da) * dr;
   R.fx.push({ e, x1: ex, y1: ey, ox, oy, hue: twHue(e._twC), t: 0, life: 0.2, w: d.wid });
-  R.lensHue = twHue(e._twC); R.lensT = 0.12;
+  R.dotLit = R.dotLit || {}; R.dotLit[(outer ? 7 : 0) + k] = 0.18;
 }
 function twLeft(d, R, dt) {
   const T = TOWERS[0]; if (!T) return;
@@ -4532,7 +4534,6 @@ function twLeft(d, R, dt) {
     if (onBeat && d.kick) for (let k = 0; k < d.kick; k++) shots.push([one(1), 2]);
     R.recent = shots.map((q) => q[0]).filter(Boolean);
     for (const [e] of shots) { if (!e) continue; if (e === R.last) R.run = (R.run || 0) + 1; else { R.last = e; R.run = 1; } }
-    const first = shots.find((q) => q[0] && !q[0].dead); if (first) R.aimT = Math.atan2(first[0].y - T.y, first[0].x - T.x);
     for (const [e, m] of shots) if (e && !e.dead) twShoot(d, R, e, m, T, beat, i);
   }
 }
@@ -4689,20 +4690,9 @@ function twDrawHead(ctx, side, d, t, on) {
     if (tier >= 5) { ctx.beginPath(); for (let k = 0; k < 8; k++) { const a = rot * 0.5 + k * TAU / 8; ctx.moveTo(x + Math.cos(a - 0.12) * r * 1.02, y + Math.sin(a - 0.12) * r * 1.02); ctx.lineTo(x + Math.cos(a) * r * 1.38, y + Math.sin(a) * r * 1.38); ctx.lineTo(x + Math.cos(a + 0.12) * r * 1.02, y + Math.sin(a + 0.12) * r * 1.02); } ctx.closePath(); ctx.fillStyle = AR_COL.core; ctx.fill(); ctx.strokeStyle = AR_COL.prop; ctx.lineWidth = 1.4 * s; ctx.stroke(); }
     disc(r, AR_COL.core, AR_COL.prop, 2);
     if (tier >= 3) disc(r * 0.82, null, 'rgba(184,197,255,0.5)', 1.2);
-    const lens = (n, rr, sz, off) => { for (let k = 0; k < n; k++) { const a = rot * (off ? -1 : 1) + k * TAU / n + (off || 0); ctx.beginPath(); ctx.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr, sz, 0, TAU); ctx.fillStyle = 'hsl(' + twHue(k + (off ? 3 : 0)) + ',85%,' + (on ? 72 : 58) + '%)'; ctx.fill(); } };
-    lens(6, r * 0.58, 2.1 * s, 0); if (tier >= 3) lens(6, r * 0.82, 1.6 * s, TAU / 12);
+    const lens = (n, rr, sz, off) => { for (let k = 0; k < n; k++) { const a = rot * (off ? -1 : 1) + k * TAU / n + (off || 0); ctx.beginPath(); ctx.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr, sz, 0, TAU); const lit = (TWR.L.dotLit && TWR.L.dotLit[(off ? 7 : 0) + k]) || 0, lf = lit / 0.18; ctx.fillStyle = 'hsl(' + twHue(k + (off ? 3 : 0)) + ',85%,' + (on ? 72 : 58) + '%)'; ctx.fill(); if (lf > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.beginPath(); ctx.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr, sz * (1.6 + 1.2 * lf), 0, TAU); ctx.fillStyle = 'hsla(' + twHue(k + (off ? 3 : 0)) + ',100%,70%,' + 0.55 * lf + ')'; ctx.fill(); ctx.beginPath(); ctx.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr, sz * 0.9, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,' + 0.85 * lf + ')'; ctx.fill(); ctx.globalCompositeOperation = 'source-over'; } } };
+    lens(7, r * 0.58, 2.1 * s, 0); if (tier >= 3) lens(7, r * 0.82, 1.6 * s, TAU / 14);   // v83: 7 dots, one per rainbow beam colour
     disc(r * (tier >= 5 ? 0.3 : 0.24), on ? '#ffffff' : '#d9e1ff', null, 0);
-    { // v82: aimed projector head: plain metal barrel with a small glowing lens that the beams leave from
-      const A = TWR.L.aimA || 0, ca = Math.cos(A), sa = Math.sin(A), bw = r * 0.34, b0 = r * 0.35, b1 = r * 1.28, lx = x + ca * r * 1.45, ly = y + sa * r * 1.45;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(A);
-      ctx.beginPath(); ctx.moveTo(b0, -bw); ctx.lineTo(b1, -bw * 0.78); ctx.lineTo(b1, bw * 0.78); ctx.lineTo(b0, bw); ctx.closePath(); ctx.fillStyle = '#aab3c9'; ctx.fill(); ctx.strokeStyle = AR_COL.prop; ctx.lineWidth = 1.8 * s; ctx.lineJoin = 'round'; ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(b0 + r * 0.1, -bw * 0.4); ctx.lineTo(b1 - r * 0.08, -bw * 0.32); ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.2 * s; ctx.stroke();
-      ctx.beginPath(); ctx.rect(b1 - r * 0.02, -bw * 0.95, r * 0.14, bw * 1.9); ctx.fillStyle = '#c9d1e6'; ctx.fill(); ctx.strokeStyle = AR_COL.prop; ctx.lineWidth = 1.4 * s; ctx.stroke();
-      ctx.restore();
-      const lh = (TWR.L.lensT > 0 ? TWR.L.lensHue : 200), hot = Math.max(0, TWR.L.lensT || 0) / 0.12;
-      ctx.beginPath(); ctx.arc(lx, ly, r * 0.17, 0, TAU); ctx.fillStyle = 'hsl(' + lh + ',90%,' + (62 + 30 * hot) + '%)'; ctx.fill(); ctx.strokeStyle = AR_COL.prop; ctx.lineWidth = 1.2 * s; ctx.stroke();
-      if (hot > 0) { ctx.globalCompositeOperation = 'lighter'; for (const [m, al] of [[2.6, 0.18], [1.6, 0.35]]) { ctx.beginPath(); ctx.arc(lx, ly, r * 0.17 * m, 0, TAU); ctx.fillStyle = 'hsla(' + lh + ',100%,65%,' + al * hot + ')'; ctx.fill(); } ctx.globalCompositeOperation = 'source-over'; }
-    }
   } else {
     const a = TWR.R.aim == null ? -Math.PI / 2 : TWR.R.aim, c = twSpotCol(d);
     if (tier >= 3) { ctx.beginPath(); ctx.arc(x, y, r * 1.12, a + 0.9, a + Math.PI - 0.5); ctx.moveTo(x + Math.cos(a - 0.9) * r * 1.12, y + Math.sin(a - 0.9) * r * 1.12); ctx.arc(x, y, r * 1.12, a - 0.9, a - Math.PI + 0.5, true); ctx.strokeStyle = AR_COL.prop; ctx.lineWidth = 2.4 * s; ctx.stroke(); }
@@ -4715,12 +4705,13 @@ function twDrawHead(ctx, side, d, t, on) {
   }
 }
 
+const EV_LIGHT_R = 282;   // v83 (Chase): player light radius +20% (was 235)
 /* ---------- v82 (Chase): wave events. One every 15 waves from wave 8, cycling Rage -> Storm -> Blackout.
    Rage: 15 s, enemies glow harder, +15% speed and damage. Storm: a Fortnite-style circle closes 15 s then holds 5 s, 10% max HP/s outside.
    Blackout: stations off for the whole wave, the map goes dark. Each opens with a short cinematic intro (never blocks play). ---------- */
 const EV_NAMES = ['rage', 'storm', 'dark'], EV_FIRST = 8, EV_EVERY = 15;
 const EV_INFO = {
-  rage: { title: 'Rage', sub: 'Enemies glow hotter, move and hit 15% harder', col: '#ff3b4e', delay: 2, dur: 15, tag: 'RAGE' },
+  rage: { title: 'Rage', sub: 'Enemies are 15% faster and hit 15% harder', col: '#ff3b4e', delay: 2, dur: 15, tag: 'RAGE' },
   storm: { title: 'Storm Incoming', sub: 'Stay inside the circle', col: '#a78bff', delay: 2, dur: 20, tag: 'STORM' },
   dark: { title: 'Power Outage', sub: 'Every station is offline this wave', col: '#7fd6ff', delay: 0.5, dur: 1e9, tag: 'BLACKOUT' },
 };
@@ -5045,6 +5036,7 @@ function renderGame(t) {
   if (ART.s !== V.s) artReset();
   drawStationsLive(ctx, t);
   drawZones(ctx);
+  const dkA = evDarkAlpha(), masked = dkA > 0.003;   // v83 blackout: enemy things are drawn on their own layer and masked to the player's light
   drawEventsWorld(ctx, t);
   // ----- glow layer (half res, MAX blend so crowds never glow brighter) -----
   const gw = Math.ceil(V.W / 2), gh = Math.ceil(V.H / 2);
@@ -5052,17 +5044,32 @@ function renderGame(t) {
   const g = glowCtx; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, gw, gh); g.globalCompositeOperation = 'lighten';
   const phase = Math.floor(t * 6) % 4;
   for (const e of EN) {
+    if (masked) { e._vis = !(e.veiled || e.csHide || !onScreen(e.x, e.y, e.r * 3 * V.s)); if (e._vis) e._sp = enemySprite(e, phase); continue; }
     if (e.veiled || e.csHide || !onScreen(e.x, e.y, e.r * 3 * V.s)) { e._vis = false; continue; } e._vis = true;
     const sp = enemySprite(e, phase); e._sp = sp;
     const a = sprAngle(e); g.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(e.x) / 2, sy(e.y) / 2); g.drawImage(sp.g, -sp.gh, -sp.gh);
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
   for (const b of BUL) { if (b.crescent || !onScreen(b.x, b.y, 40)) continue; const r = (b.wave ? 10 * (1 + (b.gl || 0) * 0.6) : b.r * 3.2 + 3) * V.s / 2, d = glowDot(b.col, Math.max(4, r * 2)); g.drawImage(d, sx(b.x) / 2 - d.width / 2, sy(b.y) / 2 - d.height / 2); }
-  for (const b of EBUL) { if (!onScreen(b.x, b.y, 40)) continue; const d = enemyGlowDot(EB_RED, Math.max(4, b.r * 3 * V.s * EB_GLOW_K)); g.drawImage(d, sx(b.x) / 2 - d.width / 2, sy(b.y) / 2 - d.height / 2); }
+  if (!masked) for (const b of EBUL) { if (!onScreen(b.x, b.y, 40)) continue; const d = enemyGlowDot(EB_RED, Math.max(4, b.r * 3 * V.s * EB_GLOW_K)); g.drawImage(d, sx(b.x) / 2 - d.width / 2, sy(b.y) / 2 - d.height / 2); }
   ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; ctx.drawImage(glowCv, 0, 0, gw, gh, 0, 0, gw * 2, gh * 2); ctx.globalCompositeOperation = 'source-over';
   drawEventsRage(ctx, t);
   // ----- trail, enemy bodies (bosses and mini bosses on top), shards -----
   drawTrail(ctx);
+  if (masked) evEnemyLayer(t, phase, dkA); else drawEnemyBodies(ctx);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (const s of SHARDS_FX) { const sp = shardSprite(s.kind, s.rw, s.tier, s.sov), k = s.t / s.life; ctx.globalAlpha = 1 - k * k; const a = s.ang + s.vr * s.t;
+    ctx.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(s.x + s.vx * s.t), sy(s.y + s.vy * s.t + 60 * s.t * s.t)); ctx.drawImage(sp.c, -sp.half, -sp.half); }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+  if (masked) { drawShots(ctx, 'pl'); drawFx(ctx, 'pl'); } else { drawShots(ctx); drawFx(ctx); }
+  drawLobs(ctx); drawMounts(ctx, t); drawTowers(ctx, t); drawDrone(ctx);
+  drawPortals(ctx);
+  drawPlayerGame(ctx, t);
+  drawGroupArrow(ctx, GARR.lastT == null ? 0 : Math.min(0.1, Math.max(0, t - GARR.lastT))); GARR.lastT = t;
+  drawEventsTop(ctx, t);
+  if (CS.on) drawCutscene(ctx);
+}
+function drawEnemyBodies(ctx) {
   for (let pass = 0; pass < 2; pass++) for (const e of EN) {
     if (!e._vis || (pass === 0) === !!(e.boss || e.mini)) continue;
     const sp = e._sp, a = sprAngle(e); ctx.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(e.x), sy(e.y)); ctx.drawImage(sp.c, -sp.half, -sp.half);
@@ -5073,15 +5080,6 @@ function renderGame(t) {
     if (e.mini) drawMiniMarks(ctx, e);
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  for (const s of SHARDS_FX) { const sp = shardSprite(s.kind, s.rw, s.tier, s.sov), k = s.t / s.life; ctx.globalAlpha = 1 - k * k; const a = s.ang + s.vr * s.t;
-    ctx.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(s.x + s.vx * s.t), sy(s.y + s.vy * s.t + 60 * s.t * s.t)); ctx.drawImage(sp.c, -sp.half, -sp.half); }
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
-  drawShots(ctx); drawFx(ctx); drawLobs(ctx); drawMounts(ctx, t); drawTowers(ctx, t); drawDrone(ctx);
-  drawPortals(ctx);
-  drawPlayerGame(ctx, t);
-  drawGroupArrow(ctx, GARR.lastT == null ? 0 : Math.min(0.1, Math.max(0, t - GARR.lastT))); GARR.lastT = t;
-  drawEventsTop(ctx, t);
-  if (CS.on) drawCutscene(ctx);
 }
 function sprAngle(e) { const S = e.kind === 'sov' ? null : SHAPES[e.kind]; if (e.kind === 'sov' || e.kind === 'boss') return e.spin * 0.25; if (S && S.rot) return e.ang; if (e.kind === 'dodger') return e.tilt || 0; return 0; }
 function enemySprite(e, phase) {
@@ -5104,9 +5102,9 @@ function drawZones(ctx) {
   ctx.globalAlpha = 1; for (const w of GS.weapons) { if (w.craft !== 'widechill' || !onScreen(P.x, P.y, 400)) continue; const r = weaponDef(w).range * GS.stats.rangeMul * V.s; ctx.fillStyle = 'rgba(159,232,255,0.06)'; ctx.strokeStyle = 'rgba(159,232,255,0.3)'; ctx.lineWidth = 1.5 * V.dpr; ctx.beginPath(); ctx.arc(sx(P.x), sy(P.y), r, 0, TAU); ctx.fill(); ctx.stroke(); }
   ctx.globalAlpha = 1;
 }
-function drawShots(ctx) {
+function drawShots(ctx, part) {   // part: undefined = all, 'pl' = player shots only, 'en' = enemy shots/effects only (v83 blackout)
   ctx.lineCap = 'round';
-  for (const b of BUL) {
+  if (part !== 'en') for (const b of BUL) {
     if (!onScreen(b.x, b.y, 60)) continue;
     const X = sx(b.x), Y = sy(b.y), s = Math.hypot(b.vx, b.vy) || 1, fx = b.vx / s, fy = b.vy / s;
     if (b.wave && b.crescent) { // v54 Wave Cutter: a sharp crescent energy arc flying forward
@@ -5121,15 +5119,16 @@ function drawShots(ctx) {
     ctx.strokeStyle = b.col; ctx.lineWidth = Math.max(1.6 * V.dpr, w); ctx.beginPath(); ctx.moveTo(X - fx * len, Y - fy * len); ctx.lineTo(X, Y); ctx.stroke();
     if (b.rocket) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X, Y, 2.2 * V.s, 0, TAU); ctx.fill(); }
   }
-  drawBossFx(ctx); drawLate(ctx); drawExt(ctx);
-  for (const b of EBUL) {   // every enemy shot is the same danger red (Chase 2026-12-12) so they read instantly in crowds
+  if (part !== 'pl') { drawBossFx(ctx); drawLate(ctx); }
+  if (part !== 'en') drawExt(ctx);
+  if (part !== 'pl') for (const b of EBUL) {   // every enemy shot is the same danger red (Chase 2026-12-12) so they read instantly in crowds
     if (!onScreen(b.x, b.y, 40)) continue; const X = sx(b.x), Y = sy(b.y), r = b.r * V.s;
     if (b.kind === 'spit') { ctx.save(); ctx.translate(X, Y); ctx.rotate(b.t * 4); ctx.strokeStyle = EB_RED; ctx.lineWidth = 2 * V.dpr; ctx.fillStyle = 'rgba(255,220,226,0.55)'; ctx.fillRect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6); ctx.strokeRect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6); ctx.restore(); }
     else if (b.kind === 'dart') { const s = Math.hypot(b.vx, b.vy) || 1, fx = b.vx / s, fy = b.vy / s, L = 11 * V.s; ctx.lineCap = 'round'; ctx.strokeStyle = EB_RED; ctx.lineWidth = r * 1.7; ctx.beginPath(); ctx.moveTo(X - fx * L, Y - fy * L); ctx.lineTo(X + fx * L * 0.35, Y + fy * L * 0.35); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = r * 0.7; ctx.stroke(); }
     else { ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.arc(X, Y, r * 0.55, 0, TAU); ctx.fill(); ctx.strokeStyle = EB_RED; ctx.lineWidth = 2.2 * V.dpr; ctx.beginPath(); ctx.arc(X, Y, r, 0, TAU); ctx.stroke(); }
   }
   ctx.lineCap = 'round';
-  for (const m of BEAMS) {
+  if (part !== 'en') for (const m of BEAMS) {
     const x0 = sx(m.x0), y0 = sy(m.y0), x1 = sx(m.x1), y1 = sy(m.y1), L = Math.hypot(x1 - x0, y1 - y0) || 1;
     // the beam fades in over its last ~260 units so a long beam from an off-screen tower reads as light, not a hard line
     const f = Math.max(0, 1 - (260 * V.s) / L), g = ctx.createLinearGradient(x0, y0, x1, y1), gc = ctx.createLinearGradient(x0, y0, x1, y1), c0 = hexa(m.col, 0), c1 = hexa(m.col, 0.42);
@@ -5142,8 +5141,9 @@ function drawShots(ctx) {
   }
   ctx.lineCap = 'butt';
 }
-function drawFx(ctx) {
+function drawFx(ctx, part) {
   for (const f of FX) {
+    if (part === 'en' ? !f.en : part === 'pl' ? f.en : false) continue;
     const k = f.t / f.life, X = sx(f.x || 0), Y = sy(f.y || 0);
     if (f.type === 'ring') { ctx.globalAlpha = (1 - k) * 0.9; ctx.strokeStyle = f.col; ctx.lineWidth = 2.2 * V.dpr * (1 - k * 0.5); ctx.beginPath(); ctx.arc(X, Y, (f.r + 18 * k) * V.s, 0, TAU); ctx.stroke(); }
     else if (f.type === 'blast') { ctx.globalAlpha = (1 - k) * 0.85; ctx.strokeStyle = f.col; ctx.lineWidth = 3 * V.dpr * (1 - k * 0.6); ctx.beginPath(); ctx.arc(X, Y, f.r * (0.55 + 0.45 * Math.sqrt(k)) * V.s, 0, TAU); ctx.stroke(); ctx.globalAlpha = (1 - k) * 0.12; ctx.fillStyle = f.col; ctx.fill(); }
@@ -5353,6 +5353,39 @@ function drawPortals(ctx) {   // v65 (Chase picked Option H · Vortex Coil): two
     }
   }
   ctx.globalAlpha = 1; ctx.restore();
+}
+
+/* v83 (Chase): blackout hides enemies, their shots and their effects outside the player's light, soft-fading at its edge.
+   They are drawn on one offscreen layer, masked by a cached radial gradient, then put on screen. The player's own weapons stay on top, unmasked. */
+const evLay = document.createElement('canvas'), evLayCtx = evLay.getContext('2d');
+let EV_GRAD = null;
+function evMaskGrad(L, px, py, rr) {   // white inside the light, fading to transparent at its edge (canvas gradient: outside the circle stays transparent)
+  const g = L.createRadialGradient(px, py, 0, px, py, rr);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.62, 'rgba(255,255,255,1)'); g.addColorStop(0.8, 'rgba(255,255,255,0.55)'); g.addColorStop(0.93, 'rgba(255,255,255,0.12)'); g.addColorStop(1, 'rgba(255,255,255,0)'); return g;
+}
+function evMaskTex() {
+  if (EV_TX.mask) return EV_TX.mask; const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), g = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.62, 'rgba(255,255,255,1)'); g.addColorStop(0.8, 'rgba(255,255,255,0.55)'); g.addColorStop(0.93, 'rgba(255,255,255,0.12)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, S, S); return (EV_TX.mask = c);
+}
+function evEnemyLayer(t, phase, da) {
+  if (evLay.width !== V.W || evLay.height !== V.H) { evLay.width = V.W; evLay.height = V.H; }
+  const L = evLayCtx; L.setTransform(1, 0, 0, 1, 0, 0); L.globalCompositeOperation = 'source-over'; L.globalAlpha = 1; L.clearRect(0, 0, V.W, V.H);
+  // enemy glow
+  L.globalCompositeOperation = 'lighter';
+  for (const e of EN) { if (!e._vis) continue; const sp = e._sp, a = sprAngle(e); L.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(e.x), sy(e.y)); L.globalAlpha = 0.55; L.drawImage(sp.g, -sp.gh * 2, -sp.gh * 2, sp.gh * 4, sp.gh * 4); }
+  L.setTransform(1, 0, 0, 1, 0, 0); L.globalAlpha = 1;
+  for (const b of EBUL) { if (!onScreen(b.x, b.y, 40)) continue; const d = enemyGlowDot(EB_RED, Math.max(4, b.r * 3 * V.s * EB_GLOW_K)); L.drawImage(d, sx(b.x) - d.width / 2, sy(b.y) - d.height / 2); }
+  L.globalCompositeOperation = 'source-over';
+  drawEnemyBodies(L);
+  drawShots(L, 'en'); drawFx(L, 'en');
+  // mask: fully visible inside the light, fading to nothing at its edge; while the dark fades in or flickers, the outside is only partly hidden
+  const px = sx(P.x), py = sy(P.y), rr = EV_LIGHT_R * V.s;
+  L.globalCompositeOperation = 'destination-in';
+  if (da < 0.999) { L.globalAlpha = 1 - da; L.fillStyle = '#fff'; L.fillRect(0, 0, V.W, V.H); }
+  L.globalAlpha = da; L.fillStyle = evMaskGrad(L, px, py, rr); L.fillRect(0, 0, V.W, V.H); L.globalAlpha = 1;
+  L.globalCompositeOperation = 'source-over';
+  mainCtx.setTransform(1, 0, 0, 1, 0, 0); mainCtx.drawImage(evLay, 0, 0);
 }
 
 /* ---------- v45 stations: simple static neon station silhouettes, painted-on floor words + curved arrows, neon plants ----------
@@ -5593,7 +5626,7 @@ function csStart(e) {
   CS.on = true; CS.k = k; CS.T = T; CS.t = 0; CS.e = e; CS.base = V.s; CS.sx0 = camX; CS.sy0 = camY; CS.hit = false; CS.skipped = false; CS.shakeT = 0; CS.n++;
   if (k === 'sov') { CS.rgb = colOf('sov', e.sov).slice(0, 3).map(Math.round).join(','); CS.col = 'rgb(' + CS.rgb + ')'; CS.title = 'SOVEREIGN'; CS.sub = 'WAVE ' + GS.wave + '  ·  SOVEREIGN ' + ROMAN(e.sov || 1); }
   else { CS.col = BOSS.col; CS.rgb = '255,79,163'; CS.title = 'BOSS'; CS.sub = 'WAVE ' + GS.wave + '  ·  APPEARANCE ' + Math.max(1, Math.round((GS.wave - 5) / 10) + 1); }
-  e.csHide = true; clearCache(cacheZ);
+  e.csHide = true; clearCache(cacheZ); csZoomStart(k); csPanReset();
   const app = document.getElementById('app'); if (app) app.classList.add('cs');
   keysDown && keysDown.clear && keysDown.clear(); if (typeof joy === 'object' && joy) { joy.x = 0; joy.y = 0; joy.id = null; }
   try { musicTick(); } catch (err) { }
@@ -5654,14 +5687,84 @@ const cacheZ = mkCache();
 function csBlitScaled(c, ctx) {
   if (!c.key || !c.s) return false; const r = V.s / c.s, dx = V.ox - (c.ox + c.mx) * r, dy = V.oy - (c.oy + c.my) * r;
   if (dx > 0.5 || dy > 0.5 || dx + c.cv.width * r < V.W - 0.5 || dy + c.cv.height * r < V.H - 0.5) return false;
-  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(c.cv, dx, dy, c.cv.width * r, c.cv.height * r); return true;
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; ctx.drawImage(c.cv, dx, dy, c.cv.width * r, c.cv.height * r); ctx.imageSmoothingQuality = 'low'; return true;   // v83: 'high' cost ~24 ms per frame while the camera zoomed
 }
+/* v83: the crisp zoomed map cache is painted in horizontal strips over several frames (one full repaint was a ~50 ms hitch) */
+const CSZ = { active: false, y: 0, strips: 8, key: '' };
+function csZoomStart(k) { CSZ.active = k !== 'intro'; CSZ.y = 0; }
+function csWarmCaches() {   // allocate the spare map canvases once, up front, so the first cutscene doesn't pay for it
+  for (const c of [cacheZ, cacheB]) if (c.cv.width < 8) { c.cv.width = 4096; c.cv.height = 2574; }
+}
+let CS_TICK = 0;
+function csZoomStep() {
+  CS_TICK++; if (CS_TICK % 2 === 1) return;   // v83: zoom-cache strips and pan-cache strips take turns, one per frame
+  if (!CSZ.active || !CS.on) return;
+  const c = cacheZ, zs = CS.base * CS.T.zoom, ckey = 'A' + sceneVer;
+  if (CSZ.y === 0) {
+    const s0 = V.s, ox0 = V.ox, oy0 = V.oy, cx = CS.e ? CS.e.x : camX, cy = CS.e ? CS.e.y : camY;
+    V.s = zs; V.ox = Math.round(V.W / 2 - cx * zs); V.oy = Math.round(V.H / 2 - cy * zs);
+    const mx = Math.max(0, Math.min(Math.round(V.W * 0.6), Math.floor((4096 - V.W) / 2))), my = Math.max(0, Math.min(Math.round(V.H * 0.6), Math.floor((4096 - V.H) / 2)));
+    const cw = V.W + mx * 2, ch = V.H + my * 2;
+    if (c.cv.width !== cw || c.cv.height !== ch) { c.cv.width = cw; c.cv.height = ch; }
+    c.ctx.setTransform(1, 0, 0, 1, 0, 0); c.ctx.clearRect(0, 0, cw, ch);
+    c.key = ''; c.ox = V.ox; c.oy = V.oy; c.s = V.s; c.mx = mx; c.my = my; CSZ.key = ckey; CSZ.snap = { s: V.s, ox: V.ox + mx, oy: V.oy + my }; CSZ.cw = cw; CSZ.ch = ch;
+    V.s = s0; V.ox = ox0; V.oy = oy0;
+  }
+  const h = Math.ceil(CSZ.ch / CSZ.strips), y0 = CSZ.y * h, y1 = Math.min(CSZ.ch, y0 + h);
+  c.ctx.save(); c.ctx.setTransform(1, 0, 0, 1, 0, 0); c.ctx.beginPath(); c.ctx.rect(0, y0 - 1, CSZ.cw, y1 - y0 + 2); c.ctx.clip();
+  arPaint(c.ctx, CSZ.snap, CSZ.cw, CSZ.ch); c.ctx.restore();
+  CSZ.y++;
+  if (CSZ.y >= CSZ.strips) { CSZ.active = false; c.key = CSZ.key; }
+}
+/* v83: the camera pan can carry the view past the cached map's margin; repainting the cache then was a ~50 ms hitch.
+   Instead a spare cache is painted in strips ahead of time, centred on where the camera is heading, and swapped in when ready. */
+const CSP = { active: false, y: 0, strips: 6, key: '' };
+function csMargin(c, r) {   // smallest distance (screen px) between the view edge and the cached area edge
+  if (!c.key || !c.s) return -1e9; const dx = V.ox - (c.ox + c.mx) * r, dy = V.oy - (c.oy + c.my) * r;
+  return Math.min(-dx, -dy, dx + c.cv.width * r - V.W, dy + c.cv.height * r - V.H);
+}
+function csPanBegin(ox, oy, s, ckey) {
+  const c = cacheB;
+  const mx = Math.max(0, Math.min(Math.round(V.W * 0.6), Math.floor((4096 - V.W) / 2))), my = Math.max(0, Math.min(Math.round(V.H * 0.6), Math.floor((4096 - V.H) / 2)));
+  const cw = V.W + mx * 2, ch = V.H + my * 2;
+  if (c.cv.width !== cw || c.cv.height !== ch) { c.cv.width = cw; c.cv.height = ch; }
+  c.ctx.setTransform(1, 0, 0, 1, 0, 0); c.ctx.clearRect(0, 0, cw, ch);
+  c.key = ''; c.ox = ox; c.oy = oy; c.s = s; c.mx = mx; c.my = my; CSP.key = ckey; CSP.snap = { s, ox: ox + mx, oy: oy + my }; CSP.cw = cw; CSP.ch = ch; CSP.y = 0; CSP.active = true;
+}
+function csPanSwap() {   // cacheB -> cacheA
+  const c = cacheB; if (c.key !== 'A' + sceneVer) return false;
+  const t = cacheA.cv; cacheA.cv = c.cv; c.cv = t; const tc = cacheA.ctx; cacheA.ctx = c.ctx; c.ctx = tc;
+  cacheA.key = c.key; cacheA.ox = c.ox; cacheA.oy = c.oy; cacheA.s = c.s; cacheA.mx = c.mx; cacheA.my = c.my; c.key = ''; return true;
+}
+function csPanStep() {
+  if (CS_TICK % 2 === 0) return;
+  if (!CS.on || CS.k === 'intro') { CSP.active = false; return; }
+  const ckey = 'A' + sceneVer, T = CS.T, e = CS.e;
+  if (!CSP.active && !CSP.started && e) {   // glide in: prepare the map around the boss, at the current scale, from the first frame
+    CSP.started = true; csPanBegin(Math.round(V.W / 2 - e.x * V.s), Math.round(V.H / 2 - e.y * V.s), V.s, ckey);
+  } else if (!CSP.active && CS.t >= T.ret && !CSP.back) {   // return: prepare the map around the player
+    CSP.back = true; const pos = shooterPos(); csPanBegin(Math.round(V.W / 2 - pos.x * CS.base), Math.round(V.H / 2 - pos.y * CS.base), CS.base, ckey);
+  }
+  if (CSP.active) {
+    const c = cacheB, h = Math.ceil(CSP.ch / CSP.strips), y0 = CSP.y * h, y1 = Math.min(CSP.ch, y0 + h);
+    c.ctx.save(); c.ctx.setTransform(1, 0, 0, 1, 0, 0); c.ctx.beginPath(); c.ctx.rect(0, y0 - 1, CSP.cw, y1 - y0 + 2); c.ctx.clip();
+    arPaint(c.ctx, CSP.snap, CSP.cw, CSP.ch); c.ctx.restore();
+    CSP.y++;
+    if (CSP.y >= CSP.strips) { CSP.active = false; c.key = CSP.key; CSP.warm = true; }
+  }
+  if (CSP.warm) { CSP.warm = false; ctx0Warm(cacheB); }   // upload the new texture to the GPU now, a frame before it is shown
+  // swap as soon as the spare is ready and covers the view at least as well as the current cache
+  if (!CSP.active && cacheB.key === ckey && csMargin(cacheB, V.s / cacheB.s) > 0 && csMargin(cacheB, V.s / cacheB.s) >= csMargin(cacheA, V.s / cacheA.s)) csPanSwap();
+}
+function ctx0Warm(c) { const x = mainCtx; x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 0.004; x.drawImage(c.cv, 0, 0); x.restore(); x.globalAlpha = 1; }
+function csPanReset() { CSP.active = false; CSP.started = false; CSP.back = false; cacheB.key = ''; }
 function csMap(ctx, ckey) {
   const zs = CS.base * CS.T.zoom;
   if (CS.k === 'intro') { if (cacheA.key === ckey && cacheA.s >= V.s && csBlitScaled(cacheA, ctx)) return; ensureCache(cacheA, null, ckey, arPaint); blitCache(cacheA, ctx); return; }
-  if (V.s === zs) { ensureCache(cacheZ, null, ckey, arPaint); blitCache(cacheZ, ctx); return; }
-  if (cacheZ.key === ckey && cacheZ.s === zs && csBlitScaled(cacheZ, ctx)) return;
+  if (V.s === zs) { if (cacheZ.key === ckey && cacheZ.s === zs) { blitCache(cacheZ, ctx); return; } if (csBlitScaled(cacheA, ctx)) return; ensureCache(cacheA, null, ckey, arPaint); blitCache(cacheA, ctx); return; }   // v83: crisp cache not ready yet -> keep the scaled normal cache, never repaint mid-cutscene
+  // v83: never scale the big zoom cache (about 50 ms per blit); the glide scales the smaller normal cache   // v83: on the way back scale the smaller normal cache instead (scaling the big zoom cache cost ~50 ms)
   if (cacheA.key === ckey && csBlitScaled(cacheA, ctx)) return;
+  if (cacheB.key === ckey && csBlitScaled(cacheB, ctx)) return;
   ensureCache(cacheA, null, ckey, arPaint); blitCache(cacheA, ctx);
 }
 /* spaced capitals, centred on x */
@@ -6956,24 +7059,53 @@ function twSfx(k) {
   }
 }
 
-/* v82: wave event sound cues, all synthesized here (no samples) */
+/* v83 (Chase): event cinematic sound effects, all synthesized here (no samples, no chimes or bells).
+   Each cue is louder and fuller than the v82 cue and timed to its intro. */
+let EV_BUS = null;
+function evBus() {
+  if (EV_BUS) return EV_BUS; const g = AC.createGain(); g.gain.value = 1.35; const c = AC.createDynamicsCompressor();
+  c.threshold.value = -10; c.knee.value = 6; c.ratio.value = 4; c.attack.value = 0.003; c.release.value = 0.2; g.connect(c); c.connect(SFXB || MASTER); return (EV_BUS = g);
+}
+function evSwell(dest, t0, dur, atk, f0, f1, g, type, q) {   // noise that swells in and fades out (wind, rumble bed)
+  const s = AC.createBufferSource(); s.buffer = NOISE; s.loop = true; const fl = AC.createBiquadFilter(); fl.type = type || 'bandpass'; fl.frequency.setValueAtTime(f0, t0); fl.frequency.exponentialRampToValueAtTime(f1, t0 + dur); fl.Q.value = q || 0.8;
+  const a = AC.createGain(); a.gain.setValueAtTime(0.0001, t0); a.gain.exponentialRampToValueAtTime(g, t0 + atk); a.gain.setValueAtTime(g, t0 + dur * 0.6); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  s.connect(fl); fl.connect(a); a.connect(dest); s.start(t0, Math.random() * 0.5); s.stop(t0 + dur + 0.05);
+}
+function evTone(dest, t0, dur, atk, type, f0, f1, g, lp) {   // tone with a controllable attack
+  const o = AC.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t0); if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+  const a = AC.createGain(); a.gain.setValueAtTime(0.0001, t0); a.gain.exponentialRampToValueAtTime(g, t0 + atk); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  let n = o; if (lp) { const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(lp, t0); f.frequency.exponentialRampToValueAtTime(Math.max(60, lp * 0.4), t0 + dur); o.connect(f); n = f; }
+  n.connect(a); a.connect(dest); o.start(t0); o.stop(t0 + dur + 0.03);
+}
 function evSfx(k, extra) {
-  if (!AC || !SAVE.sound || AC.state !== 'running') return; const t = AC.currentTime + 0.02, o = SFXB || MASTER;
+  if (!AC || !SAVE.sound) return;
+  if (AC.state !== 'running') { try { AC.resume(); } catch (e) {} if (AC.state !== 'running') { setTimeout(() => { if (AC.state === 'running') evSfx(k, extra); }, 250); return; } }
+  const t = AC.currentTime + 0.02, o = evBus();
   try {
-    if (k === 'rage') {   // growl: low saw with a fast tremolo, a breathy noise bed and two heartbeat thumps
-      const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; const am = AC.createGain(); am.gain.value = 0.7; lp.connect(am); am.connect(o);
-      const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = 19; lg.gain.value = 0.3; lfo.connect(lg); lg.connect(am.gain); lfo.start(t); lfo.stop(t + 1.1);
-      twO(lp, t, 1.0, 'sawtooth', 68, 38, 0.2); twO(lp, t + 0.02, 1.0, 'sawtooth', 102, 57, 0.08);
-      twN(o, t, 0.9, 180, 1.2, 0.12, 'bandpass', 90); twO(o, t + 0.02, 0.16, 'sine', 78, 40, 0.28); twO(o, t + 0.3, 0.2, 'sine', 70, 36, 0.3);
-    } else if (k === 'storm') {   // rumble and wind swell
-      twN(o, t, 2.0, 140, 0.7, 0.26, 'lowpass', 260); twO(o, t, 1.8, 'sine', 46, 38, 0.16);
-      twN(o, t + 0.3, 1.8, 420, 1.1, 0.1, 'bandpass', 1100); twN(o, t + 0.9, 1.1, 700, 0.9, 0.06, 'bandpass', 300);
-    } else if (k === 'dark') {   // fizz on every station, then a power-down whine and a thunk
-      for (const a of (extra || [])) { twN(o, t + a, 0.07, 6200, 3, 0.07, 'highpass'); twN(o, t + a + 0.03, 0.05, 3000, 6, 0.04); }
-      twO(o, t + 0.1, 1.3, 'sawtooth', 920, 42, 0.09, 1300); twO(o, t + 0.1, 1.3, 'sine', 460, 30, 0.1); twO(o, t + 1.4, 0.3, 'sine', 62, 34, 0.3); twN(o, t + 1.4, 0.18, 300, 0.8, 0.14, 'lowpass');
-    } else if (k === 'lights') {   // power returns: flickering clicks and a rising hum
-      for (let i = 0; i < 5; i++) twN(o, t + i * 0.08 + Math.random() * 0.03, 0.025, 2500, 3, 0.06);
-      twO(o, t + 0.05, 0.5, 'sawtooth', 70, 520, 0.05, 900); twO(o, t + 0.5, 0.15, 'sine', 640, 600, 0.03);
+    if (k === 'rage') {   // deep impact as the banner slams in, rising growl, then heartbeat thumps matching the red throb
+      twN(o, t, 0.05, 1800, 0.7, 0.5, 'bandpass', 500);                       // slam crack
+      twO(o, t, 0.55, 'sine', 150, 42, 0.95); twO(o, t, 0.4, 'triangle', 300, 70, 0.35, 900);   // deep impact body
+      twN(o, t, 0.5, 260, 0.6, 0.4, 'lowpass', 90);
+      // rising growl: sawtooth pair climbing in pitch, gritty but not a low buzz
+      evTone(o, t + 0.12, 1.25, 0.45, 'sawtooth', 72, 165, 0.26, 1100); evTone(o, t + 0.14, 1.2, 0.45, 'sawtooth', 109, 246, 0.13, 1400);
+      evSwell(o, t + 0.1, 1.3, 0.5, 500, 1300, 0.16, 'bandpass', 1.4);
+      // heartbeat: lub-dub, three beats at the vignette's 0.62 s rhythm
+      for (let i = 0; i < 3; i++) { const b = t + 0.05 + i * 0.62, v = 1 - i * 0.22;
+        twO(o, b, 0.17, 'sine', 82, 46, 0.8 * v); twN(o, b, 0.05, 220, 0.8, 0.18 * v, 'lowpass');
+        twO(o, b + 0.2, 0.15, 'sine', 74, 42, 0.6 * v); twN(o, b + 0.2, 0.05, 200, 0.8, 0.14 * v, 'lowpass'); }
+    } else if (k === 'storm') {   // thunder crack, rolling rumble, wind swelling as the ring draws in (1.4 s)
+      twN(o, t, 0.07, 2600, 0.5, 0.75, 'bandpass', 700); twN(o, t + 0.03, 0.22, 1100, 0.6, 0.55, 'bandpass', 300);   // crack
+      twO(o, t, 0.35, 'sine', 120, 48, 0.55);
+      for (let i = 0; i < 7; i++) { const r = t + 0.12 + i * 0.2 + Math.random() * 0.06; twN(o, r, 0.42, 150 + Math.random() * 120, 0.6, 0.42 * (1 - i * 0.1), 'lowpass', 70); twO(o, r, 0.38, 'sine', 62, 44, 0.22 * (1 - i * 0.1)); }   // rolling rumble
+      evSwell(o, t, 2.1, 1.1, 380, 1150, 0.34, 'bandpass', 0.9); evSwell(o, t + 0.2, 1.9, 0.9, 1400, 2600, 0.1, 'bandpass', 1.6);   // wind swell
+    } else if (k === 'dark') {   // spark/fizz per station, power-down whine falling in pitch, final clunk as it goes dark
+      for (const a of (extra || [])) { const s = t + a; twN(o, s, 0.09, 6500, 2.5, 0.3, 'highpass'); twN(o, s + 0.02, 0.05, 3200, 4, 0.2); twO(o, s, 0.04, 'square', 2400, 900, 0.06, 5000); }
+      evTone(o, t + 0.08, 1.3, 0.06, 'sawtooth', 1250, 48, 0.2, 2400); evTone(o, t + 0.08, 1.3, 0.06, 'triangle', 630, 30, 0.26);   // whine dropping
+      const c = t + 1.38; twO(o, c, 0.28, 'sine', 95, 38, 0.95); twN(o, c, 0.12, 420, 0.7, 0.6, 'lowpass', 140); twN(o, c, 0.03, 2400, 1, 0.35, 'bandpass'); twO(o, c, 0.09, 'triangle', 210, 90, 0.3, 700);   // clunk
+    } else if (k === 'lights') {   // power returns: relay clicks, flicker, rising hum settling
+      for (let i = 0; i < 5; i++) { const s = t + i * 0.09 + Math.random() * 0.03; twN(o, s, 0.03, 2600, 2, 0.22); twO(o, s, 0.03, 'square', 1800, 700, 0.05, 4000); }
+      evTone(o, t + 0.05, 0.75, 0.35, 'sawtooth', 70, 330, 0.24, 700); evTone(o, t + 0.05, 0.75, 0.35, 'sine', 140, 660, 0.2);
+      twO(o, t + 0.72, 0.3, 'triangle', 660, 640, 0.12, 1800); twN(o, t + 0.5, 0.4, 900, 0.7, 0.08, 'bandpass');
     }
   } catch (e) {}
 }
@@ -7050,8 +7182,8 @@ function loop(ms) {
   requestAnimationFrame(loop);
   const t = ms / 1000, dt = Math.min(0.05, t - lastT || 0.016); lastT = t;
   const c0 = performance.now();
-  guard('frame', frame, dt); guard('hud', hudUpdate); guard('render', renderGame, t); if ((++musTick & 15) === 0) guard('music', musicTick);
-  const c = performance.now() - c0; GS.cpu.push(c); if (GS.cpu.length > 300) GS.cpu.shift();
+  if (!window.__warmed && typeof csWarmCaches === 'function') { window.__warmed = 1; csWarmCaches(); }
+  guard('frame', frame, dt); guard('hud', hudUpdate); guard('cszoom', csZoomStep); guard('cspan', csPanStep); guard('render', renderGame, t); if ((++musTick & 15) === 0) guard('music', musicTick);
 }
 /* ---------- input ---------- */
 addEventListener('keydown', (e) => {
@@ -7081,7 +7213,7 @@ function init() {
   showMenu('start');
   requestAnimationFrame(loop);
 }
-window.Game = { EVT, evGeom, evBlackout, speedDR, spinMulOf, buyTower, sellTower, buyTowerTier, twActivate, twDef, twCost, twWhy, twOffer, twState, get TW_BTN() { return TW_BTN; }, TWR, get TWBUS() { return TWBUS; },
+window.Game = { get evLay_() { return evLay; }, get AC_() { return AC; }, get LIMITER_() { return LIMITER; }, EVT, evGeom, evBlackout, speedDR, spinMulOf, buyTower, sellTower, buyTowerTier, twActivate, twDef, twCost, twWhy, twOffer, twState, get TW_BTN() { return TW_BTN; }, TWR, get TWBUS() { return TWBUS; },
   get music() { return MUS; }, musicLevel, sfxLevel, get sfxBus() { return SFXB; },
   get GS() { return GS; }, P, M, V, SAVE, WG, get EN() { return EN; }, get BUL() { return BUL; }, get TOWERS() { return TOWERS; }, get ST() { return GS_ST; }, joy, keysDown,
   startRun, startWave, mkEnemy, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
@@ -7221,7 +7353,8 @@ if (TEMP_TEST_MODE) (function tempTestInit() {
   const bar = document.createElement('div'); bar.id = 'ttBar';
   bar.innerHTML = `<div class="r"><span class="lbl">WAVE</span><input id="ttIn" type="number" min="1" inputmode="numeric" placeholder="#"><button data-go="in">Go</button></div>
     <div class="r"><button data-rel="-1">-1</button><button data-rel="1">+1</button><button data-w="5">W5 Boss</button><button data-w="15">W15 Boss</button></div>
-    <div class="r"><button data-w="20">W20 Sov</button><button data-w="40">W40 Sov</button><button data-sh="1">+500k</button></div>`;
+    <div class="r"><button data-w="20">W20 Sov</button><button data-w="40">W40 Sov</button><button data-sh="1">+500k</button></div></div>
+    <div class="r"><span class="lbl">EVENT</span><button data-ev="8">Rage</button><button data-ev="23">Storm</button><button data-ev="38">Blackout</button></div>`;
   app.appendChild(btn); app.appendChild(bar);
   for (const el of [btn, bar]) for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'click'])
     el.addEventListener(ev, (e) => { e.stopPropagation(); if (el === btn && ev === 'pointerdown') e.preventDefault(); });
@@ -7234,6 +7367,7 @@ if (TEMP_TEST_MODE) (function tempTestInit() {
     else if (t.dataset.rel) jump(Math.max(1, (GS.wave || 0) + (+t.dataset.rel)));
     else if (t.dataset.w) jump(+t.dataset.w);
     else if (t.dataset.sh) { GS.shards += TEST_SHARDS; }
+    else if (t.dataset.ev) { jump(+t.dataset.ev); bar.classList.remove('on'); }
   });
   inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { jump(inp.value); inp.blur(); } });
   inp.addEventListener('keyup', (e) => e.stopPropagation());
