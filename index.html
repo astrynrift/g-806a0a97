@@ -4709,7 +4709,10 @@ function twDrawHead(ctx, side, d, t, on) {
 }
 
 const EV_OUT = 1.6;   // v87: lights-return length (s)
-const EV_STORM_END_K = 0.78;
+const EV_STORM_END_K = 0.60;   // v91 (Chase): tighter again: 60% of the original final radius (was 78% in v89), floor ~190
+const EV_STORM_CLOSE = 20;   // v91: the ring closes over 20 s (was 15), so the +5 s storm still closes smoothly
+const EV_STORM_OUT = 2.2;    // v91: exit fade length (s)
+const EV_RAGE_OUT = 1.8;     // v91: Rage outro fade length (s)
 const EV_LIGHT_R = 282;   // v83 (Chase): player light radius +20% (was 235)
 /* ---------- v82 (Chase): wave events. One every 15 waves from wave 8, cycling Rage -> Storm -> Blackout.
    Rage: 15 s, enemies glow harder, +15% speed and damage. Storm: a Fortnite-style circle closes 15 s then holds 5 s, 10% max HP/s outside.
@@ -4717,19 +4720,21 @@ const EV_LIGHT_R = 282;   // v83 (Chase): player light radius +20% (was 235)
 const EV_NAMES = ['rage', 'storm', 'dark'], EV_FIRST = 8, EV_EVERY = 15;
 const EV_INFO = {
   rage: { title: 'Rage', sub: 'Enemies are 15% faster and hit 15% harder', col: '#ff3b4e', delay: 2, lead: 2.45, dur: 17.45, tag: 'RAGE' },   // v89: lead = the cinematic build-up; the 15 s effect starts at the reveal
-  storm: { title: 'Storm Incoming', sub: 'Stay inside the circle', col: '#a78bff', delay: 2, lead: 2.4, dur: 22.4, tag: 'STORM' },
+  storm: { title: 'Storm Incoming', sub: 'Stay inside the circle', col: '#a78bff', delay: 2, lead: 2.4, dur: 27.4, tag: 'STORM' },   // v91: +5 s (20 s closing + 5 s hold after the strike)
   dark: { title: 'Power Outage', sub: 'Every station is offline this wave', col: '#7fd6ff', delay: 0.5, dur: 1e9, tag: 'BLACKOUT' },
 };
-const EVT = { id: null, wave: 0, wt: 0, on: false, t: 0, intro: 99, storm: null, tick: 0, out: 0, offAt: [] };
+const EVT = { id: null, wave: 0, wt: 0, on: false, t: 0, intro: 99, storm: null, tick: 0, out: 0, sout: 0, soutStorm: null, rout: 0, routGlow: 0, offAt: [] };
 function evFor(w) { return w >= EV_FIRST && (w - EV_FIRST) % EV_EVERY === 0 ? EV_NAMES[((w - EV_FIRST) / EV_EVERY) % 3] : null; }
 const evRage = () => EVT.on && EVT.id === 'rage', evStorm = () => EVT.on && EVT.id === 'storm', evBlackout = () => EVT.on && EVT.id === 'dark';
 const evRageLive = () => evRage() && EVT.t >= EV_INFO.rage.lead;   // v89: Rage's +15% starts at the surge, not during the build-up
 const evSpdMul = () => evRageLive() ? 1.15 : 1, evDmgMul = () => evRageLive() ? 1.15 : 1;
 function evTag() { if (!EVT.on) return ''; const I = EV_INFO[EVT.id]; return '  ·  ' + I.tag + (EVT.id === 'dark' ? '' : ' ' + Math.max(0, Math.ceil(I.dur - Math.max(EVT.t, I.lead || 0))) + 's'); }
 function evOnWaveStart(w) {
-  EVT.id = evFor(w); EVT.wave = w; EVT.wt = 0; EVT.on = false; EVT.t = 0; EVT.intro = 99; EVT.storm = null; EVT.tick = 0; EVT.out = 0; EVT.done = false;
+  EVT.id = evFor(w); EVT.wave = w; EVT.wt = 0; EVT.on = false; EVT.t = 0; EVT.intro = 99; EVT.storm = null; EVT.tick = 0; EVT.out = 0; EVT.sout = 0; EVT.soutStorm = null; EVT.rout = 0; EVT.done = false;
 }
 function evOnWaveEnd() {
+  if (EVT.on && EVT.id === 'storm') evStormLeave();
+  if (EVT.on && EVT.id === 'rage') evRageLeave();   // v91: Rage cools down with a fade instead of cutting off   // v91: the wave ending early also lets the storm fade out
   if (EVT.on && EVT.id === 'dark') { EVT.out = EV_OUT; evSfx('lights'); }   // lights come back with a flicker
   EVT.on = false; EVT.id = null; EVT.storm = null;
 }
@@ -4746,20 +4751,28 @@ function evBegin() {
   if (EVT.id === 'dark') { if (GS.active) closeStation('away'); EVT.offAt = GS_ST.map((s, i) => 0.25 + i * (0.9 / Math.max(1, GS_ST.length - 1)));; }   // v87: stations go dark one by one across 0.25-1.15 s
   evBanner(I); evSfx(EVT.id, EVT.offAt);
 }
-function evEnd() { EVT.on = false; if (EVT.id === 'storm') EVT.storm = null; }
+function evRageLeave() {   // v91: remember the Rage glow strength and fade it and the red edge tint out, with the cool-down sound
+  EVT.routGlow = evRageGlowA(); EVT.rout = EV_RAGE_OUT; evSfx('rageout');
+}
+function evStormLeave() {   // v91: keep the ring and its tint alive for the exit fade, and play the receding sound
+  if (!EVT.storm) return; EVT.soutStorm = Object.assign({}, EVT.storm); EVT.sout = EV_STORM_OUT; evSfx('stormout');
+}
+function evEnd() { EVT.on = false; if (EVT.id === 'storm') evStormLeave(); if (EVT.id === 'rage') evRageLeave(); if (EVT.id === 'storm') EVT.storm = null; }
 function evUpdate(dt) {
   if (EVT.out > 0) EVT.out -= dt;
+  if (EVT.rout > 0) { EVT.rout -= dt; if (EVT.rout < 0) EVT.rout = 0; }
+  if (EVT.sout > 0) { EVT.sout -= dt; if (EVT.sout <= 0) { EVT.sout = 0; EVT.soutStorm = null; } }
   if (EVT.intro < 90) EVT.intro += dt;
   if (!EVT.id) return;
   if (GS.phase !== 'wave') { if (EVT.on) evOnWaveEnd(); else EVT.id = null; return; }
   if (!EVT.on) { if (EVT.done) return; EVT.wt += dt; if (EVT.wt >= EV_INFO[EVT.id].delay) evBegin(); return; }
   EVT.t += dt; const I = EV_INFO[EVT.id];
   if (EVT.id === 'storm') {
-    const g = evGeom(), k = Math.max(0, Math.min(1, (EVT.t - EV_INFO.storm.lead) / 15)); EVT.storm.R = g.R0 + (g.R1 - g.R0) * k;
+    const g = evGeom(), k = Math.max(0, Math.min(1, (EVT.t - EV_INFO.storm.lead) / EV_STORM_CLOSE)); EVT.storm.R = g.R0 + (g.R1 - g.R0) * k;
     EVT.tick -= dt;
     if (EVT.tick <= 0) { EVT.tick += 0.5; if (EVT.t >= EV_INFO.storm.lead && !GS.deck && Math.hypot(P.x - g.cx, P.y - g.cy) > EVT.storm.R) playerHit(GS.stats.maxHp * 0.05, null, true); }
   }
-  if (EVT.t >= I.dur) { EVT.on = false; EVT.done = true; EVT.storm = null; }
+  if (EVT.t >= I.dur) { if (EVT.id === 'storm') evStormLeave(); if (EVT.id === 'rage') evRageLeave(); EVT.on = false; EVT.done = true; EVT.storm = null; }
 }
 function evBanner(I) {
   const el = document.getElementById('evBan'); if (!el) return; el.style.setProperty('--c', I.col);
@@ -4831,17 +4844,19 @@ function evFade(x, y) { let t = Math.hypot(x - P.x, y - P.y) / EV_FR; if (t > 1)
 const evMasked = () => (EVT.id === 'dark' && GS.phase === 'wave') || EVT.out > 0;   // the whole Blackout (even at 0 darkness) uses one render path, so nothing pops when the dark changes
 function drawEventsWorld(ctx, t, full) {
   if (EVT.dbg & 4) return;   // under the glow layer: storm tint and blackout darkness
-  if (EVT.storm && EVT.t >= EV_S_STRIKE) {
-    const st = EVT.storm, s = V.s, cx = sx(st.cx), cy = sy(st.cy), R = st.R * s, ST = EVT.t - EV_S_STRIKE, draw = Math.min(1, ST / 1.4);   // v89: the ring appears with the lightning strike
+  const stormOut = !EVT.storm && EVT.sout > 0 && EVT.soutStorm;
+  if ((EVT.storm && EVT.t >= EV_S_STRIKE) || stormOut) {
+    const st = EVT.storm || EVT.soutStorm, s = V.s, cx = sx(st.cx), cy = sy(st.cy), R = st.R * s, ST = EVT.t - EV_S_STRIKE, draw = Math.min(1, ST / 1.4);   // v89: the ring appears with the lightning strike
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const a = 0.2 + 0.04 * Math.sin(t * 1.6) + (ST < 1.4 ? 0.1 * (1 - draw) : 0);
+    const fade = stormOut ? evSS(0, 1, EVT.sout / EV_STORM_OUT) : 1;   // v91: smooth fade of the tint and the ring as the storm leaves
+    const a = (0.2 + 0.04 * Math.sin(t * 1.6) + (ST < 1.4 ? 0.1 * (1 - draw) : 0)) * fade;
     const reach = Math.hypot(Math.max(cx, V.W - cx), Math.max(cy, V.H - cy)) + 8;
     if (reach > R) { const lw = reach - R + 2; ctx.beginPath(); ctx.arc(cx, cy, R + lw / 2, 0, TAU); ctx.strokeStyle = 'rgba(96,58,200,' + a * Math.min(1, ST / 0.8) + ')'; ctx.lineWidth = lw; ctx.stroke(); }
     // edge: a faint wide band plus a crisp animated line (the ring draws itself in at the start)
     const end = -Math.PI / 2 + TAU * (1 - Math.pow(1 - draw, 3));
-    ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(cx, cy, R, -Math.PI / 2, end); ctx.strokeStyle = 'rgba(160,130,255,0.22)'; ctx.lineWidth = 9 * s; ctx.stroke();
-    ctx.setLineDash([26 * s, 14 * s]); ctx.lineDashOffset = -t * 40 * s; ctx.strokeStyle = 'rgba(214,200,255,0.95)'; ctx.lineWidth = 2.4 * s; ctx.stroke(); ctx.setLineDash([]);
-    if (draw >= 1) { ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.strokeStyle = 'rgba(190,170,255,0.5)'; ctx.lineWidth = 1.2 * s; ctx.stroke(); }
+    ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(cx, cy, R, -Math.PI / 2, end); ctx.strokeStyle = 'rgba(160,130,255,' + 0.22 * fade + ')'; ctx.lineWidth = 9 * s; ctx.stroke();
+    ctx.setLineDash([26 * s, 14 * s]); ctx.lineDashOffset = -t * 40 * s; ctx.strokeStyle = 'rgba(214,200,255,' + 0.95 * fade + ')'; ctx.lineWidth = 2.4 * s; ctx.stroke(); ctx.setLineDash([]);
+    if (draw >= 1) { ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.strokeStyle = 'rgba(190,170,255,' + 0.5 * fade + ')'; ctx.lineWidth = 1.2 * s; ctx.stroke(); }
     ctx.restore();
   }
   const da = evDarkAlpha();
@@ -4854,7 +4869,8 @@ function drawEventsWorld(ctx, t, full) {
   }
 }
 function evRageGlowA() {   // v89: how strongly Rage lights the enemies' glow (0 = off): a slow smoulder through the build-up, the full flare at the surge; drawn into the half-res glow layer, so it costs next to nothing
-  if (!evRage() || EVT.dbg & 1) return 0; const T = EVT.t, S = EV_R_SURGE, k = T < S ? 0.55 * evSS(0.4, 2.3, T) * (1 - evSS(2.3, 2.43, T) * 0.7) : 1, flare = T < S ? 1 : 1 + Math.max(0, 1 - (T - S) / 1.2) * 0.9;
+  if (!evRage()) { if (EVT.rout > 0 && !(EVT.dbg & 1)) { const q = Math.round(EVT.routGlow * evSS(0, 1, EVT.rout / EV_RAGE_OUT) * 64) / 64; return q; } return 0; }   // v91: the outro fades the Rage flare out (quantised like the baked sprite)
+  if (EVT.dbg & 1) return 0; const T = EVT.t, S = EV_R_SURGE, k = T < S ? 0.55 * evSS(0.4, 2.3, T) * (1 - evSS(2.3, 2.43, T) * 0.7) : 1, flare = T < S ? 1 : 1 + Math.max(0, 1 - (T - S) / 1.2) * 0.9;
   return Math.min(0.62, 0.36 * k * flare);
 }
 let evFlashEl = null, evFlashA = -1, evFlashC = '';
@@ -4897,6 +4913,13 @@ function evRageIntro(ctx, T, t) {
       ctx.globalAlpha = A * (1 - q) * (1 - q); ctx.strokeStyle = col; ctx.lineWidth = w * (1 - q * 0.7) * s; ctx.beginPath(); ctx.arc(X, Y, (16 + 760 * k) * s, 0, TAU); ctx.stroke(); } }
   return vg;
 }
+let evBanEl = null;
+function evBanBox() {   // the title banner's box in canvas pixels (with a small margin)
+  if (!evBanEl) evBanEl = document.getElementById('evBan'); if (!evBanEl) return null;
+  const r = evBanEl.getBoundingClientRect(), c = evBanEl.parentElement.getBoundingClientRect(); if (!r.width || !c.width) return null;
+  const kx = V.W / c.width, ky = V.H / c.height, m = 10 * kx;
+  return [(r.left - c.left) * kx - m, (r.top - c.top) * ky - m, r.width * kx + 2 * m, r.height * ky + 2 * m];
+}
 function evStormBolt() {   // the strike's jagged path, built once per event from fixed numbers (no per-frame randomness)
   if (EVT.bolt && EVT.bolt.id === EVT.wave) return EVT.bolt;
   const st = EVT.storm, N = 15, pts = [], br = [];
@@ -4927,8 +4950,9 @@ function evStormIntro(ctx, T) {
   // the strike
   if (T >= S && EVT.storm) { const u = T - S, b = evStormBolt(), X = b.ix, Y = b.iy;
     if (u < 0.55) { const inten = u < 0.06 ? u / 0.06 : u < 0.14 ? 0.35 : u < 0.22 ? 1 : Math.pow(1 - (u - 0.22) / 0.33, 1.4), path = (pp) => { ctx.beginPath(); pp.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); };
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, V.W, V.H); const bb = evBanBox(); if (bb) ctx.rect(bb[0], bb[1], bb[2], bb[3]); ctx.clip('evenodd');   // v91 (Chase): no lightning across the title banner; the strike in the world stays
       ctx.strokeStyle = '#6f9bff'; ctx.lineWidth = 11 * s; ctx.globalAlpha = 0.3 * inten; path(b.pts); ctx.lineWidth = 6 * s; ctx.globalAlpha = 0.5 * inten; ctx.strokeStyle = '#9fd0ff'; path(b.pts); for (const q of b.br) { ctx.lineWidth = 2.6 * s; path(q); }
-      ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = inten; ctx.lineWidth = 2.4 * s; path(b.pts); ctx.lineWidth = 1.2 * s; for (const q of b.br) path(q); ctx.globalCompositeOperation = 'lighter'; }
+      ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = inten; ctx.lineWidth = 2.4 * s; path(b.pts); ctx.lineWidth = 1.2 * s; for (const q of b.br) path(q); ctx.globalCompositeOperation = 'lighter'; ctx.restore(); }
     if (u < 0.34) evFl = ['#dbe8ff', 0.55 * Math.pow(1 - u / 0.34, 2)];
     for (const [d0, w, col, A] of [[0.04, 8, '#7fb0ff', 0.8], [0.12, 2.5, '#ffffff', 0.9]]) { const q = (u - d0) / 0.85; if (q < 0 || q > 1) continue; const k = evEO(q);
       ctx.globalAlpha = A * (1 - q) * (1 - q); ctx.strokeStyle = col; ctx.lineWidth = w * (1 - q * 0.7) * s; ctx.beginPath(); ctx.arc(X, Y, (14 + 820 * k) * s, 0, TAU); ctx.stroke(); } }
@@ -4942,6 +4966,8 @@ function drawEventsTop(ctx, t) {
   else if (EVT.id === 'rage' && EVT.on) vg = ['rage', 0.1 + 0.04 * Math.sin(t * 5)];
   if (EVT.id === 'storm' && EVT.on && EVT.t < EV_S_END + 0.1) vg = evStormIntro(ctx, EVT.t);
   else if (EVT.id === 'storm' && EVT.on) vg = ['storm', 0.12];
+  else if (EVT.rout > 0 && !(EVT.id === 'rage' && EVT.on)) vg = ['rage', 0.1 * evSS(0, 1, EVT.rout / EV_RAGE_OUT)];   // v91: the red edge tint cools off
+  else if (EVT.sout > 0 && EVT.soutStorm) vg = ['storm', 0.12 * evSS(0, 1, EVT.sout / EV_STORM_OUT)];
   if (EVT.id === 'dark' && EVT.on && EVT.t < EV_T_END + 0.1) {   // v87 cinematic: slim letterbox, a cold edge tint, and a spark + short spark-burst as each station dies
     const T = EVT.t, bar = evSS(0.3, 0.9, T) * (1 - evSS(3.0, EV_T_END, T));
     vg = ['dark', 0.26 * evSS(1.0, 2.3, T) * (1 - evSS(EV_T_BLOOM, EV_T_END + 0.05, T))];
@@ -7193,45 +7219,58 @@ function evSfx(k, extra) {
   if (AC.state !== 'running') { try { AC.resume(); } catch (e) {} if (AC.state !== 'running') { setTimeout(() => { if (AC.state === 'running') evSfx(k, extra); }, 250); return; } }
   const t = AC.currentTime + 0.02, o = evBus();
   try {
-    if (k === 'rage') {   // v89: 3.6 s cue on the intro clock (14e-events.js evRageIntro): four heartbeats that speed up and hit harder, a pressure riser and heat crackle underneath, a held breath, then the surge
+    if (k === 'rage') {   // v91 (Chase): cleaner, different Rage cue on the same intro clock: tight dry heartbeats that speed up, a metallic tension riser with sharp clicks, a held breath, then a hard surge with a tearing roar and settling beats
       const BE = [0.12, 0.92, 1.52, 1.98], S = 2.45;
-      BE.forEach((b0, i) => { const b = t + b0, v = 0.55 + 0.17 * i;   // lub-dub: a short sine thump with a soft body knock (not a sustained low tone)
-        twO(o, b, 0.17, 'sine', 84, 44, 0.85 * v); twN(o, b, 0.05, 230, 0.8, 0.22 * v, 'lowpass'); twO(o, b + 0.2, 0.15, 'sine', 74, 40, 0.6 * v); twN(o, b + 0.2, 0.05, 200, 0.8, 0.15 * v, 'lowpass');
-        twN(o, b + 0.01, 0.04, 1400, 0.7, 0.08 * v, 'bandpass', 500); });
-      // the pressure riser: a gritty rising sweep (filtered saw pair, bandpassed so it never settles into a low buzz) plus air that tightens, all cut dead at the held breath
-      const rs = AC.createOscillator(), rs2 = AC.createOscillator(), rf = AC.createBiquadFilter(), rg = AC.createGain();
-      rs.type = 'sawtooth'; rs2.type = 'square'; rf.type = 'bandpass'; rf.Q.value = 1.1; rf.frequency.setValueAtTime(420, t + 0.3); rf.frequency.exponentialRampToValueAtTime(2600, t + 2.35);
-      rs.frequency.setValueAtTime(150, t + 0.3); rs.frequency.exponentialRampToValueAtTime(760, t + 2.35); rs2.frequency.setValueAtTime(226, t + 0.3); rs2.frequency.exponentialRampToValueAtTime(1140, t + 2.35); rs2.detune.value = 18;
-      rg.gain.setValueAtTime(0.0001, t + 0.3); rg.gain.exponentialRampToValueAtTime(0.2, t + 2.2); rg.gain.setValueAtTime(0.2, t + 2.3); rg.gain.setValueAtTime(0.0001, t + 2.38);
-      rs.connect(rf); rs2.connect(rf); rf.connect(rg); rg.connect(o); rs.start(t + 0.3); rs2.start(t + 0.3); rs.stop(t + 2.4); rs2.stop(t + 2.4);
-      evSwell(o, t + 0.3, 2.08, 1.8, 500, 3400, 0.17, 'bandpass', 1.3);
-      for (let j = 0; j < 26; j++) { const c = t + 0.5 + j * 0.07 + Math.random() * 0.03, k2 = j / 26; twN(o, c, 0.012, 2200 + 3200 * Math.random(), 3, 0.05 + 0.12 * k2); }   // heat crackle, denser as it builds
+      BE.forEach((b0, i) => { const b = t + b0, v = 0.55 + 0.17 * i;   // lub-dub: tight sine thumps with a crisp mid knock, short so they never smear into mud
+        twO(o, b, 0.12, 'sine', 96, 52, 0.9 * v); twN(o, b, 0.03, 520, 1.4, 0.3 * v, 'bandpass'); twO(o, b + 0.19, 0.1, 'sine', 88, 48, 0.62 * v); twN(o, b + 0.19, 0.028, 460, 1.4, 0.2 * v, 'bandpass');
+        twN(o, b + 0.005, 0.025, 2400, 1.2, 0.07 * v, 'bandpass', 900); });
+      // tension riser: a bright metallic scrape (ring-modulated-ish inharmonic pair, highpassed) climbing in pitch, plus air, cut dead at the held breath
+      const rs = AC.createOscillator(), rs2 = AC.createOscillator(), rf = AC.createBiquadFilter(), rg = AC.createGain(), hp = AC.createBiquadFilter();
+      rs.type = 'sawtooth'; rs2.type = 'sawtooth'; rf.type = 'bandpass'; rf.Q.value = 2.2; rf.frequency.setValueAtTime(900, t + 0.3); rf.frequency.exponentialRampToValueAtTime(4200, t + 2.35);
+      rs.frequency.setValueAtTime(310, t + 0.3); rs.frequency.exponentialRampToValueAtTime(1240, t + 2.35); rs2.frequency.setValueAtTime(437, t + 0.3); rs2.frequency.exponentialRampToValueAtTime(1750, t + 2.35);
+      hp.type = 'highpass'; hp.frequency.value = 600;
+      rg.gain.setValueAtTime(0.0001, t + 0.3); rg.gain.exponentialRampToValueAtTime(0.13, t + 2.2); rg.gain.setValueAtTime(0.13, t + 2.3); rg.gain.setValueAtTime(0.0001, t + 2.38);
+      rs.connect(rf); rs2.connect(rf); rf.connect(hp); hp.connect(rg); rg.connect(o); rs.start(t + 0.3); rs2.start(t + 0.3); rs.stop(t + 2.4); rs2.stop(t + 2.4);
+      evSwell(o, t + 0.3, 2.08, 1.8, 1400, 4800, 0.09, 'bandpass', 2);
+      const gaps = [0.5, 0.86, 1.16, 1.42, 1.64, 1.82, 1.97, 2.09, 2.19, 2.27];   // sharp clicks speeding up toward the held breath
+      gaps.forEach((g0, j) => { const c = t + g0, v = 0.08 + 0.1 * j / gaps.length; twN(o, c, 0.012, 3200 + 200 * j, 5, v); twO(o, c, 0.02, 'square', 2600, 1500, v * 0.25, 6000); });
       // SURGE
       const u = t + S;
-      twN(o, u, 0.04, 2200, 0.6, 0.7, 'bandpass', 500); twN(o, u, 0.1, 5200, 1.5, 0.3, 'highpass');   // the slam crack
-      twO(o, u, 0.6, 'sine', 150, 36, 1.0); twO(o, u, 0.4, 'triangle', 320, 72, 0.35, 900); twN(o, u, 0.55, 280, 0.6, 0.55, 'lowpass', 80);
-      evSwell(o, u, 1.3, 0.12, 400, 3600, 0.3, 'bandpass', 0.8);   // the roar blowing out
-      evTone(o, u + 0.02, 0.9, 0.12, 'sawtooth', 110, 330, 0.2, 1500); evTone(o, u + 0.04, 0.9, 0.12, 'sawtooth', 165, 495, 0.1, 1800);   // a rising growl through the roar
-      for (const [d0, f, g] of [[0.05, 700, 0.14], [0.2, 1500, 0.1]]) twN(o, u + d0, 0.7, f, 0.9, g, 'bandpass', f * 3.2);   // the shockwave sweeping outward
-      for (const d0 of [0.7, 1.15]) { const b = u + d0; twO(o, b, 0.16, 'sine', 80, 44, 0.5); twO(o, b + 0.2, 0.14, 'sine', 72, 40, 0.35); }   // two settling heartbeats
-      for (let j = 0; j < 14; j++) twN(o, u + 0.25 + j * 0.07 + Math.random() * 0.03, 0.012, 2000 + Math.random() * 3000, 3, 0.1 * (1 - j / 16));   // embers
-    } else if (k === 'storm') {   // v89: 3.6 s cue on the intro clock (evStormIntro): distant rolling thunder, wind and static build, two soft sky flashes, the lightning strike at 2.4 s, then thunder rolling away
+      twN(o, u, 0.035, 2600, 0.8, 0.75, 'bandpass', 700); twN(o, u, 0.08, 6500, 1.6, 0.32, 'highpass');   // the slam crack, crisp
+      twO(o, u, 0.42, 'sine', 160, 44, 1.0); twO(o, u, 0.22, 'triangle', 420, 110, 0.3, 1400); twN(o, u, 0.3, 420, 1.0, 0.4, 'bandpass', 150);   // the impact, tight
+      // the roar: a rasping tearing noise, band swept up then down, with a gritty formant pair (no low buzz)
+      evSwell(o, u, 1.1, 0.08, 900, 4200, 0.26, 'bandpass', 1.4);
+      for (const [f0, f1, g] of [[640, 1500, 0.16], [980, 2300, 0.1]]) { const ro = AC.createOscillator(), rfm = AC.createBiquadFilter(), rgn = AC.createGain(); ro.type = 'sawtooth'; ro.frequency.setValueAtTime(f0, u + 0.02); ro.frequency.exponentialRampToValueAtTime(f1, u + 0.35); ro.frequency.exponentialRampToValueAtTime(f0 * 0.8, u + 0.9);
+        rfm.type = 'bandpass'; rfm.Q.value = 3; rfm.frequency.setValueAtTime(f0 * 2, u); rfm.frequency.exponentialRampToValueAtTime(f1 * 2, u + 0.4);
+        rgn.gain.setValueAtTime(0.0001, u + 0.02); rgn.gain.exponentialRampToValueAtTime(g, u + 0.12); rgn.gain.exponentialRampToValueAtTime(0.0001, u + 0.9); ro.connect(rfm); rfm.connect(rgn); rgn.connect(o); ro.start(u + 0.02); ro.stop(u + 0.95); }
+      for (const [d0, f, g] of [[0.04, 1100, 0.14], [0.16, 2200, 0.1]]) twN(o, u + d0, 0.5, f, 1.3, g, 'bandpass', f * 2.6);   // the shockwave sweeping outward
+      for (const d0 of [0.7, 1.15]) { const b = u + d0, v = d0 < 1 ? 0.55 : 0.42; twO(o, b, 0.12, 'sine', 92, 50, v); twN(o, b, 0.03, 500, 1.4, v * 0.3, 'bandpass'); twO(o, b + 0.19, 0.1, 'sine', 84, 46, v * 0.68); }   // two settling heartbeats
+      for (let j = 0; j < 9; j++) twN(o, u + 0.25 + j * 0.1 + Math.random() * 0.03, 0.01, 3000 + Math.random() * 3000, 4, 0.08 * (1 - j / 11));   // sparse embers
+    } else if (k === 'rageout') {   // v91: Rage cools down over ~1.8 s: three heartbeats slowing and softening, with a soft airy exhale
+      [[0.04, 0.5, 0.0], [0.5, 0.38, 0.2], [1.06, 0.26, 0.22]].forEach(([b0, v, d]) => { const b = t + b0;   // lub-dub, each further apart and quieter
+        twO(o, b, 0.13, 'sine', 92, 50, v); twN(o, b, 0.03, 480, 1.4, v * 0.26, 'bandpass'); twO(o, b + 0.19 + d * 0.2, 0.11, 'sine', 84, 46, v * 0.62); });
+      evSwell(o, t + 0.1, 1.65, 0.45, 3600, 1300, 0.12, 'bandpass', 1.2);   // soft exhale / steam hiss, falling
+    } else if (k === 'storm') {   // v91 (Chase): cleaner storm cue on the same intro clock: soft airy wind, three distinct distant rumbles, crisp static at the sky flashes, sparse sharp crackle, a dry strike at 2.4 s, then thunder rolling away
       const S = 2.4;
-      evSwell(o, t, 2.5, 1.9, 260, 1500, 0.3, 'bandpass', 0.9); evSwell(o, t + 0.5, 2.0, 1.4, 1500, 3200, 0.1, 'bandpass', 1.4);   // wind rising
-      [[0.2, 0.09], [0.95, 0.15], [1.6, 0.2]].forEach(([r0, g]) => { const r = t + r0; twN(o, r, 0.9, 120 + Math.random() * 60, 0.6, g, 'lowpass', 55); twO(o, r, 0.8, 'sine', 58, 40, g * 0.5);   // distant thunder, closer each time
-        for (let j = 0; j < 3; j++) twN(o, r + 0.15 + j * 0.22, 0.4, 160 + Math.random() * 80, 0.6, g * 0.7, 'lowpass', 60); });
-      for (const f of [0.95, 1.75]) { const c = t + f; twN(o, c, 0.08, 4500, 1.2, 0.16, 'highpass'); for (let j = 0; j < 4; j++) twN(o, c + 0.02 + j * 0.03, 0.01, 3000 + 900 * j, 3, 0.1); }   // static ticks at each sky flash
-      for (let j = 0; j < 30; j++) { const c = t + 0.6 + j * 0.06 + Math.random() * 0.03, k2 = j / 30; twN(o, c, 0.011, 2400 + Math.random() * 3600, 3, 0.04 + 0.13 * k2); }   // crackle building
-      evSwell(o, t + 1.0, 1.35, 1.1, 2500, 7000, 0.07, 'bandpass', 1.6);   // thin static charge rising (noise, not a tone)
+      evSwell(o, t, 2.5, 1.9, 500, 1900, 0.2, 'bandpass', 1.6); evSwell(o, t + 0.5, 2.0, 1.4, 2600, 4200, 0.05, 'bandpass', 2.2);   // wind: narrower bands, higher and lighter than the v89 wash
+      [[0.2, 0.08], [0.95, 0.13], [1.6, 0.18]].forEach(([r0, g]) => { const r = t + r0;   // distant thunder: a soft low-mid rumble with body, not a sub buzz
+        twN(o, r, 0.7, 170, 0.9, g, 'bandpass', 110); twO(o, r, 0.55, 'sine', 72, 50, g * 0.45);
+        twN(o, r + 0.2, 0.35, 210, 0.9, g * 0.55, 'bandpass', 120); twN(o, r + 0.42, 0.35, 190, 0.9, g * 0.4, 'bandpass', 110); });
+      for (const f of [0.95, 1.75]) { const c = t + f; twN(o, c, 0.05, 6000, 1.6, 0.14, 'highpass'); for (let j = 0; j < 3; j++) twN(o, c + 0.015 + j * 0.028, 0.008, 3800 + 1100 * j, 4, 0.09); }   // crisp static ticks at each sky flash
+      for (let j = 0; j < 18; j++) { const c = t + 0.7 + j * 0.095 + Math.random() * 0.04, k2 = j / 18; twN(o, c, 0.009, 3600 + Math.random() * 3800, 4, 0.035 + 0.1 * k2); }   // crackle building: fewer, shorter, higher ticks so each one reads
       // the strike
       const u = t + S;
-      twN(o, u - 0.05, 0.06, 6500, 1.4, 0.3, 'highpass');   // the leader: a quick high crackle just ahead of it
-      twN(o, u, 0.07, 3000, 0.5, 0.85, 'bandpass', 700); twN(o, u, 0.22, 1200, 0.6, 0.65, 'bandpass', 300); twN(o, u, 0.4, 7000, 0.7, 0.3, 'highpass');   // the crack
-      twO(o, u, 0.45, 'sine', 130, 40, 0.8); twN(o, u, 0.4, 300, 0.6, 0.5, 'lowpass', 90);   // the ground thump
-      for (let j = 0; j < 8; j++) twN(o, u + 0.04 + j * 0.035 + Math.random() * 0.02, 0.014, 2600 + Math.random() * 3000, 3, 0.18 * (1 - j / 10));   // sizzle after the strike
-      for (let i = 0; i < 6; i++) { const r = u + 0.18 + i * 0.22 + Math.random() * 0.05; twN(o, r, 0.5, 150 + Math.random() * 100, 0.6, 0.4 * (1 - i * 0.13), 'lowpass', 65); twO(o, r, 0.42, 'sine', 62, 42, 0.2 * (1 - i * 0.13)); }   // rolling thunder
-      evSwell(o, u, 1.6, 0.4, 1300, 600, 0.16, 'bandpass', 0.9);   // wind carried on
-      for (const d0 of [0.1, 0.3]) twN(o, u + d0, 0.8, 900, 0.9, 0.12, 'bandpass', 4200);   // the shockwave rolling outward
+      twN(o, u - 0.045, 0.04, 7500, 1.8, 0.26, 'highpass');   // the leader: a quick high crackle just ahead of it
+      twN(o, u, 0.05, 3400, 0.8, 0.8, 'bandpass', 900); twN(o, u, 0.16, 1500, 0.9, 0.55, 'bandpass', 420); twN(o, u, 0.28, 8000, 0.9, 0.22, 'highpass');   // the crack: shorter and drier
+      twO(o, u, 0.38, 'sine', 140, 48, 0.75); twN(o, u, 0.3, 380, 0.9, 0.4, 'bandpass', 140);   // the ground thump, tight
+      for (let j = 0; j < 6; j++) twN(o, u + 0.035 + j * 0.04 + Math.random() * 0.015, 0.01, 3600 + Math.random() * 3000, 4, 0.14 * (1 - j / 8));   // sizzle after the strike
+      for (let i = 0; i < 5; i++) { const r = u + 0.2 + i * 0.25 + Math.random() * 0.04, v = 0.36 * (1 - i * 0.16); twN(o, r, 0.5, 230 + Math.random() * 90, 0.9, v, 'bandpass', 120); twO(o, r, 0.4, 'sine', 76, 52, v * 0.45); }   // rolling thunder
+      evSwell(o, u, 1.6, 0.4, 1900, 900, 0.1, 'bandpass', 1.6);   // wind carried on
+      twN(o, u + 0.12, 0.7, 1200, 1.2, 0.1, 'bandpass', 4800);   // the shockwave rolling outward
+    } else if (k === 'stormout') {   // v91 (Chase): the storm leaves over ~2.2 s: thunder rolling away into the distance, and the wind dying down
+      for (let i = 0; i < 4; i++) { const r = t + 0.05 + i * 0.34, v = 0.26 * Math.pow(1 - i / 4, 1.3); twN(o, r, 0.55 + i * 0.08, 240 - i * 25, 0.9, v, 'bandpass', 120 - i * 10); twO(o, r, 0.45, 'sine', 74, 52, v * 0.4); }
+      evSwell(o, t, 2.1, 0.25, 2200, 700, 0.14, 'bandpass', 1.6);   // wind fading away
+      twN(o, t + 1.5, 0.6, 600, 1.0, 0.05, 'bandpass', 2400);   // a last soft gust
     } else if (k === 'dark') {   // v87: 3.5 s cue matching the intro (14e-events.js timeline): stations die one by one with fizz, whine sinks, three buzz-cuts, clunk, silence, soft hum + light bloom
       const offs = extra || [], n = Math.max(1, offs.length);
       for (const a of offs) { const s = t + a;   // each station: a fizz burst, a few crackle ticks and a short zip
