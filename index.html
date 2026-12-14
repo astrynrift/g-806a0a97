@@ -249,17 +249,6 @@ body:has(#menu.on) #settings:not(.on){transform:translate(-50%,-48%)}
 #stOpen{right:max(14px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + var(--setSz) + 12px);height:44px;padding:0 16px;border-radius:22px;font-family:inherit;font-weight:700;font-size:12.5px;letter-spacing:.22em;text-transform:uppercase;color:#eef3ff;text-shadow:0 0 8px color-mix(in srgb,var(--c,#8ea6e8) 70%,transparent);border:1.5px solid color-mix(in srgb,var(--c,#8ea6e8) 65%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--c,#8ea6e8) 16%,transparent),rgba(10,13,24,.82));box-shadow:inset 0 0 0 1px rgba(255,255,255,.04)}
 #stOpen span:last-child{margin-right:-.22em}
 #stOpen:active{filter:brightness(1.25)}
-/* v75 Forge turret placement bar */
-#fgPlace{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;display:none;align-items:center;gap:14px;padding:10px 12px 10px 16px;border-radius:16px;border:1px solid rgba(142,166,232,.6);background:rgba(10,14,28,.9);color:#eaf1ff;font:600 14px/1.2 system-ui,-apple-system,sans-serif;pointer-events:auto}
-#fgPlace.on{display:flex}
-#fgPlace .fgp-t{display:flex;flex-direction:column;gap:2px}
-#fgPlace .fgp-t span{font-size:11px;color:#9fb4d8;font-weight:500}
-#fgPlace .fgp-b{display:flex;gap:8px}
-#fgPlace button{min-width:64px;height:44px;padding:0 14px;border-radius:12px;border:1px solid rgba(142,166,232,.55);background:rgba(30,42,74,.85);color:#eaf1ff;font:700 14px/1 system-ui,-apple-system,sans-serif;display:flex;align-items:center;gap:5px}
-#fgPlace button.ok{background:#8ea6e8;color:#0b1122;border-color:#8ea6e8}
-#fgPlace button.ok .gl{width:13px;height:13px}
-#fgPlace button.poor{opacity:.45}
-.ri img.fgi{width:128%;height:128%;max-width:none;margin:-14%;object-fit:contain;display:block}
 
 </style>
 </head>
@@ -2755,7 +2744,7 @@ function sovDmg(k) { return BOSS.dmg * (1 + BOSS.dmgGrow * 3) * 1.5 * (1 + SOV.d
 
 function miniBossCount(w) { return w < 20 ? 1 : 2 + Math.floor((w - 20) / 20); }
 function startWave(w) {
-  GS.wave = w; GS.phase = 'wave'; WV.t0 = GS.t; fgWaveStart(w); if (w > 1) hideHint(); WV.queue = []; WV.killed = 0; WV.boss = null;
+  GS.wave = w; GS.phase = 'wave'; WV.t0 = GS.t; if (w > 1) hideHint(); WV.queue = []; WV.killed = 0; WV.boss = null;
   const n = waveCount(w), ws = typeWeights(w);
   let slots = 0; const list = [];
   while (slots < n) { const k = pickType(ws); list.push({ kind: k }); slots += k === 'swarm' ? 5 : (ETYPES[k].slot || 1); }
@@ -3018,7 +3007,6 @@ function hurt(e, amt, src) {
   if (e.markT > 0) amt *= 1 + (e.markA || 0.25);
   if (e.freezeT > 0 && e.frzAmp) amt *= 1 + e.frzAmp;
   if (e.brkT > 0) amt *= 1.25;
-  if (e.britT > GS.t) amt *= 1.15;   // v75 Frost Pylon T5 Brittle
   if (e.blueFromBlue && e.burnT > 0) amt *= 1.2;
   if (e.burnT > 0 && upPerk('burn')) amt *= 1.1;
   if ((e.slowT > 0 || e.freezeT > 0) && upPerk('chill')) amt *= 1.1;
@@ -3031,7 +3019,6 @@ function hurt(e, amt, src) {
   e.hp -= amt;
   if (src && src.hitAmp) e.brkT = 3;
   if (hk) hkAfter(e, amt, hk, e.hp <= 0);
-  if (e._tl) fgShare(e, amt, src);
   if (!(src && src.dot)) e.flashT = 0.07;
   if (e.hp <= 0) killEnemy(e, src);
   return amt;
@@ -3039,7 +3026,6 @@ function hurt(e, amt, src) {
 function killEnemy(e, src) {
   if (e.dead) return; e.dead = true; e.hp = 0; GS.kills++; WV.killed += 1;
   onWeaponKill(e, src);
-  fgOnKill(e);
   earn(e.sh * KILL_SH_MUL * GS.stats.golden);
   if (e.cores) { GS.coresRun += e.cores; GS.cores += e.cores; toast('+' + e.cores + (e.cores > 1 ? ' Cores' : ' Core')); }
   FX.push({ type: 'ring', x: e.x, y: e.y, r: e.r, col: e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : e.kind === 'boss' ? BOSS.col : ETYPES[e.kind].col, t: 0, life: e.boss ? 0.8 : 0.32 });
@@ -3866,7 +3852,7 @@ function playerHit(dmg, src) {
   if (GS.stats.thorns > 0 && src && !src.dead) { hurt(src, dmg * GS.stats.thorns, {}); if (upPerk('thorns')) applySlow(src, 0.3, 1); FX.push({ type: 'ring', x: P.x, y: P.y, r: P.r + 6, col: '#ffffff', t: 0, life: 0.18 }); }
   GS.shieldT = 5;
   if (GS.shield > 0) { const a = Math.min(GS.shield, dmg); GS.shield -= a; dmg -= a; if (GS.shield <= 0 && upPerk('shield')) { SH.query(P.x, P.y, 130, (e) => { if (!e.dead) applySlow(e, 0.4, 1.5); }); FX.push({ type: 'pulse', x: P.x, y: P.y, r: 130, col: '#bfe8ff', t: 0, life: 0.45 }); } }
-  GS.hp -= dmg; GS.hurtT = 0.25; sfx('hurt'); fgPlayerHurt();
+  GS.hp -= dmg; GS.hurtT = 0.25; sfx('hurt');
   for (const w of GS.weapons) { const wd = weaponDef(w); if (wd.hk && wd.hk.procs) procWeapon(w, wd, 'hurt', P.x, P.y, w.aim || 0); }
   if (GS.drone) { const dd = droneDef(GS.drone); if (dd.hk && dd.hk.procs) procWeapon(GS.drone, dd, 'hurt', P.x, P.y, GS.drone.aim || 0); }
   if (hasPerk('vanish') && GS.hp > 0 && GS.hp < GS.stats.maxHp * 0.25 && GS.vanishCd <= 0) { GS.vanishT = 1; GS.vanishCd = 60; toast('Vanish'); }
@@ -4372,206 +4358,6 @@ function drawExt(ctx) {
   ctx.globalAlpha = 1; ctx.setLineDash([]);
 }
 
-/* ---------- v75 Forge bots + turrets (Chase 2026-12-13: "Where's the bots and turrets?") ----------
-   Rules: bots and turrets never die, have no HP, never need repair, and enemies never target them (you are the only target).
-   No homing, lock-on, knockback or wall bounce. Gravity pull and slow fields are allowed. Looks change only at T3 and T5.
-   Owned items live in GS.fbots / GS.fturrets (saved with the run); positions, timers and orbs are transient (FGR WeakMap, FG_ORBS). */
-const FG_MAX_BOTS = 3, FG_MAX_TURRETS = 4;
-const FG_TIER_COST = [400, 1000, 2400, 5500];   // T2..T5
-const FG_LINE = '#8ea6e8', FG_DARK = '#121a2e';
-const FBOTS = {
-  mender: { name: 'Mender Bot', tag: 'Heals you', price: 450, col: '#4dffa0', desc: 'Rolls beside you and heals you with its repair arm',
-    tiers: ['Heals 1% of max HP per second', 'Heals 1.5% per second', 'Second arm: 2% per second, +50% while you are under 40% HP', 'Heals 2.5% per second', 'Revive coil: once a wave, falling under 20% puts you back at 25%'] },
-  scout: { name: 'Scout Bot', tag: 'Marker', price: 500, col: '#ffe066', desc: 'Flies ahead and marks the strongest enemy near you; marked enemies take more from every weapon',
-    tiers: ['Marks 1 enemy within 300 for +20%', 'Marks from 380 away', 'Four rotors: marks 2 enemies', 'Marks give +25%', 'Radar dish: marks 3 enemies for +30%'] },
-  magnet: { name: 'Magnet Bot', tag: 'Collector', price: 400, col: '#7fd8ff', desc: 'Kills now drop shard orbs; its coil pulls nearby orbs to you',
-    tiers: ['10% of kills drop an orb; pulls orbs within 100', 'Orbs drop from 13% of kills', 'Double coil: pulls from 150, twice as fast', 'Orbs are worth 25% more', 'Vacuum turbine: every orb left at wave end comes to you, +10%'] },
-  drill: { name: 'Drill Bot', tag: 'Income', price: 550, col: '#ffb060', desc: 'Drives to the ore node nearest you and drills it for shards',
-    tiers: ['A few shards every 3 s, more each wave', 'Drills 20% faster', 'Twin drills: double yield', 'Drills 20% faster again', 'Deep Bore: three drills, triple yield'] },
-  dividend: { name: 'Dividend Bot', tag: 'Income', price: 500, col: '#ffd84d', desc: 'At the start of every wave it pays interest on the shards you are holding (capped)',
-    tiers: ['4% interest', '5% interest', 'Vault: 6% interest', '7% interest', '8% interest; boss waves pay double'] },
-  salvage: { name: 'Salvage Bot', tag: 'Income', price: 450, col: '#ff9a5a', desc: 'Scuttles to fresh wrecks within 240 and strips them: +30% shards on kills near it',
-    tiers: ['+30% shards on nearby kills', '+35%', 'Saw arm: +40% and a wider reach', '+45%', 'Recycler: +50%, and elites have a 25% chance to drop a Core'] },
-  gravity: { name: 'Gravity Bot', tag: 'Crowd control', price: 600, col: '#b48cff', desc: 'Parks by the thickest crowd and slowly pulls enemies in its field together. Fires nothing',
-    tiers: ['Well 90 wide, gentle pull', 'Well 105, stronger pull', 'Wider well (130), much stronger pull', 'Well 145', 'Singularity: every 8 s the well squeezes for 1 s and slows 30%'] },
-  stasis: { name: 'Stasis Bot', tag: 'Crowd control', price: 600, col: '#7ff0ff', desc: 'Every 6 s it sends out a ring that freezes every enemy inside for 1 s',
-    tiers: ['Freeze ring (90) every 6 s', 'Ring 100 wide', 'Eight fins: ring 110, 1.3 s freeze', 'Pulses every 5 s', 'Crown nodes: every 4.5 s, frozen enemies take +20%'] },
-  tether: { name: 'Tether Bot', tag: 'Link', price: 550, col: '#ff7ad9', desc: 'Links enemies near you with a cable: linked enemies are slowed and share damage',
-    tiers: ['1 pair, slowed 25%, share 40%', 'Share 50%', 'Two pairs at once', 'Slowed 35%', 'Chain Core: links become chains of 3, share 60%'] },
-  mower: { name: 'Mower Bot', tag: 'Patrol', price: 500, col: '#ff6a5a', desc: 'Patrols the arena in long straight lanes; its blade deck cuts what it rolls through',
-    tiers: ['Blade deck: 3 dmg every 0.3 s', 'Rolls 20% faster', 'Three blades and a wider deck', '+30% damage', 'Plasma blades: +50% damage and a burning edge'] },
-};
-const FTURRETS = {
-  sentry: { name: 'Pulse Sentry', tag: 'All-round', price: 400, col: '#9fd8ff', range: 270, desc: 'Fires fast straight bolts at the closest enemy',
-    tiers: ['5 dmg bolts, 2.2/s, range 270', 'Range 310', 'Twin barrels: hits 2 targets', 'Fires 25% faster', 'Triple array: 3 targets, every 5th volley overcharged (3x)'] },
-  pylon: { name: 'Frost Pylon', tag: 'Slow', price: 450, col: '#a8f0ff', range: 150, desc: 'No damage. A cold pulse every 2 s slows everything in its field',
-    tiers: ['Slows 35% for 2 s (field 150)', 'Field 170', 'Orbiting shards: the centre slows 50%', 'Pulses every 1.6 s', 'Cold Core: enemies chilled twice go Brittle (+15% damage taken)'] },
-  vent: { name: 'Ember Vent', tag: 'Area denial', price: 450, col: '#ff9050', range: 135, desc: 'Sprays a short flame cone at the closest enemy; burns for 2 s',
-    tiers: ['Flame cone, range 135', 'Range 155', 'Side nozzles: a wide 3-cone fan', 'Burns 40% hotter', 'Inferno Ring: 6 vents all around, leaves burning ground'] },
-  lance: { name: 'Lance Tower', tag: 'Piercing', price: 550, col: '#c8d8ff', range: 420, desc: 'Fires a thin beam that pierces every enemy on the line. Aims at the strongest',
-    tiers: ['Piercing beam, range 420', 'Fires 20% faster', 'Second rail: a wider beam', '+30% damage', 'Twin-fork lance: 3x width, ignores half of armour'] },
-  mortar: { name: 'Mortar Pit', tag: 'Artillery', price: 550, col: '#ffb070', range: 380, desc: 'Lobs a slow shell at the thickest crowd; the landing ring shows first',
-    tiers: ['9 dmg shell every 2.4 s, 55 blast', 'Blast 65', 'Twin tubes: two-shell salvo', 'Fires 20% faster', 'Cluster battery: 4 shells, each splits into 4 bomblets'] },
-  barrier: { name: 'Barrier Post', tag: 'Choke', price: 400, col: '#8ea6e8', range: 60, desc: 'Two linked posts project a wall that slows enemies crossing it. Nothing is blocked or pushed',
-    tiers: ['Wall 110 long, slows 50% for 2 s', 'Slow lasts 3 s', 'Mid pylon: a 150-long wall, slows 65%', 'Wall 170 long', 'Shockwall: a double wall that also shocks (3 dmg/s)'] },
-};
-const FGR = new WeakMap();
-const fgr = (o) => { let r = FGR.get(o); if (!r) { r = { x: P.x, y: P.y, vx: 0, vy: 0, a: 0, cd: 0, t: 0, ph: Math.random() * 6.28 }; FGR.set(o, r); } return r; };
-let FG_ORBS = [], FG_SHELLS = [], FG_TETH = [], FG_PLACE = null, FG_ORE = null, FG_PREVPH = '';
-const fgBots = () => GS.fbots || (GS.fbots = []);
-const fgTurrets = () => GS.fturrets || (GS.fturrets = []);
-const fgBot = (id) => fgBots().find((b) => b.id === id);
-const fgT = (o) => Math.max(1, Math.min(5, o.tier || 1));
-/* turret and Mower damage follow your Damage upgrade (like your weapons) and keep pace with enemy armour; no free per-wave growth */
-const fgDmg = (b) => b * GS.stats.dmgMul * mountScale();
-/* ---------- ore nodes (Drill Bot): a few fixed spots in open ground, picked once from the walk grid ---------- */
-function fgOre() {
-  if (FG_ORE) return FG_ORE; const out = [], sts = GS_ST || [];
-  const cand = []; for (const c of WG.cells) { const x = cellX(c), y = cellY(c); if ((c * 7919) % 5) continue; let ok = true; for (let i = 0; i < 8 && ok; i++) { const a = i * TAU / 8; if (!walkable(x + Math.cos(a) * 46, y + Math.sin(a) * 46)) ok = false; } if (!ok) continue; if (sts.some((s) => Math.hypot(s.x - x, s.y - y) < 190)) continue; cand.push([x, y]); }
-  cand.sort((p, q) => (p[0] * 31 + p[1] * 17) % 97 - (q[0] * 31 + q[1] * 17) % 97);
-  for (const p of cand) { if (out.length >= 7) break; if (out.every((q) => Math.hypot(q.x - p[0], q.y - p[1]) > 520)) out.push({ x: p[0], y: p[1] }); }
-  FG_ORE = out; return out;
-}
-/* ---------- placement validity (turrets): inside the walls, clear of walls, stations and other turrets ---------- */
-function fgCanPlace(x, y, skip) {
-  if (!walkable(x, y)) return 'OUTSIDE THE WALLS';
-  for (let i = 0; i < 8; i++) { const a = i * TAU / 8; if (!walkable(x + Math.cos(a) * 20, y + Math.sin(a) * 20)) return 'TOO CLOSE TO WALL'; }
-  for (const s of GS_ST || []) if (Math.abs(s.x - x) < s.w / 2 + 22 && Math.abs(s.y - y) < s.h / 2 + 22) return 'ON A STATION';
-  for (const t of fgTurrets()) if (t !== skip && t.x !== undefined && Math.hypot(t.x - x, t.y - y) < 42) return 'TOO CLOSE TO A TURRET';
-  return '';
-}
-function fgBarrierEnds(t) { const L = [110, 110, 150, 170, 170][fgT(t) - 1], a = t.ang || 0; return [t.x - Math.cos(a) * L / 2, t.y - Math.sin(a) * L / 2, t.x + Math.cos(a) * L / 2, t.y + Math.sin(a) * L / 2]; }
-/* ---------- hooks from the rest of the game ---------- */
-function fgStat(k, v) { const m = GS.fgEarn || (GS.fgEarn = {}); m[k] = (m[k] || 0) + v; }   // shards each money bot has made this run (shown on its Forge card)
-function fgOnKill(e) {
-  if (!GS.fbots || !GS.fbots.length) return; const base = e.sh * KILL_SH_MUL * GS.stats.golden;
-  const sv = fgBot('salvage'); if (sv) { const r = fgr(sv), t = fgT(sv), reach = t >= 3 ? 280 : 240; if (Math.hypot(e.x - r.x, e.y - r.y) < reach) { { const v = base * [0.3, 0.35, 0.4, 0.45, 0.5][t - 1]; earn(v); fgStat('salvage', v); } r.kx = e.x; r.ky = e.y; r.kt = GS.t; if (t >= 5 && e.mini && Math.random() < 0.25) { GS.cores++; GS.coresRun++; toast('+1 Core'); } } }
-  const mg = fgBot('magnet'); if (mg && FG_ORBS.length < 60) { const t = fgT(mg); if (Math.random() < (t >= 2 ? 0.13 : 0.1)) FG_ORBS.push({ x: e.x, y: e.y, v: base * 2 * (t >= 4 ? 1.25 : 1), t: 0 }); }
-}
-function fgWaveStart(w) {
-  const dv = fgBot('dividend'); if (dv) { const t = fgT(dv), rate = [0.04, 0.05, 0.06, 0.07, 0.08][t - 1] * (t >= 5 && isBossWave(w) ? 2 : 1), n = Math.round(rate * Math.min(GS.shards, interestCap(w))); if (n > 0) { earn(n); fgStat('dividend', n); toast('Dividend +' + fmtN(n)); const r = fgr(dv); r.payT = GS.t; r.payN = n; } }
-  GS.fgRevived = false;
-}
-function fgPlayerHurt() {
-  const m = fgBot('mender'); if (!m || fgT(m) < 5 || GS.fgRevived) return false; const mx = GS.stats.maxHp;
-  if (GS.hp < mx * 0.2) { GS.fgRevived = true; GS.hp = Math.max(GS.hp, mx * 0.25); FX.push({ type: 'pulse', x: P.x, y: P.y, r: 60, col: '#4dffa0', t: 0, life: 0.5 }); toast('Mender revive'); return true; }
-  return false;
-}
-/* damage taken by a tethered enemy is shared with its links (called from hurt) */
-function fgShare(e, amt, src) { if (src && src.tl) return; const g = e._tl; if (!g || g.dead) return; for (const o of g.list) if (o !== e && !o.dead) hurt(o, amt * g.share, { tl: 1, nohk: 1, dot: 1 }); }
-/* ---------- per-frame update ---------- */
-function fgSpring(r, gx, gy, dt, k, c, vmax) { const ax = (gx - r.x) * k - r.vx * c, ay = (gy - r.y) * k - r.vy * c; r.vx += ax * dt; r.vy += ay * dt; const sp = Math.hypot(r.vx, r.vy); if (sp > vmax) { r.vx *= vmax / sp; r.vy *= vmax / sp; } r.x += r.vx * dt; r.y += r.vy * dt; if (sp > 12) r.a = Math.atan2(r.vy, r.vx); }
-function fgDense(x, y, R) { let best = null, bn = 0, n = 0; SH.query(x, y, R, (e) => { if (e.dead || e.veiled || n++ > 40) return; let c = 0; SH.query(e.x, e.y, 70, (o) => { if (!o.dead) c++; }); if (c > bn) { bn = c; best = e; } }); return best; }
-function updateForge(dt) {
-  const bots = GS.fbots || [], tur = GS.fturrets || []; if (!bots.length && !tur.length && !FG_ORBS.length) return;
-  const S = GS.stats;
-  bots.forEach((b, i) => {
-    const r = fgr(b), t = fgT(b); r.t += dt;
-    const side = i % 2 ? -1 : 1, hx = P.x + side * (50 + i * 14), hy = P.y + 30 + (i === 2 ? 26 : 0);
-    if (Math.hypot(r.x - P.x, r.y - P.y) > 900) { r.x = hx; r.y = hy; r.vx = r.vy = 0; }   // left far behind (portal / deck): hop back
-    switch (b.id) {
-      case 'mender': { fgSpring(r, hx, hy, dt, 14, 6, 380); let hp = [1, 1.5, 2, 2.5, 2.5][t - 1] * S.maxHp / 100; if (t >= 3 && GS.hp < S.maxHp * 0.4) hp *= 1.5; if (GS.hp < S.maxHp && !GS.deck) { GS.hp = Math.min(S.maxHp, GS.hp + hp * dt); r.healing = true; } else r.healing = false; break; }
-      case 'scout': {
-        const R = t >= 2 ? 380 : 300, n = t >= 5 ? 3 : t >= 3 ? 2 : 1, a = t >= 5 ? 0.3 : t >= 4 ? 0.25 : 0.2;
-        r.cd -= dt; if (r.cd <= 0) { r.cd = 0.4; const ex = new Set(); r.marks = []; for (let k = 0; k < n; k++) { const e = findTarget(P.x, P.y, R, 'strongest', false, ex); if (!e) break; ex.add(e); r.marks.push(e); } }
-        for (const e of r.marks || []) if (!e.dead) { e.markT = Math.max(e.markT, 0.5); e.markA = Math.max(e.markA || 0, a); }
-        const m = (r.marks || [])[0]; const gx = m && !m.dead ? P.x + (m.x - P.x) * 0.35 : P.x + side * 30, gy = m && !m.dead ? P.y + (m.y - P.y) * 0.35 - 20 : P.y - 34; fgSpring(r, gx, gy, dt, 16, 6.5, 460); break; }
-      case 'magnet': {
-        fgSpring(r, hx, hy, dt, 14, 6, 400); const R = t >= 3 ? 150 : 100, sp = t >= 3 ? 520 : 260;
-        for (const o of FG_ORBS) { o.t += dt * 0; const dd = Math.hypot(o.x - r.x, o.y - r.y), dp = Math.hypot(o.x - P.x, o.y - P.y); if (dd < R || dp < R || o.pull) { o.pull = true; const k = Math.min(1, sp * dt / Math.max(1, dp)); o.x += (P.x - o.x) * k; o.y += (P.y - o.y) * k; } }
-        break; }
-      case 'drill': {
-        const ore = fgOre(); if (!ore.length) { fgSpring(r, hx, hy, dt, 14, 6, 300); break; }
-        if (!r.node || r.cd <= 0) { r.cd = 6; let bn = null, bd = 1e9; for (const o of ore) { const d = Math.hypot(o.x - P.x, o.y - P.y); if (d < bd) { bd = d; bn = o; } } if (bn !== r.node) { r.node = bn; r.parked = false; } } r.cd -= dt;
-        const dx = r.node.x - r.x, dy = r.node.y - r.y, dd = Math.hypot(dx, dy);
-        if (dd > 6) { const sp = Math.min(dd, 260 * dt); r.x += dx / dd * sp; r.y += dy / dd * sp; r.a = Math.atan2(dy, dx); r.parked = false; r.acc = 0; }
-        else { r.parked = true; r.acc = (r.acc || 0) + dt * (t >= 4 ? 1.44 : t >= 2 ? 1.2 : 1); if (r.acc >= 3) { r.acc -= 3; const n = Math.round(2.5 * (t >= 5 ? 3 : t >= 3 ? 2 : 1) * (1 + 0.05 * Math.max(1, GS.wave))); earn(n); fgStat('drill', n); r.payT = GS.t; r.payN = n; } }
-        break; }
-      case 'dividend': fgSpring(r, hx, hy, dt, 10, 5, 320); break;
-      case 'salvage': { const go = r.kt && GS.t - r.kt < 1.2 && Math.hypot(r.kx - P.x, r.ky - P.y) < 300; fgSpring(r, go ? r.kx : hx, go ? r.ky : hy, dt, go ? 9 : 12, 5.5, 360); break; }
-      case 'gravity': {
-        r.cd -= dt; if (r.cd <= 0) { r.cd = 0.6; const e = fgDense(P.x, P.y, 280); r.gx = e ? e.x : hx; r.gy = e ? e.y : hy; }
-        fgSpring(r, r.gx || hx, r.gy || hy, dt, 4, 3.2, 170);
-        const R = [90, 105, 130, 145, 145][t - 1]; let pull = [26, 34, 48, 54, 54][t - 1];
-        if (t >= 5) { r.sq = (r.sq || 0) + dt; if (r.sq >= 8) { r.sq = 0; r.sqOn = GS.t + 1; } if (r.sqOn > GS.t) pull *= 3; }
-        SH.query(r.x, r.y, R, (e) => { if (e.dead || e.boss) return; const dx = r.x - e.x, dy = r.y - e.y, d = Math.hypot(dx, dy); if (d > R + e.r || d < 10) return; const k = pull * dt * (e.mini ? 0.4 : 1) / d, nx = e.x + dx * k, ny = e.y + dy * k; if (walkable(nx, ny)) { e.x = nx; e.y = ny; } if (r.sqOn > GS.t) applySlow(e, 0.3, 0.3); });
-        r.R = R; break; }
-      case 'stasis': {
-        fgSpring(r, hx, hy, dt, 14, 6, 380); r.cd += dt; const every = t >= 5 ? 4.5 : t >= 4 ? 5 : 6;
-        if (r.cd >= every) { r.cd = 0; const R = [90, 100, 110, 110, 110][t - 1], ft = t >= 3 ? 1.3 : 1; SH.query(r.x, r.y, R, (e) => { if (e.dead || Math.hypot(e.x - r.x, e.y - r.y) > R + e.r) return; applyFreeze(e, ft); if (t >= 5) e.frzAmp = Math.max(e.frzAmp || 0, 0.2); }); FX.push({ type: 'pulse', x: r.x, y: r.y, r: R, col: '#bff6ff', t: 0, life: 0.45 }); sfx('tick', {}); r.flash = GS.t; }
-        break; }
-      case 'tether': {
-        fgSpring(r, hx, hy, dt, 14, 6, 380); r.cd -= dt;
-        const groups = t >= 3 ? 2 : 1, size = t >= 5 ? 3 : 2, share = t >= 5 ? 0.6 : t >= 2 ? 0.5 : 0.4, slow = t >= 4 ? 0.35 : 0.25;
-        if (r.cd <= 0) { r.cd = 0.5;
-          for (const g of FG_TETH) { g.list = g.list.filter((e) => !e.dead && Math.hypot(e.x - P.x, e.y - P.y) < 360); if (g.list.length < 2) { g.dead = true; for (const e of g.list) if (e._tl === g) e._tl = null; } }
-          FG_TETH = FG_TETH.filter((g) => !g.dead);
-          while (FG_TETH.length < groups) { const used = new Set(); for (const g of FG_TETH) for (const e of g.list) used.add(e); const a = findTarget(P.x, P.y, 260, 'closest', false, used); if (!a) break; used.add(a); const list = [a]; let last = a; while (list.length < size) { const b2 = findTarget(last.x, last.y, 150, 'closest', false, used); if (!b2) break; used.add(b2); list.push(b2); last = b2; } if (list.length < 2) break; const g = { list, share }; for (const e of list) e._tl = g; FG_TETH.push(g); }
-        }
-        for (const g of FG_TETH) { g.share = share; for (const e of g.list) if (!e.dead) applySlow(e, slow, 0.3); }
-        break; }
-      case 'mower': {
-        const sp = 150 * (t >= 2 ? 1.2 : 1);
-        if (!r.goal || Math.hypot(r.goal[0] - r.x, r.goal[1] - r.y) < 10 || r.stuck > 0.6) { r.stuck = 0; let g = null; for (let k = 0; k < 24 && !g; k++) { const c = WG.cells[(Math.random() * WG.cells.length) | 0], x = cellX(c), y = cellY(c), d = Math.hypot(x - P.x, y - P.y); if (d < 700 && Math.hypot(x - r.x, y - r.y) > 220 && segWalkable(r.x, r.y, x, y)) g = [x, y]; } r.goal = g || [P.x, P.y]; if (!walkable(r.x, r.y)) { r.x = P.x; r.y = P.y; } }
-        const dx = r.goal[0] - r.x, dy = r.goal[1] - r.y, dd = Math.hypot(dx, dy) || 1, st = Math.min(dd, sp * dt), nx = r.x + dx / dd * st, ny = r.y + dy / dd * st;
-        if (walkable(nx, ny)) { r.x = nx; r.y = ny; } else r.stuck += dt; r.a = Math.atan2(dy, dx); r.spin = (r.spin || 0) + dt * 18;
-        r.cd -= dt; if (r.cd <= 0) { r.cd = 0.3; const R = t >= 3 ? 22 : 16, dm = fgDmg(3) * (t >= 4 ? 1.3 : 1) * (t >= 5 ? 1.5 : 1); SH.query(r.x, r.y, R + 20, (e) => { if (e.dead || Math.hypot(e.x - r.x, e.y - r.y) > R + e.r) return; hurt(e, dm, { nohk: 1 }); if (t >= 5) applyBurn(e, 2, dm * 0.4); }); }
-        break; }
-    }
-  });
-  // orbs: walk over them (or the magnet brings them); unclaimed orbs fade after 10 s
-  for (const o of FG_ORBS) { o.t += dt; if (Math.hypot(o.x - P.x, o.y - P.y) < P.r + 12) { earn(o.v); fgStat('orbs', o.v); o.dead = true; } else if (o.t > 10) o.dead = true; }
-  if (FG_PREVPH === 'wave' && GS.phase !== 'wave') { const mg = fgBot('magnet'); if (mg && fgT(mg) >= 5) for (const o of FG_ORBS) if (!o.dead) { earn(o.v * 1.1); fgStat('orbs', o.v * 1.1); o.dead = true; } }
-  FG_PREVPH = GS.phase; FG_ORBS = FG_ORBS.filter((o) => !o.dead);
-  // turrets
-  for (const tu of tur) { if (tu.x === undefined) continue; const r = fgr(tu), t = fgT(tu); r.x = tu.x; r.y = tu.y; r.cd -= dt; fgTurret(tu, r, t, dt); }
-  // mortar shells in flight
-  for (const s of FG_SHELLS) { s.t += dt; if (s.t >= s.T) { s.dead = true; xBlast(s.tx, s.ty, s.r, s.dmg, '#ffb070'); if (s.split) for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + 0.4, bx = s.tx + Math.cos(a) * 34, by = s.ty + Math.sin(a) * 34, d2 = s.dmg * 0.35; setTimeoutGame(() => xBlast(bx, by, 26, d2, '#ffb070'), 0.18 + i * 0.05); } } }
-  FG_SHELLS = FG_SHELLS.filter((s) => !s.dead);
-}
-function fgTurret(tu, r, t, dt) {
-  const D = FTURRETS[tu.id], x = tu.x, y = tu.y;
-  switch (tu.id) {
-    case 'sentry': {
-      const R = t >= 2 ? 310 : 270; if (r.cd > 0) break; const ex = new Set(), n = t >= 5 ? 3 : t >= 3 ? 2 : 1; let fired = false; r.vol = (r.vol || 0) + 1; const over = t >= 5 && r.vol % 5 === 0;
-      for (let k = 0; k < n; k++) { const e = findTarget(x, y, R, 'closest', true, ex); if (!e) break; ex.add(e); const a = Math.atan2(e.y - y, e.x - x); if (!k) r.a = a; bolt({ x: x + Math.cos(a) * 12, y: y + Math.sin(a) * 12, a, spd: 620, dmg: fgDmg(5) * (over ? 3 : 1), range: R * 1.1, r: over ? 3.6 : 2.6, col: over ? '#ffffff' : D.col, pierce: 0, scale: 1, ghost: true }); fired = true; }
-      r.cd = fired ? 1 / (2.2 * (t >= 4 ? 1.25 : 1)) : 0.15; if (fired && GS.t - (r.sfx || 0) > 0.25) { r.sfx = GS.t; weaponSfx('drone'); } break; }
-    case 'pylon': {
-      const R = t >= 2 ? 170 : 150; if (r.cd > 0) break; r.cd = t >= 4 ? 1.6 : 2; r.flash = GS.t;
-      SH.query(x, y, R, (e) => { const d = Math.hypot(e.x - x, e.y - y); if (e.dead || d > R + e.r) return; const brit = t >= 5 && e.slowT > 0.2; applySlow(e, t >= 3 && d < R * 0.5 ? 0.5 : 0.35, 2); if (brit) e.britT = GS.t + 2.2; });
-      FX.push({ type: 'pulse', x, y, r: R, col: '#bff3ff', t: 0, life: 0.6 }); break; }
-    case 'vent': {
-      const R = t >= 2 ? 155 : 135;
-      if (t >= 5) { r.rot = (r.rot || 0) + dt * 0.4; r.on = !!findTarget(x, y, R, 'closest', false); r.dirs = r.on ? [0, 1, 2, 3, 4, 5].map((i) => r.rot + i * TAU / 6) : []; }
-      else { const e = findTarget(x, y, R, 'closest', true); r.on = !!e; if (e) r.a = Math.atan2(e.y - y, e.x - x); r.dirs = !e ? [] : t >= 3 ? [r.a - 0.55, r.a, r.a + 0.55] : [r.a]; }
-      if (r.cd > 0 || !r.on) break; r.cd = 0.25;
-      const dm = fgDmg(0.6) * (t >= 4 ? 1.4 : 1);
-      SH.query(x, y, R, (o) => { if (o.dead) return; const d = Math.hypot(o.x - x, o.y - y); if (d > R + o.r) return; const oa = Math.atan2(o.y - y, o.x - x); if (!r.dirs.some((q) => Math.abs(Math.atan2(Math.sin(oa - q), Math.cos(oa - q))) < 0.3 + o.r / Math.max(30, d))) return; hurt(o, dm, { nohk: 1 }); applyBurn(o, 2, dm); });
-      if (t >= 5) { r.gz = (r.gz || 0) - 0.25; if (r.gz <= 0) { r.gz = 2; addZone(x, y, 70, 6, fgDmg(1), 0, 'rgba(255,140,70,0.12)'); } }
-      if (GS.t - (r.sfx || 0) > 0.5) { r.sfx = GS.t; weaponSfx('flame'); } break; }
-    case 'lance': {
-      if (r.cd > 0) { if (r.chg && GS.t >= r.chg) { r.chg = 0; fgLance(tu, r, t); } break; }
-      const e = findTarget(x, y, 420, 'strongest', true); if (!e) { r.cd = 0.2; break; } r.a = Math.atan2(e.y - y, e.x - x); r.cd = 1.6 / (t >= 2 ? 1.2 : 1); if (t >= 5) r.chg = GS.t + 0.5; else fgLance(tu, r, t); break; }
-    case 'mortar': {
-      if (r.cd > 0) break; const e = fgDense(x, y, 380); if (!e || Math.hypot(e.x - x, e.y - y) < 90) { r.cd = 0.3; break; }
-      r.cd = 2.4 / (t >= 4 ? 1.2 : 1); r.a = Math.atan2(e.y - y, e.x - x); const n = t >= 5 ? 4 : t >= 3 ? 2 : 1, R = t >= 2 ? 65 : 55;
-      for (let k = 0; k < n; k++) { const ox = k ? (Math.random() - 0.5) * 70 : 0, oy = k ? (Math.random() - 0.5) * 70 : 0, tx = e.x + ox, ty = e.y + oy, T = 0.9 + Math.hypot(tx - x, ty - y) / 600; FG_SHELLS.push({ x, y, tx, ty, T, t: -k * 0.12, r: R, dmg: fgDmg(9), split: t >= 5 }); }
-      sfx('boom'); break; }
-    case 'barrier': {
-      if (r.cd > 0) break; r.cd = 0.2; const [x0, y0, x1, y1] = fgBarrierEnds(tu), sl = t >= 3 ? 0.65 : 0.5, st = t >= 2 ? 3 : 2, a = tu.ang || 0;
-      const walls = t >= 5 ? [-9, 9] : [0];
-      for (const o of walls) { const ox = -Math.sin(a) * o, oy = Math.cos(a) * o; xLine(x0 + ox, y0 + oy, x1 + ox, y1 + oy, 6, (e) => { applySlow(e, sl, st); if (t >= 5) hurt(e, fgDmg(3) * 0.2 / walls.length, { nohk: 1, dot: 1 }); }); }
-      break; }
-  }
-}
-function fgLance(tu, r, t) {
-  const x = tu.x, y = tu.y, a = r.a, x1 = x + Math.cos(a) * 420, y1 = y + Math.sin(a) * 420, w = t >= 5 ? 12 : t >= 3 ? 7 : 4, dm = fgDmg(6) * (t >= 4 ? 1.3 : 1);
-  xLine(x, y, x1, y1, w, (e) => hurt(e, dm, t >= 5 ? { nohk: 1, armourBonus: 0.5 } : { nohk: 1 }));
-  xFx({ f: 'beam', x0: x + Math.cos(a) * 12, y0: y + Math.sin(a) * 12, x1, y1, wd: w * 0.8, col: '#dfe8ff', life: 0.22 }); r.fire = GS.t;
-  if (GS.t - (r.sfx || 0) > 0.3) { r.sfx = GS.t; weaponSfx('sniper'); }
-}
-function fgReset() { FG_ORBS = []; FG_SHELLS = []; for (const g of FG_TETH) for (const e of g.list) e._tl = null; FG_TETH = []; FG_PLACE = null; }
-
 /* ---------- enemy art: hollow glowing shapes, drawn in code and baked into sprites ----------
    Each enemy = thick glowing outline in its colour + faint darker tint inside (20%) + thinner inner detail lines.
    Plates swap the tint for a metal gradient with a light sheen: steel, gold, dark chrome, then iridescent.
@@ -4807,7 +4593,7 @@ function renderGame(t) {
   for (const s of SHARDS_FX) { const sp = shardSprite(s.kind, s.rw, s.tier, s.sov), k = s.t / s.life; ctx.globalAlpha = 1 - k * k; const a = s.ang + s.vr * s.t;
     ctx.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(s.x + s.vx * s.t), sy(s.y + s.vy * s.t + 60 * s.t * s.t)); ctx.drawImage(sp.c, -sp.half, -sp.half); }
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
-  drawShots(ctx); drawFx(ctx); drawLobs(ctx); drawForge(ctx); drawMounts(ctx, t); drawDrone(ctx);
+  drawShots(ctx); drawFx(ctx); drawLobs(ctx); drawMounts(ctx, t); drawDrone(ctx);
   drawPortals(ctx);
   drawPlayerGame(ctx, t);
   drawGroupArrow(ctx, GARR.lastT == null ? 0 : Math.min(0.1, Math.max(0, t - GARR.lastT))); GARR.lastT = t;
@@ -5698,382 +5484,6 @@ function arOuterProps(c, px) {
   }
 }
 
-/* ---------- v75 Forge bots + turrets: drawn in code, minimal, top-down. Ice-blue frame, dark fill, one accent colour.
-   Looks change only at T3 and T5. No shadowBlur: glows are a soft translucent disc under a solid dot. ---------- */
-function fgDot(c, x, y, r, col) { c.fillStyle = col; c.globalAlpha = 0.22; c.beginPath(); c.arc(x, y, r * 2.2, 0, TAU); c.fill(); c.globalAlpha = 1; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }
-function fgShape(c, fn, line, lw) { c.beginPath(); fn(); c.fillStyle = FG_DARK; c.fill(); c.strokeStyle = line || FG_LINE; c.lineWidth = lw || 1.4; c.lineJoin = 'round'; c.stroke(); }
-function fgRR(c, x, y, w, h, r) { c.roundRect(x - w / 2, y - h / 2, w, h, r); }
-function fgPoly(c, n, R, rot, x, y) { for (let i = 0; i < n; i++) { const q = (rot || 0) + i * TAU / n, px = (x || 0) + Math.cos(q) * R, py = (y || 0) + Math.sin(q) * R; i ? c.lineTo(px, py) : c.moveTo(px, py); } c.closePath(); }
-function fgStroke(c, col, lw, fn) { c.strokeStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.beginPath(); fn(); c.stroke(); }
-/* ---- bots (unit scale ~ radius 10, facing +x) ---- */
-/* ---- turrets (base pad radius ~12) ---- */
-const FG_TDRAW = {
-  sentry(c, t, col, r) {
-    fgShape(c, () => fgPoly(c, 8, 12, Math.PI / 8));
-    c.save(); c.rotate(r ? r.a || 0 : 0); const bar = t >= 5 ? [-4, 0, 4] : t >= 3 ? [-2.6, 2.6] : [0];
-    for (const o of bar) fgShape(c, () => fgRR(c, 9, o, 10, 2.6, 1.2));
-    fgShape(c, () => c.arc(0, 0, 6, 0, TAU)); c.restore(); fgDot(c, 0, 0, 1.8, col);
-    if (t >= 5) { c.setLineDash([3, 3]); fgStroke(c, col, 1, () => c.arc(0, 0, 15.5, 0, TAU)); c.setLineDash([]); }
-  },
-  pylon(c, t, col, r) {
-    fgShape(c, () => fgPoly(c, 6, 11.5, Math.PI / 6));
-    c.beginPath(); fgPoly(c, 6, 6.5, 0); c.fillStyle = 'rgba(168,240,255,0.35)'; c.fill(); c.strokeStyle = col; c.lineWidth = 1.2; c.stroke();
-    fgDot(c, 0, 0, 1.5, '#e8fbff');
-    if (t >= 3) for (let i = 0; i < 3; i++) { const q = GS.t * 1.2 + i * TAU / 3; c.save(); c.translate(Math.cos(q) * 16, Math.sin(q) * 16); c.rotate(q); c.beginPath(); c.moveTo(2.4, 0); c.lineTo(0, -1.6); c.lineTo(-2.4, 0); c.lineTo(0, 1.6); c.closePath(); c.fillStyle = col; c.fill(); c.restore(); }
-    if (t >= 5) { c.setLineDash([3, 4]); fgStroke(c, col, 1, () => c.arc(0, 0, 20, 0, TAU)); c.setLineDash([]); }
-  },
-  vent(c, t, col, r) {
-    const dirs = t >= 5 ? [0, 1, 2, 3, 4, 5].map((i) => (r ? r.rot || 0 : 0) + i * TAU / 6) : t >= 3 ? [-0.55, 0, 0.55].map((q) => q + (r ? r.a || 0 : 0)) : [r ? r.a || 0 : 0];
-    for (const q of dirs) { c.save(); c.rotate(q); fgShape(c, () => fgRR(c, 12.5, 0, 6, 5, 1.4)); c.restore(); }
-    fgShape(c, () => fgRR(c, 0, 0, 20, 20, 5)); fgShape(c, () => c.arc(0, 0, 5, 0, TAU), col, 1.4); fgDot(c, 0, 0, 1.6, col);
-  },
-  lance(c, t, col, r) {
-    fgShape(c, () => fgRR(c, 0, 0, 20, 20, 4));
-    c.save(); c.rotate(r ? r.a || 0 : 0);
-    if (t >= 5) { for (const o of [-3, 3]) fgShape(c, () => fgRR(c, 11, o, 14, 2.4, 1)); } else if (t >= 3) { for (const o of [-2.2, 2.2]) fgShape(c, () => fgRR(c, 10, o, 14, 2.2, 1)); } else fgShape(c, () => fgRR(c, 10, 0, 14, 3, 1.2));
-    fgShape(c, () => c.arc(0, 0, 5.5, 0, TAU)); fgDot(c, 14 + (t >= 5 ? 3 : 2), 0, 1.2, col);
-    if (r && r.chg && r.chg > GS.t) { c.globalAlpha = 0.6; fgStroke(c, col, 1, () => { c.moveTo(18, 0); c.lineTo(80, 0); }); c.globalAlpha = 1; }
-    c.restore(); fgDot(c, 0, 0, 1.6, col);
-  },
-  mortar(c, t, col, r) {
-    fgShape(c, () => c.arc(0, 0, 12, 0, TAU)); fgStroke(c, FG_LINE, 1, () => c.arc(0, 0, 8.5, 0, TAU));
-    c.save(); c.rotate(r ? r.a || 0 : 0); const tubes = t >= 5 ? [[-2.8, -2.8], [-2.8, 2.8], [2.8, -2.8], [2.8, 2.8]] : t >= 3 ? [[0, -3], [0, 3]] : [[0, 0]];
-    for (const [x, y] of tubes) { fgShape(c, () => c.arc(x + 2, y, t >= 5 ? 2.6 : 3.4, 0, TAU), col, 1.4); }
-    c.restore();
-    if (t >= 5) { c.setLineDash([2.5, 3]); fgStroke(c, col, 1, () => c.arc(0, 0, 15, 0, TAU)); c.setLineDash([]); }
-  },
-};
-function fgDrawBarrier(c, tu, t, col, ok) {
-  const [x0, y0, x1, y1] = fgBarrierEnds(tu), a = tu.ang || 0, walls = t >= 5 ? [-9, 9] : [0], S = V.s;
-  for (const o of walls) { const ox = -Math.sin(a) * o, oy = Math.cos(a) * o;
-    c.globalAlpha = 0.18; c.strokeStyle = ok === false ? '#ff6070' : col; c.lineWidth = 9 * S; c.lineCap = 'round'; c.beginPath(); c.moveTo(sx(x0 + ox), sy(y0 + oy)); c.lineTo(sx(x1 + ox), sy(y1 + oy)); c.stroke();
-    c.globalAlpha = 0.85; c.lineWidth = 1.6 * S; c.setLineDash([6 * S, 4 * S]); c.lineDashOffset = -GS.t * 20 * S; c.beginPath(); c.moveTo(sx(x0 + ox), sy(y0 + oy)); c.lineTo(sx(x1 + ox), sy(y1 + oy)); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; }
-  const posts = [[x0, y0], [x1, y1]]; if (t >= 3) posts.push([tu.x, tu.y]);
-  for (const [px, py] of posts) { c.save(); c.translate(sx(px), sy(py)); c.scale(S * 1.2, S * 1.2); fgShape(c, () => fgPoly(c, 6, 6.5, 0)); fgDot(c, 0, 0, 1.6, col); if (t >= 5) fgStroke(c, col, 1, () => c.arc(0, 0, 9, 0, TAU)); c.restore(); }
-}
-function drawForge(c) {
-  const bots = GS.fbots || [], tur = GS.fturrets || [];
-  if (!bots.length && !tur.length && !FG_PLACE && !FG_ORBS.length) return;
-  const S = V.s;
-  fgUnder(c, S);
-  // turrets
-  for (const tu of tur) { if (tu.x === undefined || !onScreen(tu.x, tu.y, 220 * S)) continue; const t = fgT(tu), D = FTURRETS[tu.id], r = FGR.get(tu);
-    if (tu.id === 'barrier') { fgDrawBarrier(c, tu, t, D.col); continue; }
-    if (tu.id === 'vent' && r && r.on && r.dirs) { const R = (t >= 2 ? 155 : 135) * S; c.fillStyle = '#ff9050'; for (const q of r.dirs) { c.globalAlpha = (r.dirs.length > 3 ? 0.07 : 0.12) + 0.04 * Math.sin(GS.t * 30 + q); c.beginPath(); c.moveTo(sx(tu.x), sy(tu.y)); c.arc(sx(tu.x), sy(tu.y), R, q - 0.3, q + 0.3); c.closePath(); c.fill(); } c.globalAlpha = 1; }
-    c.save(); c.translate(sx(tu.x), sy(tu.y)); c.scale(S * 1.5, S * 1.5); FG_TDRAW[tu.id](c, t, D.col, r); c.restore(); }
-  // mortar shells: landing ring first, then the shell on its arc
-  for (const s of FG_SHELLS) { if (s.t < 0) continue; const k = s.t / s.T, x = s.x + (s.tx - s.x) * k, y = s.y + (s.ty - s.y) * k - Math.sin(k * Math.PI) * 60;
-    c.strokeStyle = '#ffb070'; c.globalAlpha = 0.35 + 0.4 * k; c.lineWidth = 1.2 * S; c.beginPath(); c.arc(sx(s.tx), sy(s.ty), s.r * S * (1.15 - 0.15 * k), 0, TAU); c.stroke(); c.globalAlpha = 1; fgDot(c, sx(x), sy(y), 2.6 * S, '#ffd2a0'); }
-  fgOver(c, S);
-  if (FG_PLACE) fgDrawPlace(c);
-}
-function fgDrawPlace(c) {
-  const p = FG_PLACE, D = FTURRETS[p.id], S = V.s, bad = fgCanPlace(p.x, p.y, p.item), col = bad ? '#ff6070' : '#5dff9a', t = p.item ? fgT(p.item) : 1, X = sx(p.x), Y = sy(p.y);
-  c.save(); c.setLineDash([8 * S, 6 * S]); c.strokeStyle = col; c.globalAlpha = 0.55; c.lineWidth = 1.4 * S; c.beginPath(); c.arc(X, Y, D.range * S, 0, TAU); c.stroke(); c.setLineDash([]); c.globalAlpha = 0.07; c.fillStyle = col; c.fill(); c.restore();
-  c.globalAlpha = 0.28; c.fillStyle = col; c.beginPath(); c.arc(X, Y, 19 * S, 0, TAU); c.fill(); c.globalAlpha = 1;
-  if (p.id === 'barrier') fgDrawBarrier(c, { id: 'barrier', tier: t, x: p.x, y: p.y, ang: p.ang }, t, D.col, !bad);
-  else { c.save(); c.translate(X, Y); c.scale(S * 1.5, S * 1.5); c.globalAlpha = 0.9; FG_TDRAW[p.id](c, t, D.col, { a: -Math.PI / 2 }); c.restore(); c.globalAlpha = 1; }
-  c.font = '700 ' + Math.round(11 * V.dpr) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.fillStyle = col; c.fillText(bad ? '✕ ' + bad : '✓ CAN PLACE HERE', X, Y - 30 * S);
-}
-
-/* ---------- v76 Forge bots: the approved final-v2 mockup machines, ported 1:1 from mockups-forge/art.js + bots3.js ----------
-   Only changes: gradients are cached, track/leg motion follows distance travelled (o.tt), Mender and Salvage tidied. */
-const FGB = (function () {
-const TAU=Math.PI*2, ICE='#8ea6e8', ICE2='#b8c5ff', CORE='#0b0f1c';
-const rgba=(h,a)=>{const n=parseInt(h.slice(1),16);return 'rgba('+(n>>16)+','+((n>>8)&255)+','+(n&255)+','+a+')';};
-const ngon=(n,r,rot)=>Array.from({length:n},(_,i)=>[Math.cos((rot||0)+i*TAU/n)*r,Math.sin((rot||0)+i*TAU/n)*r]);
-const P=(c,pts,close)=>{c.beginPath();pts.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));if(close!==false)c.closePath();};
-const rr=(c,x,y,w,h,r)=>{c.beginPath();c.roundRect(x,y,w,h,r);};
-const circ=(c,x,y,r)=>{c.beginPath();c.arc(x,y,r,0,TAU);};
-const eo=x=>1-Math.pow(1-Math.max(0,Math.min(1,x)),3);
-const GC=new Map(), HC=new Map();
-function solid(c,path,o){o=o||{};const R=o.R||18,top=o.top||'#2b3664',bot=o.bot||'#0c1122',key=R+top+bot;let g=GC.get(key);
-  if(!g){g=c.createLinearGradient(-R*.5,-R,R*.5,R);g.addColorStop(0,top);g.addColorStop(1,bot);GC.set(key,g);}
-  c.save();path();c.fillStyle=o.rimfill||'#aebcf2';c.fill();c.clip();c.translate(.7,.95);path();c.fillStyle=g;c.fill();c.restore();
-  c.save();path();c.strokeStyle=o.edge||ICE;c.lineWidth=o.lw||1.3;c.lineJoin='round';c.stroke();c.restore();}
-function halo(c,x,y,r,col,a){const key=r+col+a;let g=HC.get(key);if(!g){g=c.createRadialGradient(0,0,0,0,0,r);for(let i=0;i<=6;i++){const u=i/6,f=1-u*u*(3-2*u);g.addColorStop(u,rgba(col,a*f));}HC.set(key,g);}
-  c.save();c.translate(x,y);c.fillStyle=g;c.beginPath();c.arc(0,0,r,0,TAU);c.fill();c.restore();}
-function lens(c,x,y,r,col){halo(c,x,y,r*3.6,col,.5);c.fillStyle='#070a14';circ(c,x,y,r*1.28);c.fill();c.fillStyle=col;circ(c,x,y,r);c.fill();c.fillStyle='rgba(255,255,255,.92)';circ(c,x-r*.18,y-r*.2,r*.42);c.fill();}
-function glowLine(c,pts,col,w,a){a=a==null?1:a;c.lineCap='round';c.lineJoin='round';for(const [m,al] of [[5.2,.09],[2.7,.2]]){c.strokeStyle=rgba(col,al*a);c.lineWidth=w*m;P(c,pts,false);c.stroke();}c.strokeStyle=rgba(col,.95*a);c.lineWidth=w;P(c,pts,false);c.stroke();c.strokeStyle='rgba(255,255,255,'+(.8*a)+')';c.lineWidth=w*.38;P(c,pts,false);c.stroke();}
-function shadow(c,x,y,rx,ry,a){c.fillStyle='rgba(0,0,0,'+(a==null?.32:a)+')';c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);c.fill();}
-function tag(c,x,y,s,col,sz){c.save();c.font='700 '+(sz||6.4)+'px system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif';c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineWidth=2.4;c.strokeStyle='rgba(8,12,24,.9)';c.strokeText(s,x,y);c.fillStyle=col||'#fff';c.fillText(s,x,y);c.restore();}
-function star4(c,x,y,r,col,a){c.save();c.globalAlpha=a==null?1:a;c.fillStyle=col;c.beginPath();for(let i=0;i<8;i++){const q=i*Math.PI/4-Math.PI/2,rr_=i%2?r*.36:r;c[i?'lineTo':'moveTo'](x+Math.cos(q)*rr_,y+Math.sin(q)*rr_);}c.closePath();c.fill();c.restore();}
-function ring(c,x,y,r,col,a,lw,dash){c.save();c.strokeStyle=rgba(col,a);c.lineWidth=lw||1.2;if(dash)c.setLineDash(dash);circ(c,x,y,r);c.stroke();c.restore();}
-function bolt(c,x,y,ang,len,col,w){c.save();c.translate(x,y);c.rotate(ang);const g=c.createLinearGradient(-len,0,0,0);g.addColorStop(0,rgba(col,0));g.addColorStop(1,rgba(col,.95));c.lineCap='round';c.strokeStyle=g;c.lineWidth=w;c.beginPath();c.moveTo(-len,0);c.lineTo(0,0);c.stroke();halo(c,0,0,w*3.2,col,.5);c.fillStyle='#fff';circ(c,0,0,w*.5);c.fill();c.restore();}
-function sparks(c,x,y,r,col,n,a){c.save();c.strokeStyle=rgba(col,a==null?.9:a);c.lineWidth=.9;c.lineCap='round';for(let i=0;i<n;i++){const q=i*TAU/n+.3;c.beginPath();c.moveTo(x+Math.cos(q)*r,y+Math.sin(q)*r);c.lineTo(x+Math.cos(q)*r*1.9,y+Math.sin(q)*r*1.9);c.stroke();}c.restore();}
-const SH='#8fd0ff';
-const A={TAU,ICE,ICE2,CORE,rgba,ngon,P,rr,circ,eo,solid,halo,lens,glowLine,shadow,tag,star4,ring,bolt,sparks,SH};
-const BLK={R:10,top:'#1a2142',bot:'#070a14',edge:'#7186c8',lw:1};
-const PLATE={R:10,top:'#3d4b80',bot:'#151b36'};
-function line(c,pts,col,w,al){c.save();c.lineCap='round';c.lineJoin='round';c.strokeStyle=rgba(col,al==null?1:al);c.lineWidth=w;c.beginPath();pts.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.stroke();c.restore();}
-function limb(c,pts,w){line(c,pts,ICE,w+1.5);line(c,pts,'#121838',w);line(c,pts,'#33427f',w*.3);}
-function joint(c,x,y,r){solid(c,()=>circ(c,x,y,r),{R:r*2,lw:1});}
-function panel(c,fn,a){c.save();c.strokeStyle=rgba(ICE,a||.4);c.lineWidth=.6;fn();c.stroke();c.restore();}
-function track(c,x,y,len,wd,t,sp,axle){solid(c,()=>rr(c,x-len/2,y-wd/2,len,wd,wd*.42),BLK);
-  c.save();c.beginPath();c.roundRect(x-len/2,y-wd/2,len,wd,wd*.42);c.clip();c.strokeStyle=rgba(ICE,.5);c.lineWidth=.6;sp=sp||1.9;const ph=((t||0)*5)%sp;
-  for(let u=-len/2+ph;u<len/2;u+=sp){c.beginPath();c.moveTo(x+u,y-wd/2);c.lineTo(x+u,y+wd/2);c.stroke();}c.restore();
-  if(axle){c.fillStyle=ICE2;circ(c,x,y,.8);c.fill();}}
-function rotor(c,x,y,r,t,col){c.save();c.translate(x,y);c.fillStyle=rgba(ICE,.09);circ(c,0,0,r);c.fill();ring(c,0,0,r,ICE,.6,.7);
-  c.rotate(t*40);c.lineCap='round';for(let i=0;i<2;i++){c.rotate(i?Math.PI/2:0);c.strokeStyle=rgba('#dfe7ff',.85);c.lineWidth=.9;c.beginPath();c.moveTo(-r*.92,0);c.lineTo(r*.92,0);c.stroke();}
-  c.restore();c.fillStyle=ICE2;circ(c,x,y,.9);c.fill();}
-function cone(c,x0,hw,len,t,col){const path=()=>P(c,[[x0,-hw],[x0+len,0],[x0,hw]]);
-  solid(c,path,{R:len,top:'#5a4650',bot:'#1a1320',edge:'#e0a070',lw:1.1});
-  c.save();path();c.clip();c.strokeStyle=rgba(col,.9);c.lineWidth=.9;const sp=2.4,ph=(t*7)%sp;for(let u=-hw*2+ph;u<len;u+=sp){c.beginPath();c.moveTo(x0+u,-hw);c.lineTo(x0+u+hw*1.3,hw);c.stroke();}c.restore();
-  halo(c,x0+len,0,hw*2.2,col,.55);c.fillStyle='#fff';circ(c,x0+len-.3,0,.7);c.fill();}
-const BOT={};
-function cap(c,x0,y0,x1,y1,w,o){const L=Math.hypot(x1-x0,y1-y0),a=Math.atan2(y1-y0,x1-x0);c.save();c.translate(x0,y0);c.rotate(a);solid(c,()=>rr(c,-w*.5,-w*.5,L+w,w,w*.5),Object.assign({R:L+w,lw:1,top:'#3d4b80',bot:'#151b36'},o||{}));c.restore();}
-/* ---- MENDER (v76 tidy): wheeled chassis, solid jointed repair arm, green emitter. Solid parts only, one outline weight ---- */
-BOT.mender={name:'Mender Bot',acc:'#3ddc84',sh:[13,9],
- tips(o){return o.tier>=3?[[17.2,-5.4],[17.2,5.4]]:[[17.2,-5.4]];},
- body(c,o){const T=o.tier,t=o.t||0,tt=o.tt||0,G='#3ddc84';
-  track(c,-1.5,-8.4,17,3.6,tt,2.8,true);track(c,-1.5,8.4,17,3.6,tt,2.8,true);
-  solid(c,()=>rr(c,-9.6,-6.2,19.2,12.4,3.6),{R:12,lw:1.3});
-  solid(c,()=>rr(c,-9.6,-4,5.2,8,1.8),Object.assign({lw:1.1},PLATE));c.fillStyle=G;c.fillRect(-8.3,-.7,2.6,1.4);
-  panel(c,()=>rr(c,-2.6,-3.6,10.4,7.2,2.2));
-  if(T>=5){c.save();c.translate(2.6,0);solid(c,()=>circ(c,0,0,3.9),{R:8,lw:1.1,edge:G});c.strokeStyle=G;c.lineWidth=1;c.lineCap='round';for(let i=0;i<3;i++){const a=t*1.6+i*TAU/3;c.beginPath();c.arc(0,0,2.5,a,a+.9);c.stroke();}c.fillStyle='#e8fff1';circ(c,0,0,.8);c.fill();c.restore();}
-  else lens(c,3,0,1.3,G);
-  for(const s of [-1,1]){
-    const sh=[4,s*5.4],el=[9.6,s*8.6],wr=[13.8,s*5.4];
-    if(s<0||T>=3){cap(c,sh[0],sh[1],el[0],el[1],2.8);cap(c,el[0],el[1],wr[0],wr[1],2.5);
-      solid(c,()=>circ(c,el[0],el[1],1.9),{R:5,lw:1});
-      solid(c,()=>rr(c,wr[0]-.4,wr[1]-1.7,3.8,3.4,1.2),Object.assign({R:5,lw:1},PLATE));lens(c,wr[0]+3.4,wr[1],1,G);}
-    solid(c,()=>circ(c,sh[0],sh[1],2.4),{R:6,lw:1.1});solid(c,()=>circ(c,sh[0],sh[1],1.1),Object.assign({R:3,lw:.8},PLATE));
-  }
- }};
-/* ---- SCOUT: rotor drone, marks enemies ---- */
-BOT.scout={name:'Scout Bot',acc:'#fff27a',sh:[11,6],hover:true,
- body(c,o){const T=o.tier,t=o.t||0,tt=o.tt||0,G='#fff27a';
-  const rp=T>=3?[[1,-9.6,4.4],[1,9.6,4.4],[-7,-8.2,3.6],[-7,8.2,3.6]]:[[1,-9.6,4.4],[1,9.6,4.4]];
-  for(const [x,y] of rp)limb(c,[[x*.55,Math.sign(y)*2.2],[x,y]],1.3);
-  solid(c,()=>P(c,[[11.4,0],[4,-3.4],[-7.6,-2.8],[-10,0],[-7.6,2.8],[4,3.4]]),{R:12,lw:1.25});
-  panel(c,()=>{c.beginPath();c.moveTo(-8,0);c.lineTo(3,0);});panel(c,()=>rr(c,-6,-1.8,8,3.6,1.6),.3);
-  lens(c,7.6,0,1.5,G);
-  if(T>=5){c.save();c.translate(-3,0);solid(c,()=>circ(c,0,0,3.6),{R:6,lw:1});c.strokeStyle=G;c.lineWidth=1;c.lineCap='round';const a=t*3;c.beginPath();c.moveTo(0,0);c.lineTo(Math.cos(a)*3.2,Math.sin(a)*3.2);c.stroke();c.restore();
-    c.strokeStyle=rgba(G,.9);c.lineWidth=1;c.beginPath();c.moveTo(11.4,0);c.lineTo(16.4,0);c.stroke();halo(c,16.4,0,4,G,.7);}
-  for(const [x,y,r] of rp)rotor(c,x,y,r,t,G);
- }};
-/* ---- MAGNET: 4-wheel rover, coil arm, hopper ---- */
-BOT.vacuum={name:'Magnet Bot',acc:'#8fd0ff',sh:[15,9],mouth(o){return [o.tier>=3?19:17,0];},
- body(c,o){const T=o.tier,t=o.t||0,tt=o.tt||0,G='#8fd0ff';
-  for(const sx of [-1,1]){track(c,4.6,sx*7.8,5.2,3,tt,2.8,true);track(c,-6,sx*7.8,5.2,3,tt,2.8,true);}
-  solid(c,()=>rr(c,-10,-5.8,18.6,11.6,3.4),{R:12,lw:1.3});panel(c,()=>rr(c,-1.6,-3.8,8.4,7.6,2));
-  // hopper
-  c.fillStyle='#070a14';c.beginPath();c.roundRect(-9,-4,7.4,8,1.8);c.fill();c.strokeStyle=ICE;c.lineWidth=1;c.stroke();
-  for(const [x,y] of [[-7.4,-1.8],[-5.2,1.4],[-3.4,-.8],[-6.6,2.4]]){star4(c,x,y,1.1,'#e8f6ff',.95);}halo(c,-5.8,0,6,G,.22);
-  const R=T>=3?5.2:4.2,hx=T>=3?15:13.6;
-  limb(c,[[8,0],[hx-R*.6,0]],2);joint(c,8,0,1.6);
-  const U=(r,w,al)=>{c.save();c.translate(hx,0);c.lineCap='butt';const a0=.8,a1=TAU-.8;c.strokeStyle=ICE;c.lineWidth=w+1.5;c.beginPath();c.arc(0,0,r,a0,a1);c.stroke();c.strokeStyle='#121838';c.lineWidth=w;c.beginPath();c.arc(0,0,r,a0,a1);c.stroke();
-    c.strokeStyle=rgba(G,.85*al);c.lineWidth=w;c.setLineDash([.9,1.1]);c.beginPath();c.arc(0,0,r,a0,a1);c.stroke();c.setLineDash([]);
-    for(const q of [a0,a1]){const x=Math.cos(q)*r,y=Math.sin(q)*r;halo(c,x+Math.cos(q)*.9,y+Math.sin(q)*.9,4,G,.7*al);c.fillStyle='#e8f6ff';circ(c,x+Math.cos(q)*.9,y+Math.sin(q)*.9,1.1);c.fill();}c.restore();};
-  U(R,2.4,1);if(T>=3)U(R+3.4,1.8,.8);
-  if(T>=5){c.save();c.translate(-5.8,0);solid(c,()=>circ(c,0,0,4.2),{R:8,lw:1.1});c.strokeStyle=rgba(G,.9);c.lineWidth=.9;c.rotate(-t*7);for(let i=0;i<4;i++){c.rotate(TAU/4);c.beginPath();c.moveTo(.8,0);c.lineTo(3.6,1.2);c.stroke();}c.fillStyle='#e8f6ff';circ(c,0,0,.9);c.fill();c.restore();
-    c.save();c.setLineDash([2,2.4]);ring(c,hx,0,R+7,G,.5,.8);c.restore();}
-  lens(c,2.8,-2.4,1.1,G);
- }};
-/* ---- DRILL: tracked, drill head(s), ore bin ---- */
-BOT.miner={name:'Drill Bot',acc:'#ffb36b',sh:[15,10],
- body(c,o){const T=o.tier,t=o.t||0,tt=o.tt||0,G='#ffb36b',w=T>=3?7.4:6.2;
-  track(c,-1,-w-1.1,18,3.8,tt,2.4);track(c,-1,w+1.1,18,3.8,tt,2.4);
-  solid(c,()=>rr(c,-9,-w+.2,16.4,2*w-.4,2.8),{R:12,lw:1.3});panel(c,()=>rr(c,-2.4,-w+2.4,8.4,2*w-4.8,1.8));
-  // ore bin
-  c.fillStyle='#070a14';c.beginPath();c.roundRect(-8,-w+1.8,6,2*w-3.6,1.6);c.fill();c.strokeStyle=ICE;c.lineWidth=1;c.stroke();
-  for(const [x,y,r] of [[-5.8,-1.6,1.5],[-4.6,1.2,1.3],[-6.2,2,1]]){c.save();c.translate(x,y);P(c,ngon(6,r,0));c.fillStyle='#8fd0ff';c.fill();c.strokeStyle='#e8f6ff';c.lineWidth=.5;c.stroke();c.restore();}
-  if(T>=3){solid(c,()=>P(c,[[7.4,-w+.4],[10,-w*.6],[10,w*.6],[7.4,w-.4]]),Object.assign({lw:1.1},PLATE));}
-  lens(c,2,-w+2.4,1.1,G);
-  if(T>=5){cone(c,9.6,4.4,9.6,t,G);cone(c,9,2.3,6.6,t*1.1,G);c.save();c.scale(1,-1);cone(c,9,2.3,6.6,t*1.1,G);c.restore();c.save();c.translate(-3,0);rr(c,-1,-1,2,2,.4);c.restore();}
-  else if(T>=3){for(const s of [-1,1]){c.save();c.translate(0,s*3.6);limb(c,[[7,0],[10,0]],1.6);cone(c,9.6,2.6,7.6,t*(s>0?1:1.1),G);c.restore();}}
-  else{limb(c,[[7,0],[10,0]],1.8);cone(c,9.8,3.5,8.2,t,G);}
- }};
-/* ---- DIVIDEND: vault on casters, coin slot, payout meter ---- */
-BOT.dividend={name:'Dividend Bot',acc:'#ffd23f',sh:[13,10],slot(o){return [9.8,0];},
- body(c,o){const T=o.tier,t=o.t||0,tt=o.tt||0,G='#ffd23f',prog=o.prog==null?.7:o.prog;
-  for(const [x,y] of [[-6.4,-8.6],[6.4,-8.6],[-6.4,8.6],[6.4,8.6]])track(c,x,y,4.4,2.4,tt,2.4,true);
-  solid(c,()=>rr(c,-9,-8,18,16,3.2),{R:14,lw:1.4});
-  if(T>=3){for(const [x,y] of [[-9,-8],[9,-8],[-9,8],[9,8]]){c.save();c.translate(x,y);c.rotate(Math.atan2(-y,-x));solid(c,()=>rr(c,-1.2,-1.2,4.4,4.4,1.1),Object.assign({lw:1},PLATE));c.restore();}}
-  panel(c,()=>rr(c,-7,-6,14,12,2),.35);
-  // door
-  solid(c,()=>circ(c,0,0,5),{R:8,top:'#33427f',bot:'#0d1226',lw:1.2});
-  c.save();c.rotate(t*.5);c.strokeStyle=rgba(ICE2,.85);c.lineWidth=1;c.lineCap='round';for(let i=0;i<3;i++){c.rotate(TAU/3);c.beginPath();c.moveTo(.8,0);c.lineTo(3.6,0);c.stroke();}c.restore();
-  c.fillStyle=G;circ(c,0,0,1);c.fill();
-  // meter
-  c.strokeStyle=rgba(G,.22);c.lineWidth=1.3;circ(c,0,0,6.6);c.stroke();c.strokeStyle=G;c.lineCap='round';c.beginPath();c.arc(0,0,6.6,-Math.PI/2,-Math.PI/2+TAU*prog);c.stroke();
-  // coin slot
-  halo(c,9,0,5,G,.5);c.fillStyle='#070a14';c.fillRect(8.4,-2.4,1.4,4.8);c.fillStyle=G;c.fillRect(8.7,-1.9,.8,3.8);
-  if(T>=5){for(const [x,y] of [[-6.2,-6.2],[-6.2,6.2],[6.2,-6.2],[6.2,6.2]]){halo(c,x,y,3.2,G,.55);c.fillStyle='#fff3b0';circ(c,x,y,.9);c.fill();}
-    c.save();c.rotate(t*.6);c.setLineDash([2,2.2]);ring(c,0,0,8.2,'#ffe58a',.8,.9);c.restore();}
- }};
-/* ---- SALVAGE (v76 tidy): crab walker, four even legs, solid claws, scrap bin ---- */
-BOT.salvage={name:'Salvage Bot',acc:'#ff9f43',sh:[14,11],
- claws(o){return [[18.4,-4.8],[18.4,4.8]];},
- body(c,o){const T=o.tier,t=o.t||0,tt=o.tt||0,G='#ff9f43',open=o.open==null?.5:o.open;
-  const LEG={R:8,lw:.9};
-  for(const sx of [1,-1])for(const s of [-1,1]){const ph=Math.sin(tt*5+(sx>0?0:Math.PI)+(s>0?Math.PI:0))*1.5;
-    const hx=sx>0?3.8:-5.4,hip=[hx,s*4.4],foot=[hx+(sx>0?2.2:-2.2)+ph,s*11.2];
-    cap(c,hip[0],hip[1],foot[0],foot[1],2.6,LEG);solid(c,()=>rr(c,foot[0]-1.7,foot[1]-.9,3.4,2.2,1),{R:5,lw:.9});}
-  solid(c,()=>P(c,[[8,-4.8],[2.4,-7.2],[-5.6,-6.4],[-9.6,-3.4],[-9.6,3.4],[-5.6,6.4],[2.4,7.2],[8,4.8]]),{R:12,lw:1.3});
-  panel(c,()=>rr(c,-3.4,-3.2,8.2,6.4,2));
-  if(T>=5){solid(c,()=>P(c,[[-3,-6.6],[-9.4,-5],[-11.8,-1.8],[-11.8,1.8],[-9.4,5],[-3,6.6]]),Object.assign({lw:1.1},PLATE));
-    c.save();c.translate(-7.6,0);solid(c,()=>circ(c,0,0,3.2),{R:7,lw:1,edge:G});c.rotate(t*3);c.strokeStyle=G;c.lineWidth=.9;c.lineCap='round';for(let i=0;i<3;i++){c.rotate(TAU/3);c.beginPath();c.moveTo(.6,0);c.lineTo(2.2,0);c.stroke();}c.restore();}
-  else{solid(c,()=>rr(c,-10,-3.8,6.2,7.6,1.6),Object.assign({lw:1.1},PLATE));c.fillStyle=G;c.fillRect(-8.8,-2.6,1,5.2);c.fillRect(-6.8,-2.6,1,5.2);}
-  lens(c,2.2,0,1.3,G);
-  for(const s of [-1,1]){const sh=[6.6,s*4.4],el=[11,s*7.2],wr=[14.6,s*4.8];
-    cap(c,sh[0],sh[1],el[0],el[1],2.6);cap(c,el[0],el[1],wr[0],wr[1],2.4);
-    solid(c,()=>circ(c,sh[0],sh[1],2),{R:5,lw:1});solid(c,()=>circ(c,el[0],el[1],1.7),{R:5,lw:1});
-    for(const k of [-1,1]){c.save();c.translate(wr[0],wr[1]);c.rotate(k*(.08+open*.42));solid(c,()=>P(c,[[0,0],[5.2,k*.6],[5.9,k*1.6],[4.4,k*2],[0,k*2]]),{R:6,top:'#5a4650',bot:'#1a1320',edge:G,lw:.9});c.restore();}
-    solid(c,()=>circ(c,wr[0],wr[1],1.5),{R:4,lw:1,edge:G});}
-  if(T>=3){c.save();c.translate(9.8,0);c.rotate(t*10);const g=[];for(let i=0;i<16;i++){const a=i*TAU/16,r=i%2?2.1:2.9;g.push([Math.cos(a)*r,Math.sin(a)*r]);}solid(c,()=>P(c,g),{R:6,lw:.9,edge:G});c.fillStyle='#070a14';circ(c,0,0,1);c.fill();c.restore();}
- }};
-/* ---- GRAVITY: hover ring with a well in the middle ---- */
-BOT.gravity={name:'Gravity Bot',acc:'#9a7bff',sh:[12,9],hover:true,
- body(c,o){const T=o.tier,t=o.t||0,tt=o.tt||0,G='#9a7bff',n=T>=5?6:3;
-  for(let i=0;i<n;i++){const a=i*TAU/n+Math.PI/n;const x=Math.cos(a)*9.2,y=Math.sin(a)*9.2;halo(c,x,y,4.6,G,.45);solid(c,()=>circ(c,x,y,2),{R:4,lw:1});c.fillStyle='#070a14';circ(c,x,y,.9);c.fill();}
-  const ro=9.6,ri=4.8;const path=()=>{c.beginPath();for(let i=0;i<6;i++){const a=i*TAU/6+Math.PI/6;c[i?'lineTo':'moveTo'](Math.cos(a)*ro,Math.sin(a)*ro);}c.closePath();c.moveTo(ri,0);c.arc(0,0,ri,0,TAU,true);};
-  solid(c,path,{R:12,lw:1.3});
-  panel(c,()=>{c.beginPath();c.arc(0,0,7.2,0,TAU);});
-  // well
-  const g=c.createRadialGradient(0,0,0,0,0,ri);g.addColorStop(0,'#000');g.addColorStop(.65,'#0a0618');g.addColorStop(1,rgba(G,.35));c.fillStyle=g;circ(c,0,0,ri-.3);c.fill();
-  c.strokeStyle=rgba(G,.9);c.lineWidth=.9;c.lineCap='round';for(let i=0;i<3;i++){const a=-t*2+i*TAU/3;c.beginPath();c.arc(0,0,3.2,a,a+1.1);c.stroke();}
-  halo(c,0,0,3.4,G,.7);c.fillStyle='#fff';circ(c,0,0,.9);c.fill();
-  for(let i=0;i<3;i++){const a=i*TAU/3-Math.PI/2;lens(c,Math.cos(a)*7.4,Math.sin(a)*7.4,.8,G);}
-  if(T>=3){c.save();c.rotate(t*.9);c.setLineDash([2.2,2]);ring(c,0,0,12.2,G,.6,.9);c.restore();}
-  if(T>=5){c.save();c.rotate(-t*.6);c.strokeStyle=rgba('#d6c8ff',.9);c.lineWidth=1.3;c.lineCap='round';for(let i=0;i<4;i++){const a=i*TAU/4;c.beginPath();c.arc(0,0,15.2,a,a+.8);c.stroke();}c.restore();}
- }};
-/* ---- STASIS: octagon pod with four pulse fins on omni-wheels ---- */
-BOT.stasis={name:'Stasis Bot',acc:'#6df0e8',sh:[12,10],
- body(c,o){const T=o.tier,t=o.t||0,tt=o.tt||0,G='#6df0e8',prog=o.prog==null?.8:o.prog;
-  for(let i=0;i<3;i++){const a=i*TAU/3+Math.PI/6;c.save();c.rotate(a);track(c,9.4,0,2.8,4.4,tt,1.6);c.restore();}
-  const nf=T>=3?8:4;
-  for(let i=0;i<nf;i++){c.save();c.rotate(i*TAU/nf);const L=nf===8&&i%2?9.2:12.4;solid(c,()=>P(c,[[6,-2],[L,-3.6],[L,3.6],[6,2]]),Object.assign({lw:1.1},PLATE));c.fillStyle=G;c.fillRect(L-1.4,-2,1,4);c.restore();}
-  solid(c,()=>P(c,ngon(8,8,Math.PI/8)),{R:12,lw:1.3});panel(c,()=>P(c,ngon(8,5.6,Math.PI/8)));
-  solid(c,()=>circ(c,0,0,3.6),{R:6,top:'#33427f',bot:'#0d1226',lw:1.1});
-  c.strokeStyle=rgba(G,.25);c.lineWidth=1.4;circ(c,0,0,6.4);c.stroke();c.strokeStyle=G;c.lineCap='round';c.beginPath();c.arc(0,0,6.4,-Math.PI/2,-Math.PI/2+TAU*prog);c.stroke();
-  lens(c,0,0,1.7,G);
-  if(T>=5){c.save();c.rotate(t*.7);for(let i=0;i<4;i++){c.rotate(TAU/4);c.save();c.translate(15.4,0);halo(c,0,0,3.6,G,.5);solid(c,()=>P(c,ngon(6,1.9,0)),{R:4,lw:.9,edge:G});c.restore();}c.restore();}
- }};
-/* ---- MOWER: wheeled deck with spinning blade discs ---- */
-BOT.mower={name:'Mower Bot',acc:'#ff6b4a',sh:[15,13],
- body(c,o){const T=o.tier,t=o.t||0,tt=o.tt||0,G='#ff6b4a';
-  for(const s of [-1,1]){track(c,-7.4,s*9.8,6.6,3.6,tt,2.6,true);}
-  solid(c,()=>rr(c,-11,-7,13,14,3.4),{R:12,lw:1.3});panel(c,()=>rr(c,-8,-4,7,8,2));lens(c,-4.6,0,1.4,G);
-  const ys=T>=3?[-7.6,0,7.6]:[-5.6,5.6],w=T>=3?12.4:9.6;
-  solid(c,()=>rr(c,0,-w-1,10.8,2*w+2,3.2),Object.assign({lw:1.2},PLATE));
-  const rd=T>=3?3.9:4.6;
-  for(const y of ys){c.save();c.translate(9.4,y);c.fillStyle='#070a14';circ(c,0,0,rd+1);c.fill();if(T>=5)halo(c,0,0,rd*2.2,G,.4);c.rotate(t*18*(y>=0?1:-1));
-    for(let i=0;i<3;i++){c.rotate(TAU/3);solid(c,()=>P(c,[[.8,-.9],[rd,-.2],[rd+.8,.6],[.8,.9]]),{R:6,top:'#6a4a52',bot:'#201318',edge:G,lw:.9});}
-    c.restore();c.fillStyle=ICE2;circ(c,9.4,y,.9);c.fill();}
-  if(T>=5){for(const s of [-1,1]){solid(c,()=>P(c,[[2,s*(w+1)],[7,s*(w+1)],[10,s*(w+3.4)],[2,s*(w+3.4)]]),Object.assign({lw:1},PLATE));}}
- }};
-/* ---- TETHER: twin hover spools that link enemies ---- */
-BOT.tether={name:'Tether Bot',acc:'#ff7ad9',sh:[12,13],hover:true,
- tips(o){return o.tier>=3?[[9.6,-11.8],[9.6,11.8],[-6.5,-15],[-6.5,15]]:[[9.6,-11.8],[9.6,11.8]];},
- body(c,o){const T=o.tier,t=o.t||0,tt=o.tt||0,G='#ff7ad9';
-  const pod=(x,y,r,s,out)=>{limb(c,[[x*.3,s*2.6],[x,y]],1.6);halo(c,x-r,y,4,G,.28);solid(c,()=>circ(c,x,y,r),{R:r*2,lw:1.2});
-    c.strokeStyle=rgba(ICE,.5);c.lineWidth=.6;circ(c,x,y,r*.72);c.stroke();circ(c,x,y,r*.46);c.stroke();
-    c.save();c.translate(x,y);c.rotate(t*2*s);c.strokeStyle=rgba(G,.9);c.lineWidth=.9;c.lineCap='round';c.beginPath();c.arc(0,0,r*.6,0,1.2);c.stroke();c.restore();
-    const tx=out?x:x+r+1.6,ty=out?y+s*(r+1.8):y+s*2.4;limb(c,[[x+(out?0:r*.5),y+s*(out?r*.6:r*.4)],[tx,ty]],1.2);lens(c,tx+(out?0:.4),ty,.9,G);};
-  if(T>=3){pod(-6.5,-9.6,3.2,-1,true);pod(-6.5,9.6,3.2,1,true);}
-  pod(3.5,-9.4,4.2,-1);pod(3.5,9.4,4.2,1);
-  solid(c,()=>P(c,ngon(6,6.2,0)),{R:9,lw:1.3});panel(c,()=>P(c,ngon(6,3.8,0)));
-  lens(c,2.2,0,1.3,G);
-  if(T>=5){c.save();c.setLineDash([2,2]);c.rotate(t*.8);ring(c,0,0,9.6,G,.7,.9);c.restore();}
- }};
-A.BOT=BOT;
-A.drawBot=function(c,key,o){const d=BOT[key];o=Object.assign({tier:3,t:.7,face:0},o);const lift=d.hover?5+Math.sin(o.t*2.6)*.9:0;
-  shadow(c,1.2,3.6+lift*.8,d.sh[0],d.sh[1]*.8,d.hover?.2:.3);c.save();c.translate(0,-lift*.45);c.rotate(o.face||0);d.body(c,o);c.restore();};
-A.botTip=function(key,o,i,bx,by,s){const d=BOT[key];const q=(d.tips?d.tips(o):[[0,0]])[i||0];const lift=d.hover?5+Math.sin((o.t||0)*2.6)*.9:0;const f=o.face||0,cs=Math.cos(f),sn=Math.sin(f);return [bx+(q[0]*cs-q[1]*sn)*s,by+(q[0]*sn+q[1]*cs-lift*.45)*s];};
-return A;
-})();
-
-/* ---------- v76 Forge bots in play: the approved mockup machines (FGB), light animation and the behaviour cues from the mockup scenes ---------- */
-const FGK = 2.6;   // world units per mockup unit (mockup showed them at 2.7; a little smaller so the arena stays readable)
-const FGKEY = { mender: 'mender', scout: 'scout', magnet: 'vacuum', drill: 'miner', dividend: 'dividend', salvage: 'salvage', gravity: 'gravity', stasis: 'stasis', tether: 'tether', mower: 'mower' };
-const fgAng = (a, b, k) => { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * k; };
-function fgBotState(b, r) {
-  const now = GS.t, dt = r.ls == null ? 0 : Math.min(0.1, Math.max(0, now - r.ls)); r.ls = now;
-  const dd = r.lx == null ? 0 : Math.hypot(r.x - r.lx, r.y - r.ly); r.lx = r.x; r.ly = r.y; if (dd < 200) r.odo = (r.odo || 0) + dd / FGK;
-  let want = r.a || 0;
-  if (b.id === 'mender' || b.id === 'dividend') want = Math.atan2(P.y - r.y, P.x - r.x);
-  else if (b.id === 'scout') { const m = r.marks && r.marks[0]; if (m && !m.dead) want = Math.atan2(m.y - r.y, m.x - r.x); }
-  else if (b.id === 'tether') { const g = FG_TETH[0]; if (g && g.list.length >= 2) want = Math.atan2((g.list[0].y + g.list[1].y) / 2 - r.y, (g.list[0].x + g.list[1].x) / 2 - r.x); else want = Math.atan2(P.y - r.y, P.x - r.x); }
-  r.da = r.da == null ? want : fgAng(r.da, want, Math.min(1, dt * 9));
-}
-function fgNode(c, x, y, s) {
-  const A = FGB; A.shadow(c, x, y + 4, 16 * s, 6 * s, .3); A.halo(c, x, y, 32 * s, '#8fd0ff', .22);
-  const cry = (cx, cy, r, rot) => { c.save(); c.translate(cx, cy); c.rotate(rot); const p = () => A.P(c, A.ngon(6, r, 0)); const g = c.createLinearGradient(-r, -r, r, r); g.addColorStop(0, '#eaf8ff'); g.addColorStop(.55, '#7fc8f0'); g.addColorStop(1, '#2f7fb8'); p(); c.fillStyle = g; c.fill(); c.strokeStyle = 'rgba(255,255,255,.65)'; c.lineWidth = .8; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(i * Math.PI / 3 * 2) * r, Math.sin(i * Math.PI / 3 * 2) * r); c.stroke(); } p(); c.strokeStyle = '#e9f8ff'; c.lineWidth = 1.2; c.stroke(); c.restore(); };
-  cry(x - 9 * s, y + 3 * s, 7 * s, .2); cry(x + 9 * s, y + 5 * s, 6 * s, .6); cry(x, y - 5 * s, 9 * s, 0);
-}
-const fgLoc = (o, k) => [Math.cos(o.face) * k[0] - Math.sin(o.face) * k[1], Math.sin(o.face) * k[0] + Math.cos(o.face) * k[1]];
-function fgOpts(b, r, t) {
-  const o = { tier: t, t: GS.t, tt: (r.odo || 0) / 10, face: b.id === 'gravity' || b.id === 'stasis' ? 0 : (r.da || 0), open: 0.5 };
-  if (b.id === 'salvage') o.open = r.kt && GS.t - r.kt < 1.2 ? 0.8 : 0.4 + 0.12 * Math.sin(GS.t * 3);
-  if (b.id === 'dividend') o.prog = Math.max(0.04, Math.min(1, GS.shards / Math.max(1, interestCap(Math.max(1, GS.wave)))));
-  if (b.id === 'stasis') { const every = t >= 5 ? 4.5 : t >= 4 ? 5 : 6; o.prog = Math.min(1, (r.cd || 0) / every); }
-  return o;
-}
-/* cues that sit under everything: ore nodes, gravity wells, freeze ring reach, mower lanes, tether cables */
-function fgUnder(c, S) {
-  const A = FGB, bots = GS.fbots || [];
-  if (fgBot('drill')) for (const o of fgOre()) { if (!onScreen(o.x, o.y, 60)) continue; c.save(); c.translate(sx(o.x), sy(o.y)); c.scale(S, S); fgNode(c, 0, 0, 0.8); c.restore(); }
-  for (const b of bots) {
-    const r = FGR.get(b); if (!r || !onScreen(r.x, r.y, 320 * S)) continue; const t = fgT(b), X = sx(r.x), Y = sy(r.y);
-    if (b.id === 'gravity' && r.R) {
-      const R = r.R * S, sq = r.sqOn > GS.t, ph = (GS.t * 0.6) % 1;
-      A.halo(c, X, Y, R, '#9a7bff', sq ? 0.2 : 0.1);
-      [1, 0.67, 0.36].forEach((k, i) => { c.save(); c.lineDashOffset = -GS.t * 12 * S - i * 3 * S; A.ring(c, X, Y, R * k, '#9a7bff', (sq ? 0.8 : 0.58) - i * 0.12, 1.2 * S, [6 * S, 5 * S]); c.restore(); });
-      c.strokeStyle = '#cbb8ff'; c.lineWidth = 1.3 * S; c.lineCap = 'round'; c.globalAlpha = 0.75;
-      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.3, u = (ph + i * 0.37) % 1, r0 = R * (0.95 - u * 0.5), r1 = r0 - 14 * S; const x0 = X + Math.cos(a) * r0, y0 = Y + Math.sin(a) * r0, x1 = X + Math.cos(a) * r1, y1 = Y + Math.sin(a) * r1; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.moveTo(x1 + Math.cos(a + 0.5) * 4 * S, y1 + Math.sin(a + 0.5) * 4 * S); c.lineTo(x1, y1); c.lineTo(x1 + Math.cos(a - 0.5) * 4 * S, y1 + Math.sin(a - 0.5) * 4 * S); c.stroke(); }
-      c.globalAlpha = 1;
-    }
-    if (b.id === 'stasis') {
-      const R = [90, 100, 110, 110, 110][t - 1] * S, since = r.flash ? GS.t - r.flash : 9;
-      A.ring(c, X, Y, R, '#6df0e8', 0.14, 1 * S, [5 * S, 6 * S]);
-      if (since < 0.45) { const u = since / 0.45; A.halo(c, X, Y, R, '#6df0e8', 0.12 * (1 - u)); A.ring(c, X, Y, R * (0.25 + 0.75 * u), '#6df0e8', 0.95 * (1 - u * 0.5), 2.2 * S); A.ring(c, X, Y, R * (0.25 + 0.75 * u) * 0.97, '#d6fffb', 0.5 * (1 - u), 0.8 * S); }
-      if (since < 1.3) SH.query(r.x, r.y, R / S + 24, (e) => { if (e.dead || e.freezeT <= 0 || Math.hypot(e.x - r.x, e.y - r.y) > R / S + e.r) return; const ex = sx(e.x), ey = sy(e.y), er = e.r * S; c.fillStyle = A.rgba('#6df0e8', 0.22); c.beginPath(); c.arc(ex, ey, er + 3 * S, 0, TAU); c.fill(); c.strokeStyle = '#6df0e8'; c.lineWidth = 1.3 * S; A.P(c, A.ngon(6, er + 5 * S, Math.PI / 6)); c.stroke(); });
-    }
-    if (b.id === 'mower' && r.goal) {
-      const a = r.a || 0, W = (t >= 3 ? 22 : 16) * S, X2 = sx(r.goal[0]), Y2 = sy(r.goal[1]);
-      c.save(); c.translate(X, Y); c.rotate(a); const g = c.createLinearGradient(-160 * S, 0, 0, 0); g.addColorStop(0, 'rgba(255,107,74,0)'); g.addColorStop(1, 'rgba(255,107,74,.16)'); c.fillStyle = g; c.fillRect(-160 * S, -W, 160 * S, W * 2); c.restore();
-      c.save(); c.setLineDash([6 * S, 6 * S]); c.strokeStyle = 'rgba(255,140,110,.4)'; c.lineWidth = 1.1 * S; c.beginPath(); c.moveTo(X, Y); c.lineTo(X2, Y2); c.stroke(); c.restore();
-      const d = Math.hypot(X2 - X, Y2 - Y); if (d > 60 * S) { c.strokeStyle = 'rgba(255,170,140,.8)'; c.lineWidth = 1.5 * S; c.lineCap = 'round'; c.lineJoin = 'round'; const ux = (X2 - X) / d, uy = (Y2 - Y) / d; for (let k = 1; k <= 4; k++) { const q = (46 * k + (GS.t * 30) % 46) * S; if (q > d - 10 * S) break; const px = X + ux * q, py = Y + uy * q; c.beginPath(); c.moveTo(px - ux * 5 * S - uy * 5 * S, py - uy * 5 * S + ux * 5 * S); c.lineTo(px + ux * S, py + uy * S); c.lineTo(px - ux * 5 * S + uy * 5 * S, py - uy * 5 * S - ux * 5 * S); c.stroke(); } }
-    }
-    if (b.id === 'magnet') { const R = (t >= 3 ? 150 : 100) * S; A.ring(c, X, Y, R, '#8fd0ff', 0.28, 1.1 * S, [5 * S, 5 * S]); }
-    if (b.id === 'drill' && r.node) { const nx = sx(r.node.x), ny = sy(r.node.y); A.ring(c, nx, ny, 36 * S, '#ffd23f', 0.22, 2.2 * S); c.strokeStyle = '#ffd23f'; c.lineWidth = 2.2 * S; c.lineCap = 'round'; c.beginPath(); c.arc(nx, ny, 36 * S, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, (r.acc || 0) / 3)); c.stroke(); }
-  }
-  if (FG_TETH.length) for (const g of FG_TETH) {
-    const pts = g.list.filter((e) => !e.dead).map((e) => [sx(e.x), sy(e.y)]); if (pts.length < 2) continue;
-    A.glowLine(c, pts, '#ff7ad9', 1.4 * S, 1);
-    const mx = (pts[0][0] + pts[1][0]) / 2, my = (pts[0][1] + pts[1][1]) / 2; A.halo(c, mx, my, 8 * S, '#ff7ad9', 0.7); c.save(); c.translate(mx, my); c.rotate(Math.PI / 4); c.fillStyle = '#ffd6f3'; c.fillRect(-2.2 * S, -2.2 * S, 4.4 * S, 4.4 * S); c.restore();
-    c.save(); c.setLineDash([3 * S, 3 * S]); c.strokeStyle = '#ff7ad9'; c.lineWidth = 1.3 * S; for (const e of g.list) { if (e.dead) continue; c.beginPath(); c.arc(sx(e.x), sy(e.y), (e.r + 6) * S, 0, TAU); c.stroke(); } c.restore();
-  }
-}
-/* shard orbs, the bots themselves, and the cues that go on top */
-function fgOver(c, S) {
-  const A = FGB, bots = GS.fbots || [], k = S * FGK;
-  for (const o of FG_ORBS) { const X = sx(o.x), Y = sy(o.y); c.globalAlpha = o.t > 8 ? 0.4 + 0.6 * Math.abs(Math.sin(o.t * 10)) : 1; if (o.pull) { const d = Math.hypot(P.x - o.x, P.y - o.y) || 1; c.strokeStyle = 'rgba(143,208,255,.8)'; c.lineWidth = 1.5 * S; c.lineCap = 'round'; c.beginPath(); c.moveTo(X - (P.x - o.x) / d * 12 * S, Y - (P.y - o.y) / d * 12 * S); c.lineTo(X, Y); c.stroke(); } A.star4(c, X, Y, 4 * S, o.pull ? '#e8f6ff' : A.SH, 1); c.globalAlpha = 1; }
-  for (const b of bots) {
-    const r = FGR.get(b); if (!r || !onScreen(r.x, r.y, 80 * S)) continue;
-    const t = fgT(b), key = FGKEY[b.id], X = sx(r.x), Y = sy(r.y); fgBotState(b, r); const o = fgOpts(b, r, t);
-    // marks first so the bot sits above them
-    if (b.id === 'scout' && r.marks) for (const e of r.marks) { if (e.dead) continue; const ex = sx(e.x), ey = sy(e.y), er = e.r * S;
-      c.save(); c.setLineDash([4 * S, 4 * S]); c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.2 * S; c.beginPath(); c.arc(ex, ey, er + 6 * S, 0, TAU); c.stroke(); c.restore();
-      c.strokeStyle = '#fff27a'; c.lineWidth = 1.5 * S; c.lineCap = 'round'; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; c.beginPath(); c.moveTo(ex + Math.cos(a) * (er + 9 * S), ey + Math.sin(a) * (er + 9 * S)); c.lineTo(ex + Math.cos(a) * (er + 13 * S), ey + Math.sin(a) * (er + 13 * S)); c.stroke(); }
-      const ang = Math.atan2(ey - Y, ex - X), d = Math.hypot(ex - X, ey - Y), g = c.createLinearGradient(X, Y, ex, ey); g.addColorStop(0, 'rgba(255,242,122,.3)'); g.addColorStop(1, 'rgba(255,242,122,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(X, Y); c.lineTo(X + Math.cos(ang - 0.06) * d, Y + Math.sin(ang - 0.06) * d); c.lineTo(X + Math.cos(ang + 0.06) * d, Y + Math.sin(ang + 0.06) * d); c.closePath(); c.fill(); }
-    if (b.id === 'mender' && r.healing) { const pX = sx(P.x), pY = sy(P.y), pr = (P.r + 9) * S; c.save(); c.globalAlpha = 0.7 + 0.25 * Math.sin(GS.t * 5); A.ring(c, pX, pY, pr, '#3ddc84', 0.9, 1.2 * S); A.halo(c, pX, pY, pr * 1.3, '#3ddc84', 0.14); c.restore(); }
-    c.save(); c.translate(X, Y); c.scale(k, k); A.drawBot(c, key, o); c.restore();
-    const tip = (i) => A.botTip(key, o, i, X, Y, k);
-    if (b.id === 'mender' && r.healing) { const pX = sx(P.x), pY = sy(P.y); for (let i = 0; i < (t >= 3 ? 2 : 1); i++) { const tp = tip(i), dx = pX - tp[0], dy = pY - tp[1], d = Math.hypot(dx, dy) || 1, ex = pX - dx / d * (P.r + 4) * S, ey = pY - dy / d * (P.r + 4) * S;
-      c.save(); c.setLineDash([4 * S, 3 * S]); c.lineDashOffset = -GS.t * 20 * S - i * 2 * S; c.lineCap = 'round'; c.strokeStyle = 'rgba(61,220,132,.3)'; c.lineWidth = 3 * S; c.beginPath(); c.moveTo(tp[0], tp[1]); c.lineTo(ex, ey); c.stroke(); c.strokeStyle = '#8dffbd'; c.lineWidth = 1.2 * S; c.stroke(); c.restore(); } }
-    if (b.id === 'tether') { const ends = []; for (const g of FG_TETH) { ends.push(g.list[0], g.list[1]); } const n = t >= 3 ? 4 : 2; c.save(); c.setLineDash([3 * S, 3 * S]); c.strokeStyle = 'rgba(255,122,217,.65)'; c.lineWidth = 1.1 * S; for (let i = 0; i < n && i < ends.length; i++) { const e = ends[i]; if (!e || e.dead) continue; const tp = tip(i); c.beginPath(); c.moveTo(tp[0], tp[1]); c.lineTo(sx(e.x), sy(e.y)); c.stroke(); } c.restore(); }
-    if (b.id === 'drill' && r.parked) { const L = t >= 5 ? 19.2 : t >= 3 ? 17.2 : 18, q = fgLoc(o, [L, 0]), tx = X + q[0] * k, ty = Y + q[1] * k; A.sparks(c, tx, ty, 4 * S, '#ffcf8a', 8, 0.95); A.halo(c, tx, ty, 12 * S, '#ffb36b', 0.5); }
-    if (b.id === 'salvage' && r.kt && GS.t - r.kt < 1.2) { const u = 1 - (GS.t - r.kt) / 1.2, wx = sx(r.kx), wy = sy(r.ky);
-      for (let i = 0; i < 2; i++) { const q = fgLoc(o, [18.4, i ? 4.8 : -4.8]); c.save(); c.setLineDash([3 * S, 2 * S]); c.strokeStyle = A.rgba('#ff9f43', 0.9 * u); c.lineWidth = 1.3 * S; c.lineCap = 'round'; c.beginPath(); c.moveTo(X + q[0] * k, Y + q[1] * k); c.lineTo(wx, wy); c.stroke(); c.restore(); }
-      c.save(); c.translate(wx, wy); c.globalAlpha = u; c.strokeStyle = '#ff6b57'; c.lineWidth = 1.5 * S; c.lineCap = 'round'; const w = 9 * S; c.beginPath(); c.moveTo(w, 0); c.lineTo(-w * 0.8, -w * 0.9); c.moveTo(w * 0.1, w * 0.3); c.lineTo(-w * 0.8, w * 0.9); c.stroke(); A.star4(c, 0, -w * 1.5, 3.6 * S, A.SH, 1); c.restore(); }
-    if (b.id === 'dividend' && r.payT && GS.t - r.payT < 1) { const u = (GS.t - r.payT) / 1, sl = fgLoc(o, [9.8, 0]), sx0 = X + sl[0] * k, sy0 = Y + sl[1] * k, pX = sx(P.x), pY = sy(P.y);
-      for (let i = 1; i <= 6; i++) { const q = Math.min(1, Math.max(0, u * 1.5 - (6 - i) * 0.07)); if (q <= 0 || q >= 1) continue; const x = sx0 + (pX - sx0) * q, y = sy0 + (pY - sy0) * q - Math.sin(q * Math.PI) * 30 * S; A.halo(c, x, y, 5 * S, '#ffd23f', 0.4); c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(x, y, 2.4 * S, 0, TAU); c.fill(); c.strokeStyle = '#fff3b0'; c.lineWidth = 0.7 * S; c.beginPath(); c.arc(x, y, 1.5 * S, 0, TAU); c.stroke(); } }
-    if ((b.id === 'dividend' || b.id === 'drill') && r.payT && r.payN && GS.t - r.payT < 1.2) { const u = (GS.t - r.payT) / 1.2; c.save(); c.globalAlpha = 1 - u * u; c.translate(X, Y - (20 + u * 16) * S); c.scale(S, S); A.tag(c, 0, 0, '+' + fmtN(r.payN) + ' \u2726', '#ffe58a', 8); c.restore(); }
-  }
-}
-
 /* ---------- stations: found on Chase's map by prop id ---------- */
 const ST_CFG = {
   tbl_weapon: { key: 'weapons', title: 'Weapon Bench', sub: 'Your weapons and how hard they hit', color: '#ffb36b', icon: 'burst' },
@@ -6140,7 +5550,7 @@ function updateOpenBtn() {
 }
 function openStation(st) { if (GS.active === st) return; if (typeof OBTN !== 'undefined' && OBTN) OBTN.classList.remove('on'); GS.active = st; GS.opens++; uiOpen(st); sfx('open'); }
 function closeStation(why) { const st = GS.active; if (!st) return; if (why === 'manual') st.blocked = true; GS.active = null; uiClose(); rsCapture(); }
-const paused = () => !!(GS.active && SAVE.pauseShop) || UI.menuOn || setEl.classList.contains('on') || !!FG_PLACE;   // v75 (Chase): Settings open pauses everything; so does turret placement
+const paused = () => !!(GS.active && SAVE.pauseShop) || UI.menuOn || setEl.classList.contains('on') ;   // v75 (Chase): Settings open pauses everything
 
 /* ---------- buying ---------- */
 function buyUp(id) { const c = upCost(id); if (!canPay(c)) return false; pay(c); GS.lv[id] = L(id) + 1; refreshStats(); if (id === 'mag') for (const w of GS.weapons) w.ammo = Math.min(magOf(weaponDef(w)), w.ammo); return true; }
@@ -6327,7 +5737,7 @@ function btn(o) { // o: {cost, cur:'sh'|'core', act, arg, label, ok, poor}
   return '<button class="buy' + (o.alt ? ' alt' : '') + (can ? '' : ' poor') + '" data-act="' + o.act + '" data-arg="' + esc(o.arg || '') + '"' + (o.cost !== undefined ? ' data-cost="' + o.cost + '" data-cur="' + (o.cur || 'sh') + '"' : '') + (o.ok === false ? ' data-lock="1"' : '') + '>' + (o.label ? '<span>' + esc(o.label) + '</span>' : '') + money + '</button>';
 }
 function row(o) {
-  return '<div class="row' + (o.cls ? ' ' + o.cls : '') + '" data-row="' + esc(o.id || '') + '"><div class="ri">' + (o.iconHtml || ico(o.icon || 'dot')) + '</div><div class="rm"><div class="rn">' + esc(o.name) + (o.tag ? '<span class="lv">' + o.tag + '</span>' : '') + '</div>' +
+  return '<div class="row' + (o.cls ? ' ' + o.cls : '') + '" data-row="' + esc(o.id || '') + '"><div class="ri">' + (ico(o.icon || 'dot')) + '</div><div class="rm"><div class="rn">' + esc(o.name) + (o.tag ? '<span class="lv">' + o.tag + '</span>' : '') + '</div>' +
     (o.desc ? '<div class="rd">' + o.desc + '</div>' : '') + (o.fx ? '<div class="rf">' + o.fx + '</div>' : '') + (o.extra || '') + '</div><div class="rb">' + (o.btns || '') + '</div></div>';
 }
 const head = (t, note) => '<div class="sec"><span>' + esc(t) + '</span>' + (note ? '<em>' + note + '</em>' : '') + '</div>';
@@ -6376,7 +5786,6 @@ function bodyHtml(st) {
 
     const dd = GS.drone ? droneDef(GS.drone) : DRONE;
     h += row({ id: 'drone', icon: 'drone', name: dd.name, desc: esc(dd.desc), fx: GS.drone && GS.drone.craft ? 'Crafted at the Crafting station' : 'Protects you first. Craft it into one of 3 models at the Crafting station', cls: GS.drone ? 'running' : '', btns: GS.drone ? btn({ act: 'selld', label: 'Sell ' + fmtN((GS.spent.drone || 0) * S.refund), alt: true }) : btn({ cost: DRONE.price, act: 'buyd' }) });
-    h += fgForgeHtml();   // v75: Bots and Turrets
     return h;
   }
   if (k === 'research') {
@@ -6474,7 +5883,6 @@ popEl.addEventListener('click', (ev) => {
     case 'vend': ok = buyVend(arg); break;
     case 'chest': { const n = openChest(); ok = n > 0; if (ok) toast('+' + fmtN(n) + ' Shards from the chest'); break; }
     case 'warp': ok = warp(UI.st); if (ok) { closeStation('away'); flash(); sfx('warp'); return; } break;
-    default: if (a && a.startsWith('fg')) { ok = fgAct(a, arg); if (ok === 'closed') return; } break;
     case 'hatch': ok = useHatch(); if (ok) { closeStation('away'); flash(); sfx('warp'); toast('Up on the Upper Deck: you are safe'); return; } break;
   }
   if (ok === false) { t.classList.remove('shake'); void t.offsetWidth; t.classList.add('shake'); sfx('deny'); return; }
@@ -6591,91 +5999,6 @@ function rsConfirm(b) {
   const gos = [...card.querySelectorAll('.go')]; gos.forEach((x) => { x.style.display = 'none'; });
   const foot = card.querySelector('.mfoot'); if (gos.length) gos[0].before(box); else if (foot) foot.before(box); else card.appendChild(box);
 }
-
-/* ---------- v75 Forge station: Bots and Turrets sections, buying, tiers, selling and the turret placement flow ---------- */
-Object.assign(ICONS, {
-  fbot: '<rect x="6" y="7" width="12" height="10" rx="3"/><circle cx="10" cy="12" r="1.2"/><circle cx="14" cy="12" r="1.2"/><path d="M12 7V4"/>',
-  fturret: '<path d="M12 4l7 4v8l-7 4-7-4V8z"/><circle cx="12" cy="12" r="2.5"/><path d="M14 12h6"/>',
-  fmove: '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
-});
-const FG_ICONS = {};
-function fgIcon(id) {   // the bot's own top-down machine (the same drawing used in play), rendered once to a small image
-  if (FG_ICONS[id]) return FG_ICONS[id];
-  const cv = document.createElement('canvas'); cv.width = cv.height = 96; const c = cv.getContext('2d'); c.translate(48, 50); c.scale(2.35, 2.35);
-  try { FGB.drawBot(c, FGKEY[id], { tier: 1, t: 0.7, tt: 0, face: 0, open: 0.45, prog: 0.7 }); } catch (e) { }
-  return FG_ICONS[id] = '<img class="fgi" alt="" src="' + cv.toDataURL() + '">';
-}
-const fgCost = (o) => fgT(o) >= 5 ? 0 : FG_TIER_COST[fgT(o) - 1];
-function fgForgeHtml() {
-  const S = GS.stats, bots = fgBots(), tur = fgTurrets(); let h = '';
-  h += head('Bots', bots.length + ' / ' + FG_MAX_BOTS + ' · never take damage');
-  for (const id in FBOTS) {
-    const D = FBOTS[id], own = bots.find((b) => b.id === id), t = own ? fgT(own) : 0;
-    const made = own && GS.fgEarn && GS.fgEarn[id] ? ' · made ' + fmtN(GS.fgEarn[id]) + ' this run' : '';
-    const next = own ? (t >= 5 ? 'All 5 tiers bought' + made : '<b class="nx">Tier ' + (t + 1) + ':</b> ' + esc(D.tiers[t]) + made) : esc(D.tiers[0]);
-    const btns = own ? (t >= 5 ? btn({ status: 'MAX', check: true }) : btn({ cost: fgCost(own), act: 'fgtier', arg: 'b:' + id })) + btn({ act: 'fgsellb', arg: id, label: 'Sell ' + fmtN((GS.spent['fb_' + id] || 0) * S.refund), alt: true })
-      : bots.length >= FG_MAX_BOTS ? btn({ status: 'FULL', dim: true }) : btn({ cost: D.price, act: 'fgbuyb', arg: id });
-    h += row({ id: 'fb_' + id, iconHtml: fgIcon(id), name: D.name, tag: own ? 'Tier ' + t + ' / 5' : D.tag, desc: esc(D.desc), fx: next, cls: own ? 'running fgrow' : 'fgrow' + (!own && bots.length >= FG_MAX_BOTS ? ' dimrow' : ''), btns });
-  }
-  const placed = tur.filter((x) => x.x !== undefined).length;
-  h += head('Turrets', placed + ' / ' + FG_MAX_TURRETS + ' · place anywhere inside the walls');
-  for (const id in FTURRETS) {
-    const D = FTURRETS[id], own = tur.find((x) => x.id === id), t = own ? fgT(own) : 0;
-    const next = own ? (t >= 5 ? 'All 5 tiers bought' : '<b class="nx">Tier ' + (t + 1) + ':</b> ' + esc(D.tiers[t])) : esc(D.tiers[0]);
-    const btns = own ? (t >= 5 ? btn({ status: 'MAX', check: true }) : btn({ cost: fgCost(own), act: 'fgtier', arg: 't:' + id })) + btn({ act: 'fgmove', arg: id, label: 'Move', alt: true }) + btn({ act: 'fgsellt', arg: id, label: 'Sell ' + fmtN((GS.spent['ft_' + id] || 0) * S.refund), alt: true })
-      : placed >= FG_MAX_TURRETS ? btn({ status: 'FULL', dim: true }) : btn({ cost: D.price, act: 'fgplace', arg: id, label: 'Place' });
-    h += row({ id: 'ft_' + id, icon: 'fturret', name: D.name, tag: own ? 'Tier ' + t + ' / 5' : D.tag, desc: esc(D.desc), fx: next, cls: own ? 'running fgrow' : 'fgrow' + (!own && placed >= FG_MAX_TURRETS ? ' dimrow' : ''), btns });
-  }
-  return h;
-}
-function fgAct(a, arg) {
-  const S = GS.stats;
-  switch (a) {
-    case 'fgbuyb': { const D = FBOTS[arg]; if (!D || fgBot(arg) || fgBots().length >= FG_MAX_BOTS || !canPay(D.price)) return false; pay(D.price, 'fb_' + arg); const b = { id: arg, tier: 1 }; fgBots().push(b); const r = fgr(b); r.x = P.x; r.y = P.y + 20; toast(D.name + ' online'); return true; }
-    case 'fgsellb': { const i = fgBots().findIndex((b) => b.id === arg); if (i < 0) return false; earnRefund('fb_' + arg); fgBots().splice(i, 1); if (arg === 'tether') fgReset(); return true; }
-    case 'fgtier': { const [k, id] = arg.split(':'), o = k === 'b' ? fgBot(id) : fgTurrets().find((x) => x.id === id); if (!o || fgT(o) >= 5) return false; const c = fgCost(o); if (!canPay(c)) return false; pay(c, (k === 'b' ? 'fb_' : 'ft_') + id); o.tier = fgT(o) + 1; return true; }
-    case 'fgsellt': { const i = fgTurrets().findIndex((x) => x.id === arg); if (i < 0) return false; earnRefund('ft_' + arg); fgTurrets().splice(i, 1); return true; }
-    case 'fgplace': { const D = FTURRETS[arg]; if (!D || fgTurrets().find((x) => x.id === arg) || fgTurrets().length >= FG_MAX_TURRETS || !canPay(D.price)) return false; fgStartPlace(arg, null); return 'closed'; }
-    case 'fgmove': { const o = fgTurrets().find((x) => x.id === arg); if (!o) return false; fgStartPlace(arg, o); return 'closed'; }
-  }
-  return false;
-}
-/* placement: the game is paused, a ghost with its range ring follows your finger, green = fine, red = says why */
-const fgBar = document.createElement('div'); fgBar.id = 'fgPlace';
-fgBar.innerHTML = '<div class="fgp-t"><b></b><span>drag to move</span></div><div class="fgp-b"><button data-f="cancel" class="alt">Cancel</button><button data-f="rot" class="alt">Rotate</button><button data-f="ok" class="ok"></button></div>';
-document.getElementById('app').appendChild(fgBar);
-function fgNearFree(x0, y0) { if (!fgCanPlace(x0, y0)) return [x0, y0]; for (let R = 30; R < 400; R += 20) for (let i = 0; i < 16; i++) { const a = i * TAU / 16, x = x0 + Math.cos(a) * R, y = y0 + Math.sin(a) * R; if (!fgCanPlace(x, y)) return [x, y]; } return [x0, y0]; }
-function fgStartPlace(id, item) {
-  if (GS.active) closeStation('away');
-  const [x, y] = item ? [item.x, item.y] : fgNearFree(P.x + 70, P.y - 40);
-  FG_PLACE = { id, item, x, y, ang: item ? item.ang || 0 : 0 }; fgBarSync(); fgBar.classList.add('on');
-}
-function fgBarSync() {
-  if (!FG_PLACE) return; const D = FTURRETS[FG_PLACE.id], bad = fgCanPlace(FG_PLACE.x, FG_PLACE.y, FG_PLACE.item);
-  fgBar.querySelector('.fgp-t b').textContent = 'Placing ' + D.name; fgBar.querySelector('[data-f="rot"]').style.display = FG_PLACE.id === 'barrier' ? '' : 'none';
-  const ok = fgBar.querySelector('[data-f="ok"]'); ok.innerHTML = FG_PLACE.item ? 'Place here' : 'Place ' + GLOW_SVG + '<b>' + fmtN(D.price) + '</b>'; ok.classList.toggle('poor', !!bad || (!FG_PLACE.item && !canPay(D.price)));
-}
-function fgEndPlace() { FG_PLACE = null; fgBar.classList.remove('on'); }
-fgBar.addEventListener('pointerdown', (e) => e.stopPropagation());
-fgBar.addEventListener('click', (e) => {
-  const b = e.target.closest('button'); if (!b || !FG_PLACE) return; const f = b.dataset.f, p = FG_PLACE;
-  if (f === 'cancel') { fgEndPlace(); sfx('tick'); return; }
-  if (f === 'rot') { p.ang = ((p.ang || 0) + Math.PI / 4) % Math.PI; if (p.item) p.item.ang = p.ang; fgBarSync(); sfx('tick'); return; }
-  if (f === 'ok') {
-    const bad = fgCanPlace(p.x, p.y, p.item), D = FTURRETS[p.id];
-    if (bad || (!p.item && !canPay(D.price))) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); sfx('deny'); return; }
-    if (p.item) { p.item.x = p.x; p.item.y = p.y; p.item.ang = p.ang; } else { pay(D.price, 'ft_' + p.id); fgTurrets().push({ id: p.id, tier: 1, x: p.x, y: p.y, ang: p.ang }); }
-    FX.push({ type: 'pulse', x: p.x, y: p.y, r: 40, col: D.col, t: 0, life: 0.4 }); sfx('buy'); fgEndPlace(); rsCapture();
-  }
-});
-let fgDrag = null;
-const fgWorld = (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) * V.dpr - V.ox) / V.s, ((e.clientY - r.top) * V.dpr - V.oy) / V.s]; };
-cv.addEventListener('pointerdown', (e) => { if (!FG_PLACE) return; e.stopImmediatePropagation(); e.preventDefault(); const [x, y] = fgWorld(e); fgDrag = { sx: x - FG_PLACE.x, sy: y - FG_PLACE.y }; if (Math.hypot(fgDrag.sx, fgDrag.sy) > 40) { FG_PLACE.x = x; FG_PLACE.y = y; fgDrag = { sx: 0, sy: 0 }; } fgBarSync(); }, true);
-cv.addEventListener('pointermove', (e) => { if (!FG_PLACE) return; e.stopImmediatePropagation(); if (!fgDrag) return; const [x, y] = fgWorld(e); FG_PLACE.x = x - fgDrag.sx; FG_PLACE.y = y - fgDrag.sy; fgBarSync(); }, true);
-const fgUp = (e) => { if (!FG_PLACE) return; e.stopImmediatePropagation(); fgDrag = null; };
-cv.addEventListener('pointerup', fgUp, true); cv.addEventListener('pointercancel', fgUp, true);
-{ const _nr = newRun; newRun = function () { const r = _nr.apply(this, arguments); fgReset(); fgEndPlace(); return r; }; }
-window.addEventListener('load', () => { if (window.Game) Object.defineProperties(window.Game, Object.getOwnPropertyDescriptors({ fgAct, fgCanPlace, fgOre, fgStartPlace, fgEndPlace, FBOTS, FTURRETS, FGR, FG_TDRAW, FGB, FGKEY, fgIcon, fgDrawBarrier, get FG_PLACE() { return FG_PLACE; }, set FG_PLACE(v) { FG_PLACE = v; }, get FG_ORBS() { return FG_ORBS; }, get FG_TETH() { return FG_TETH; }, get FG_SHELLS() { return FG_SHELLS; }, fgBarSync, paused: () => paused(), get UIst() { return UI.st; } })); });
 
 /* ---------- sound: tiny synthesized effects (noise and sweeps, nothing musical), kept quiet ---------- */
 let AC = null, MASTER = null, NOISE = null, SFXB = null, LIMITER = null; const SFX_LAST = {};
@@ -7096,7 +6419,7 @@ function tick(dt) {
   // movement
   { const [ix, iy] = inputVec(); if ((ix || iy) && !GS.moved) { GS.moved = true; hideHint(); } movePlayer(ix * S.speed * dt, iy * S.speed * dt); }
   deckBarrier();
-  guard('enemies', updateEnemies, dt); guard('portals', updatePortals, dt); guard('weapons', updateWeapons, dt); guard('mounts', updateMounts, dt); guard('drone', updateDrone, dt); guard('forge', updateForge, dt); guard('bullets', updateBullets, dt); guard('ext', updateExt, dt); guard('lobs', updateLobs, dt); guard('zones', updateZones, dt); guard('timers', updateTimers, dt); guard('trail', updateTrail, dt); guard('save', rsTick, dt);
+  guard('enemies', updateEnemies, dt); guard('portals', updatePortals, dt); guard('weapons', updateWeapons, dt); guard('mounts', updateMounts, dt); guard('drone', updateDrone, dt); guard('bullets', updateBullets, dt); guard('ext', updateExt, dt); guard('lobs', updateLobs, dt); guard('zones', updateZones, dt); guard('timers', updateTimers, dt); guard('trail', updateTrail, dt); guard('save', rsTick, dt);
   for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); if (FX.length > 420) FX = FX.slice(FX.length - 420);
   for (const s of SHARDS_FX) s.t += dt; SHARDS_FX = SHARDS_FX.filter((s) => s.t < s.life);
 }
@@ -7224,6 +6547,9 @@ function continueRun() {
   // v51: Forge mounts were removed. Refund what a legacy save spent on them and clear the slots
   if (Array.isArray(GS.mounts)) for (const m of GS.mounts) if (m && m.id) { const k = 'm_' + m.id; GS.shards += GS.spent && GS.spent[k] || 0; if (GS.spent) delete GS.spent[k]; }
   GS.mounts = [null, null];
+  // v77: Forge bots and turrets were removed. Refund what an older save spent on them at the normal sell rate and drop them
+  if (GS.spent) for (const k of Object.keys(GS.spent)) if (k.startsWith('fb_') || k.startsWith('ft_')) { GS.shards += Math.floor((GS.spent[k] || 0) * Math.min(0.7, SELL_BASE + res('fair'))); delete GS.spent[k]; }
+  delete GS.fbots; delete GS.fturrets; delete GS.fgEarn; delete GS.fgDrill; delete GS.fgRevived;
   if (GS.drone && GS.drone.craft && !CRAFTS[GS.drone.craft]) GS.drone.craft = null;
   if (GS.drone) GS.drone.bots = null;
   // v66 (Chase): base weapon / base drone tiers removed; tiers exist only on crafted paths. Refund base tiers a legacy save bought.
