@@ -1635,7 +1635,7 @@ function drawPlayer(ctx) {
    never below `floor` (0.1% for percentages, 1 for whole numbers, 0.1 for fractional units).
    World units: the player circle has radius 14.
    ===================================================================================== */
-const START_SHARDS = 600, INTERMISSION = 5, FIRST_PREP = 8;
+const START_SHARDS = 600, INTERMISSION = 5, FIRST_PREP = 10;
 /* Interest (Chase 2026-12-09): paid once when a wave is cleared, as rate x min(held Shards, heldCap(wave)).
    rate = the Interest upgrade total (+1% of held per level to Lv 10, diminishing after). Kills are not affected (Golden Touch covers per-kill Shards).
    heldCap grows with the wave (~2.5 waves' worth of kill income), so Lv 10 Interest adds about 20-30% on top of a wave's kill income when holding a lot. */
@@ -1851,7 +1851,7 @@ const VEND = [
   { id: 'vita', name: 'Vitality Bottle', icon: 'heart', price: 60, secs: 45, stat: 'maxHp', mul: 0.3, desc: '+30% max health for 45 s' },
   { id: 'bite', name: 'Big Bite', icon: 'burst', price: 60, secs: 20, stat: 'dmg', mul: 0.15, desc: '+15% damage for 20 s' },
 ];
-const HATCH = { cost: 150, growth: 1.3, cd: 180, cdAdd: 60, stay: 15 };
+const HATCH = { cost: 150, growth: 1.3, cd: 180, cdAdd: 60, stay: 8 };
 const PORTAL = { cost: 150, growth: 1.3, cd: 180, cdAdd: 60 }; // same price and cooldown ladder as the Hatch (the chute)
 const CHEST = { every: 120, base: 50 };
 const REUP = 40;
