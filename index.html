@@ -206,6 +206,13 @@ body:has(#pop.on) #ammo{opacity:0}
 @keyframes cdPopA{0%{transform:scale(1.35);opacity:.35;text-shadow:0 0 18px rgba(142,166,232,.95),0 0 4px #fff}45%{opacity:1}100%{transform:scale(1);opacity:1;text-shadow:0 0 8px rgba(142,166,232,.55),0 1px 6px #000}}
 @keyframes cdPopB{0%{transform:scale(1.35);opacity:.35;text-shadow:0 0 18px rgba(142,166,232,.95),0 0 4px #fff}45%{opacity:1}100%{transform:scale(1);opacity:1;text-shadow:0 0 8px rgba(142,166,232,.55),0 1px 6px #000}}
 
+/* v69: station Open button (stations no longer open by themselves) */
+#stOpen{position:absolute;left:50%;bottom:76px;transform:translate(-50%,10px);display:flex;align-items:center;gap:9px;height:46px;padding:0 18px;border-radius:23px;font:600 15px inherit;letter-spacing:.02em;color:#eef3ff;background:linear-gradient(rgba(255,255,255,.05),rgba(255,255,255,.02)),rgba(10,13,24,.86);border:1.5px solid color-mix(in srgb,var(--c,#8ea6e8) 75%,transparent);box-shadow:0 0 14px color-mix(in srgb,var(--c,#8ea6e8) 35%,transparent);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:6;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#stOpen.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+#stOpen .so-dot{width:9px;height:9px;border-radius:50%;background:var(--c,#8ea6e8)}
+#stOpen kbd{font:600 11px inherit;padding:2px 6px;border-radius:5px;border:1px solid rgba(255,255,255,.25);color:rgba(255,255,255,.7)}
+@media (pointer:coarse){#stOpen kbd{display:none}}
+
 </style>
 </head>
 <body>
@@ -228,7 +235,7 @@ body:has(#pop.on) #ammo{opacity:0}
   <div id="pop" class="pop"></div>
   <div id="toast"></div>
   <div id="big"></div>
-  <div id="hint"><span class="hk">Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrows.</span><span class="ht2">Drag with your left thumb to move.</span> Your weapons fire on their own. Step onto a station to shop.</div>
+  <div id="hint"><span class="hk">Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrows.</span><span class="ht2">Drag with your left thumb to move.</span> Your weapons fire on their own. Walk up to a station and tap Open to shop.</div>
   <div id="joy" class="hidden"><div id="knob"></div></div>
   <div id="flash"></div>
   <div id="menu" class="overlay on"></div>
@@ -4336,6 +4343,7 @@ function staTextW(t) { if (!_staM) _staM = document.createElement('canvas').getC
 
 /* ---------- helpers ---------- */
 function ln(ctx, x0, y0, x1, y1) { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+function chamf(ctx, x, y, w, h, c) { ctx.beginPath(); ctx.moveTo(x + c, y); ctx.lineTo(x + w - c, y); ctx.lineTo(x + w, y + c); ctx.lineTo(x + w, y + h - c); ctx.lineTo(x + w - c, y + h); ctx.lineTo(x + c, y + h); ctx.lineTo(x, y + h - c); ctx.lineTo(x, y + c); ctx.closePath(); }
 function circ(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); }
 function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 const STA_FILL = '#141a2a';
@@ -4447,9 +4455,9 @@ function staPaintStatic(ctx, snap) {
   ctx.restore();
 }
 
-/* ---------- live layer: nothing animates. Only a static highlight ring when you're right by a station,
+/* ---------- live layer: v69 proximity outline animation (restored from v43) when you approach a station,
    and a static dim veil while the Hatch / Portal / Treasury aren't ready ---------- */
-function drawStationsLive(ctx) {
+function drawStationsLive(ctx, t) {
   const s = V.s;
   if (GS.deck && DECK && onScreen(DECK.x, DECK.y, DECK.w * s)) { ctx.save(); ctx.setTransform(s, 0, 0, s, sx(DECK.x), sy(DECK.y)); ctx.strokeStyle = hexa(STA_COL, 0.55); ctx.lineWidth = 1.4; rr(ctx, -DECK.hw - 8, -DECK.hh - 8, DECK.hw * 2 + 16, DECK.hh * 2 + 16, 6); ctx.stroke(); ctx.restore(); }   // v48: static ring while you stand on the Upper Deck
   for (const st of GS_ST) {
@@ -4459,8 +4467,19 @@ function drawStationsLive(ctx) {
     if (!near && !notReady) continue;
     ctx.save(); ctx.setTransform(s, 0, 0, s, sx(st.x), sy(st.y)); ctx.rotate(st.r || 0);
     if (notReady) { ctx.fillStyle = 'rgba(12,15,24,0.55)'; if (round) circ(ctx, 0, 0, Math.min(W, H) / 2 - 1); else rr(ctx, -W / 2 + 1, -H / 2 + 1, W - 2, H - 2, Math.min(W, H) * 0.16); ctx.fill(); }
-    if (near) { const P = 9; ctx.strokeStyle = hexa(STA_COL, 0.9); ctx.lineWidth = 1.6; if (round) circ(ctx, 0, 0, Math.min(W, H) / 2 + P); else rr(ctx, -W / 2 - P, -H / 2 - P, W + P * 2, H + P * 2, Math.min(W, H) * 0.16 + P); ctx.stroke(); }
     ctx.restore();
+    // v69 (Chase): bring back the v43 proximity outline. As you walk closer a crisp outer outline (with a fainter second line)
+    // fades in and closes in around the station; it breathes gently while the station is open, and fades out as you walk away.
+    const isA = GS.active === st, nk = isA ? 1 : clamp(1 - ((st.d || 0) - 6) / 150, 0, 1);
+    if (nk > 0.02) {
+      ctx.save(); ctx.setTransform(s, 0, 0, s, sx(st.x), sy(st.y)); ctx.rotate(st.r || 0);
+      const k = nk * nk, P = 16 + (1 - k) * 8 + (isA ? 1.2 * Math.sin((t || 0) * 5) : 0);
+      const ww = st.key === 'treasury' ? Math.max(W, H) * 1.3 : W, hh = st.key === 'treasury' ? Math.max(W, H) * 1.17 : H;
+      ctx.globalAlpha = k * (isA ? 1 : 0.85); ctx.lineWidth = 1.6; ctx.strokeStyle = STA_COL;
+      if (round) { const r = Math.min(W, H) / 2 + P + 2; circ(ctx, 0, 0, r); ctx.stroke(); ctx.globalAlpha *= 0.4; circ(ctx, 0, 0, r + 4); ctx.stroke(); }
+      else { chamf(ctx, -ww / 2 - P, -hh / 2 - P, ww + P * 2, hh + P * 2, 12); ctx.stroke(); ctx.globalAlpha *= 0.4; chamf(ctx, -ww / 2 - P - 4, -hh / 2 - P - 4, ww + P * 2 + 8, hh + P * 2 + 8, 14); ctx.stroke(); }
+      ctx.restore();
+    }
   }
 }
 
@@ -4895,16 +4914,36 @@ function buildStations() {
 }
 function boxDist(st, px, py) { const dx = px - st.x, dy = py - st.y, c = Math.cos(st.r), s = Math.sin(st.r); const lx = Math.abs(dx * c + dy * s) - st.w / 2, ly = Math.abs(-dx * s + dy * c) - st.h / 2; return Math.hypot(Math.max(lx, 0), Math.max(ly, 0)) + Math.min(Math.max(lx, ly), 0); }
 function updateStations() {
-  if (GS.deck || GS.over) return;
+  if (GS.deck || GS.over) { if (OBTN) OBTN.classList.remove('on'); return; }
   let best = null;
   for (const st of GS_ST) {
     st.d = boxDist(st, P.x, P.y);
     if (st.blocked && st.d > 34) st.blocked = false;
-    if (!GS.active && !st.blocked && st.d <= 6 && (!best || st.d < best.d)) best = st;
   }
-  if (GS.active && GS.active.d > 34) closeStation('away'); else if (best) openStation(best);
+  // v69 (Chase): stations no longer open by themselves. Walking up only offers the Open button; the menu opens when you tap it (or press E / Enter).
+  if (GS.active && GS.active.d > 34) closeStation('away');
+  updateOpenBtn();
 }
-function openStation(st) { if (GS.active === st) return; GS.active = st; GS.opens++; uiOpen(st); sfx('open'); }
+const OPEN_RANGE = 40;   // distance from the station edge at which the Open button is offered
+let ST_OFFER = null;
+function openOffer() {
+  if (GS.deck || GS.over || GS.active || UI.menuOn || CS && CS.on) return null;
+  let best = null; for (const st of GS_ST) if (st.d <= OPEN_RANGE && (!best || st.d < best.d)) best = st;
+  return best;
+}
+function tryOpenStation() { const st = openOffer(); if (!st) return false; st.blocked = false; openStation(st); return true; }
+let OBTN = null;
+function updateOpenBtn() {
+  if (!OBTN) { OBTN = document.createElement('button'); OBTN.id = 'stOpen'; OBTN.type = 'button';
+    OBTN.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); });
+    OBTN.addEventListener('click', (e) => { e.stopPropagation(); audioInit(); tryOpenStation(); });
+    document.getElementById('app').appendChild(OBTN); }
+  const st = openOffer(); ST_OFFER = st;
+  if (!st) { OBTN.classList.remove('on'); return; }
+  if (OBTN._st !== st) { OBTN._st = st; OBTN.style.setProperty('--c', st.cfg.color); OBTN.innerHTML = '<span class="so-dot"></span><span>Open ' + st.cfg.title + '</span><kbd>E</kbd>'; }
+  OBTN.classList.add('on');
+}
+function openStation(st) { if (GS.active === st) return; if (typeof OBTN !== 'undefined' && OBTN) OBTN.classList.remove('on'); GS.active = st; GS.opens++; uiOpen(st); sfx('open'); }
 function closeStation(why) { const st = GS.active; if (!st) return; if (why === 'manual') st.blocked = true; GS.active = null; uiClose(); rsCapture(); }
 const paused = () => !!(GS.active && SAVE.pauseShop) || UI.menuOn;
 
@@ -5775,6 +5814,7 @@ function loop(ms) {
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { if (GS.active) closeStation('manual'); else if (setEl.classList.contains('on')) { setEl.classList.remove('on'); $('#btnSet').classList.remove('active'); } return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!GS.active && (e.key === 'e' || e.key === 'E' || e.key === 'Enter') && !e.repeat && tryOpenStation()) { e.preventDefault(); audioInit(); return; }   // v69: open the nearby station
   if (UI.menuOn && (e.key === 'Enter' || e.key === ' ')) { audioInit(); if (!GS.over || menuEl.classList.contains('on')) { if (rsRead()) { const b = menuEl.querySelector('[data-m="continue"]') || menuEl.querySelector('[data-m="play"]'); if (b && b.dataset.m === 'continue') continueRun(); else if (b) rsConfirm(b); else startRun(); } else startRun(); } return; }
   // with pause-while-shopping on, a fresh move key closes the menu and you walk off
   const mv = KEYMAP[e.key.length === 1 ? e.key.toLowerCase() : e.key];
