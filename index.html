@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
-<head><meta name="robots" content="noindex,nofollow">
+<head>
+<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -194,7 +195,7 @@ body:has(#pop.on) #ammo{opacity:0}
 .rsconfirm{display:flex;flex-direction:column;align-items:center;gap:calc(var(--fs)*.6)}
 .rsbtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 #settings .wide.sq{color:#cfe0ff;border-color:rgba(160,190,255,.4)}
-#settings{max-height:calc(100% - max(12px,env(safe-area-inset-top)) - var(--fs)*2.3 - 10px - max(10px,env(safe-area-inset-bottom)));overflow-y:auto;-webkit-overflow-scrolling:touch}
+#settings{max-height:calc(100% - max(12px,env(safe-area-inset-top)) - var(--setSz) - 10px - max(10px,env(safe-area-inset-bottom)));overflow-y:auto;-webkit-overflow-scrolling:touch}
 #settings .sbtns{display:flex;gap:8px}#settings .sbtns .wide{flex:1;margin-top:6px;padding:8px 4px;white-space:nowrap}
 
 /* v46 cutscenes: HUD steps aside while a cinematic plays */
@@ -215,6 +216,41 @@ body:has(#pop.on) #stOpen,body:has(#settings.on) #stOpen{opacity:0;pointer-event
 @media (pointer:coarse){#stOpen kbd{display:none}}
 #stOpen kbd{display:none}
 
+/* v71: main menu redesign for phones (landscape), minimal neon, two columns */
+#menu{transition:opacity .28s ease;background:radial-gradient(ellipse at center,rgba(10,12,22,.62),rgba(6,8,14,.92))}
+#menuBg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#menu .mcard.mn{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(20px,5vw,64px);width:min(860px,100%);max-width:none;padding:max(12px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));animation:mnIn .35s ease-out both}
+@keyframes mnIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.mn-left{display:flex;flex-direction:column;align-items:center;gap:calc(var(--fs)*.55);text-align:center}
+.mn-right{display:flex;flex-direction:column;align-items:stretch;gap:12px;width:min(320px,100%);justify-self:center}
+.mn .orb{width:calc(var(--fs)*2.2);height:calc(var(--fs)*2.2);box-shadow:0 0 18px rgba(160,190,255,.7),0 0 46px rgba(120,160,255,.3)}
+.mn .mt{font-size:calc(var(--fs)*2.9);text-shadow:0 0 22px rgba(160,190,255,.45)}
+.mn .mt.sm{font-size:calc(var(--fs)*2.2);letter-spacing:.18em;margin-right:-.18em}
+.mn .msub{font-size:calc(var(--fs)*.9)}
+.mn .go{min-height:56px;padding:0 22px;border-radius:28px;font-size:calc(var(--fs)*1.08);display:flex;align-items:center;justify-content:center;gap:10px;transition:transform .1s,filter .1s,background .15s;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.mn .go .gw{font-weight:600;font-size:.78em;opacity:.7;padding-left:10px;border-left:1px solid rgba(11,14,24,.25)}
+.mn .go.alt{min-height:52px;border-color:rgba(160,190,255,.38);background:rgba(142,166,232,.10)}
+.mn .go.set{min-height:48px;font-size:calc(var(--fs)*.92);font-weight:700;color:#cfd9f5}
+.mn .go.set svg{width:20px;height:20px}
+.mn .go:active{transform:scale(.965);filter:brightness(1.15)}
+.mn .go.alt:active{background:rgba(142,166,232,.24)}
+.mn .mfoot{font-size:calc(var(--fs)*.72);margin-top:4px}
+.mn .mstats.wide{justify-content:space-between;gap:10px;margin:0 0 4px}
+.mn .rsconfirm .go{min-height:52px}
+.mn .rsbtns{display:flex;flex-direction:column;gap:10px;width:100%}
+body:has(#menu.on) #settings,body:has(#menu.on) #settings.on{z-index:40;left:50%;right:auto;top:50%;transform:translate(-50%,-50%);width:min(420px,86vw);max-height:calc(100% - 24px)}
+body:has(#menu.on) #settings:not(.on){transform:translate(-50%,-48%)}
+
+/* v71: bigger Settings button with a clean gear; Open button right-aligned below it */
+:root{--setSz:calc(var(--fs)*2.3*1.2)}
+#btnSet{width:var(--setSz);height:var(--setSz)}
+#btnSet .gear{width:58%;height:58%}
+#btnSet.active .gear{color:#eef3ff}
+#settings{top:calc(max(12px,env(safe-area-inset-top)) + var(--setSz) + 10px)}
+#stOpen{right:max(14px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + var(--setSz) + 12px);height:44px;padding:0 16px;border-radius:22px;font-family:inherit;font-weight:700;font-size:12.5px;letter-spacing:.22em;text-transform:uppercase;color:#eef3ff;text-shadow:0 0 8px color-mix(in srgb,var(--c,#8ea6e8) 70%,transparent);border:1.5px solid color-mix(in srgb,var(--c,#8ea6e8) 65%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--c,#8ea6e8) 16%,transparent),rgba(10,13,24,.82));box-shadow:inset 0 0 0 1px rgba(255,255,255,.04)}
+#stOpen span:last-child{margin-right:-.22em}
+#stOpen:active{filter:brightness(1.25)}
+
 </style>
 </head>
 <body>
@@ -230,7 +266,7 @@ body:has(#pop.on) #stOpen,body:has(#settings.on) #stOpen{opacity:0;pointer-event
   </div>
   <div id="wavebox"><div id="waveTxt"></div><div id="bossbar"><div id="bossName"></div><div class="bb"><div id="bossPl"></div><div class="bh"><i id="bossFill"></i></div></div></div></div>
   <div id="tr">
-    <button class="ib" id="btnSet" aria-label="Settings" title="Settings"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+    <button class="ib" id="btnSet" aria-label="Settings" title="Settings"><svg class="i gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M10.3 2.6h3.4l.45 2.35c.5.18.98.46 1.4.8l2.25-.8 1.7 2.95-1.8 1.55c.05.27.08.55.08.84s-.03.57-.08.84l1.8 1.55-1.7 2.95-2.25-.8c-.42.34-.9.62-1.4.8L13.7 21.4h-3.4l-.45-2.35c-.5-.18-.98-.46-1.4-.8l-2.25.8-1.7-2.95 1.8-1.55A5.2 5.2 0 0 1 6.22 12c0-.29.03-.57.08-.84L4.5 9.6l1.7-2.95 2.25.8c.42-.34.9-.62 1.4-.8z"/><circle cx="12" cy="12" r="2.9"/></svg></button>
   </div>
   <div id="settings" class="card"></div>
   <div id="ammo"></div>
@@ -4873,7 +4909,8 @@ function arOuterProps(c, px) {
     c.beginPath(); c.rect(o.x - hw * 0.55, o.y - hh * 0.55, hw * 1.1, hh * 1.1); c.strokeStyle = 'rgba(184,197,255,0.45)'; c.lineWidth = 1.4; c.stroke();
     for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { c.beginPath(); c.arc(o.x + dx * hw * 0.85, o.y + dy * hh * 0.85, 3.2, 0, TAU); c.fillStyle = AR_COL.prop; c.fill(); }
   }
-  for (const o of AR.outer) if (o.prop === 'st_truss') {
+  /* v71 (Chase): the crossed-beam trusses on both sides are removed. The original props stay hidden (STA.hide), so nothing is drawn here. */
+  if (false) for (const o of AR.outer) if (o.prop === 'st_truss') {
     const hw = o.w * 0.42, hh = o.h * 0.32;
     c.beginPath(); c.moveTo(o.x - hw, o.y - hh); c.lineTo(o.x + hw, o.y + hh); c.moveTo(o.x + hw, o.y - hh); c.lineTo(o.x - hw, o.y + hh);
     c.moveTo(o.x - hw, o.y - hh); c.lineTo(o.x + hw, o.y - hh); c.moveTo(o.x - hw, o.y + hh); c.lineTo(o.x + hw, o.y + hh);
@@ -5324,11 +5361,11 @@ function renderSettings() {
   setEl.innerHTML = '<h3>Settings</h3>' + tgl('pauseShop', 'Pause while shopping', 'Opening a station freezes the game') + tgl('sound', 'Sound', 'Quiet, synthesized effects') + tgl('music', 'Music', 'Calm synth that follows the waves') +
     '<div class="srow vol"><span>Effects volume</span><input type="range" id="sfxVol" min="0" max="100" step="1" value="' + Math.round((SAVE.sfxVol == null ? 0.6 : SAVE.sfxVol) * 100) + '"></div>' +
     '<div class="srow vol"><span>Music volume</span><input type="range" id="musVol" min="0" max="100" step="1" value="' + Math.round(SAVE.musicVol * 100) + '"></div>' +
-    '<div class="srow"><span>Best wave</span><b>' + SAVE.best + '</b></div>' + '<div class="sbtns">' + (UI.menuOn || GS.over ? '' : '<button class="wide sq" data-s="savequit">Save &amp; Quit</button>') + '<button class="wide" data-s="quit">End run</button></div>';
+    '<div class="srow"><span>Best wave</span><b>' + SAVE.best + '</b></div>' + '<div class="sbtns">' + (UI.menuOn || GS.over ? '' : '<button class="wide sq" data-s="savequit">Save &amp; Quit</button>') + (UI.menuOn ? '<button class="wide sq" data-s="done">Done</button>' : '<button class="wide" data-s="quit">End run</button>') + '</div>';
 }
 const tgl = (k, n, d) => '<button class="tg' + (SAVE[k] ? ' on' : '') + '" data-s="' + k + '"><span><b>' + n + '</b><em>' + d + '</em></span><i></i></button>';
 $('#btnSet').addEventListener('click', () => { const on = !setEl.classList.contains('on'); setEl.classList.toggle('on', on); $('#btnSet').classList.toggle('active', on); if (on) renderSettings(); });
-setEl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.s; if (k === 'quit') { setEl.classList.remove('on'); if (!GS.over) gameOver(true); return; } if (k === 'savequit') { saveAndQuit(); return; } SAVE[k] = !SAVE[k]; persist(); if (k === 'sound' || k === 'music') { audioInit(); musicApply(); sfxApply(); } renderSettings(); });
+setEl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.s; if (k === 'done') { setEl.classList.remove('on'); return; } if (k === 'quit') { setEl.classList.remove('on'); if (!GS.over) gameOver(true); return; } if (k === 'savequit') { saveAndQuit(); return; } SAVE[k] = !SAVE[k]; persist(); if (k === 'sound' || k === 'music') { audioInit(); musicApply(); sfxApply(); } renderSettings(); });
 setEl.addEventListener('input', (e) => { if (e.target.id !== 'musVol') return; SAVE.musicVol = e.target.value / 100; audioInit(); musicApply(); });
 setEl.addEventListener('input', (e) => { if (e.target.id !== 'sfxVol') return; SAVE.sfxVol = e.target.value / 100; audioInit(); sfxApply(); });
 setEl.addEventListener('change', (e) => { if (e.target.id === 'musVol' || e.target.id === 'sfxVol') persist(); });
@@ -5336,19 +5373,56 @@ setEl.addEventListener('change', (e) => { if (e.target.id === 'musVol' || e.targ
 /* ----- start and game-over screens ----- */
 const menuEl = $('#menu');
 function showMenu(kind) {
-  UI.menuOn = true; menuEl.classList.add('on');
+  UI.menuOn = true; menuEl.classList.add('on'); setEl.classList.remove('on');
   const stat = (a, b) => '<div class="ms"><b>' + a + '</b><span>' + b + '</span></div>';
+  const gear = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>';
+  let body;
   if (kind === 'over') {
-    menuEl.innerHTML = '<div class="mcard"><div class="mt sm">Run over</div><div class="msub">You reached wave ' + GS.wave + '</div><div class="mstats">' + stat(GS.wave, 'wave') + stat(fmtN(GS.kills), 'kills') + stat(fmtN(GS.shardsEarned), 'Shards earned') + stat(fmtN(GS.coresRun), 'Cores earned') + '</div>' +
-      '<button class="go" data-m="play">Play again</button><div class="mfoot">Every run starts fresh.</div></div>';
+    body = '<div class="mn-left"><div class="mt sm">Run over</div><div class="msub">You reached wave ' + GS.wave + '</div></div>' +
+      '<div class="mn-right"><div class="mstats wide">' + stat(GS.wave, 'wave') + stat(fmtN(GS.kills), 'kills') + stat(fmtN(GS.shardsEarned), 'Shards') + stat(fmtN(GS.coresRun), 'Cores') + '</div>' +
+      '<button class="go" data-m="play">Play again</button><button class="go alt set" data-m="settings">' + gear + '<span>Settings</span></button><div class="mfoot">Every run starts fresh.</div></div>';
   } else {
     const rs = rsRead();
-    menuEl.innerHTML = '<div class="mcard"><div class="orb"></div><div class="mt">GLOW</div><div class="msub">Hold the station. Waves get heavier, then tougher.</div><div class="mstats">' + stat(SAVE.best, 'best wave') + stat(SAVE.runs, 'runs') + '</div>' +
-      (rs ? '<button class="go" data-m="continue">Continue · Wave ' + Math.max(1, rs.gs.wave) + '</button><button class="go alt" data-m="new">New Run</button>' : '<button class="go" data-m="play">Play</button>') +
-      '<div class="mfoot">WASD or arrows to move · drag with your left thumb on a phone · weapons fire on their own · walk onto a station to shop</div></div>';
+    body = '<div class="mn-left"><div class="orb"></div><div class="mt">GLOW</div><div class="msub">Hold the station. Waves get heavier, then tougher.</div><div class="mstats">' + stat(SAVE.best, 'best wave') + stat(SAVE.runs, 'runs') + '</div></div>' +
+      '<div class="mn-right">' +
+      (rs ? '<button class="go" data-m="continue">Continue<span class="gw">Wave ' + Math.max(1, rs.gs.wave) + '</span></button><button class="go alt" data-m="new">New Run</button>' : '<button class="go" data-m="play">Play</button>') +
+      '<button class="go alt set" data-m="settings">' + gear + '<span>Settings</span></button>' +
+      '<div class="mfoot">Move with your left thumb · weapons fire on their own · walk up to a station and tap Open</div></div>';
   }
+  menuEl.innerHTML = '<canvas id="menuBg"></canvas><div class="mcard mn">' + body + '</div>';
+  menuBgStart();
+}
+/* v71: quiet drifting glow motes behind the menu. Plain radial gradients, no shadowBlur, ~26 motes, stops when the menu closes. */
+let MBG = null;
+function menuBgStart() {
+  const cv = document.getElementById('menuBg'); if (!cv) return;
+  if (MBG) cancelAnimationFrame(MBG.raf);
+  const g = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const fit = () => { cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(cv.clientHeight * dpr); };
+  fit();
+  const N = 26, cols = ['160,190,255', '142,166,232', '200,220,255'];
+  const motes = Array.from({ length: N }, () => ({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2.2, vx: (Math.random() - 0.5) * 0.012, vy: -0.006 - Math.random() * 0.012, ph: Math.random() * 6.28, c: cols[Math.floor(Math.random() * cols.length)] }));
+  let last = performance.now(); const t0 = last;
+  const frame = (now) => {
+    if (!menuEl.classList.contains('on') || !cv.isConnected) { MBG = null; return; }
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = (now - t0) / 1000;
+    if (cv.clientWidth * dpr !== cv.width) fit();
+    const W = cv.width, H = cv.height; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+    // soft static centre glow
+    const rg = g.createRadialGradient(W * 0.5, H * 0.48, 0, W * 0.5, H * 0.48, Math.max(W, H) * 0.55);
+    rg.addColorStop(0, 'rgba(90,120,210,0.13)'); rg.addColorStop(1, 'rgba(90,120,210,0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H);
+    for (const m of motes) {
+      m.x += m.vx * dt; m.y += m.vy * dt; if (m.y < -0.05) m.y = 1.05; if (m.x < -0.05) m.x = 1.05; if (m.x > 1.05) m.x = -0.05;
+      const a = 0.25 + 0.25 * Math.sin(t * 0.8 + m.ph), R = m.r * dpr * 7, x = m.x * W, y = m.y * H;
+      const gg = g.createRadialGradient(x, y, 0, x, y, R); gg.addColorStop(0, 'rgba(' + m.c + ',' + a.toFixed(3) + ')'); gg.addColorStop(1, 'rgba(' + m.c + ',0)');
+      g.fillStyle = gg; g.beginPath(); g.arc(x, y, R, 0, TAU); g.fill();
+    }
+    MBG.raf = requestAnimationFrame(frame);
+  };
+  MBG = { raf: 0 }; MBG.raf = requestAnimationFrame(frame);
 }
 menuEl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const m = b.dataset.m; audioInit();
+  if (m === 'settings') { const on = !setEl.classList.contains('on'); setEl.classList.toggle('on', on); if (on) renderSettings(); sfx('open'); return; }
   if (m === 'continue') { continueRun(); return; }
   if (m === 'play' || m === 'new') { if (rsRead()) { rsConfirm(b); return; } rsClear(); startRun(); return; }
   if (m === 'yes') { rsClear(); startRun(); return; }
