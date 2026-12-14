@@ -4884,11 +4884,11 @@ function evGrad(c, px, py, rr) {   // darkness falloff: clear in the middle, smo
   if (!EV_STOPS) { EV_STOPS = []; const N = 24; for (let i = 0; i <= N; i++) { const t = i / N, sm = t * t * (3 - 2 * t); EV_STOPS.push([t, 'rgba(3,5,12,' + (EV_DARK * Math.min(1, sm * 1.15)).toFixed(4) + ')']); } }
   for (const s of EV_STOPS) g.addColorStop(s[0], s[1]); return g;
 }
-function evDarkFill(c, px, py, rr, W, H, grad) {   // paints/cuts the darkness with c's current fillStyle/composite; grad=true fills the light square with the gradient
+function evDarkFill(c, px, py, rr, W, H, grad, innerOnly) {   // paints/cuts the darkness with c's current fillStyle/composite; grad=true fills the light square with the gradient
   const X0 = Math.floor(px - rr), Y0 = Math.floor(py - rr), X1 = Math.ceil(px + rr), Y1 = Math.ceil(py + rr);
   const cx0 = Math.max(0, X0), cy0 = Math.max(0, Y0), cx1 = Math.min(W, X1), cy1 = Math.min(H, Y1), solid = c.fillStyle;
-  if (cy0 > 0) c.fillRect(0, 0, W, cy0); if (cy1 < H) c.fillRect(0, cy1, W, H - cy1);
-  if (cx0 > 0) c.fillRect(0, cy0, cx0, cy1 - cy0); if (cx1 < W) c.fillRect(cx1, cy0, W - cx1, cy1 - cy0);
+  if (!innerOnly) { if (cy0 > 0) c.fillRect(0, 0, W, cy0); if (cy1 < H) c.fillRect(0, cy1, W, H - cy1);
+    if (cx0 > 0) c.fillRect(0, cy0, cx0, cy1 - cy0); if (cx1 < W) c.fillRect(cx1, cy0, W - cx1, cy1 - cy0); }
   if (cx1 > cx0 && cy1 > cy0) { c.fillStyle = grad; c.fillRect(cx0, cy0, cx1 - cx0, cy1 - cy0); c.fillStyle = solid; }
 }
 /* Blackout timeline (EVT.t, s): 0-1.2 stations power down one by one (a faint brown-out) | 1.2-1.95 three deliberate light stutters | 1.95-2.85 slow fade to dark,
@@ -5170,14 +5170,15 @@ function renderGame(t) {
   drawStationsLive(ctx, t);
   drawZones(ctx);
   const dkA = evDarkAlpha(), masked = evMasked();   // v83 blackout: enemy things are drawn on their own layer and masked to the player's light
+  const phase = Math.floor(t * 6) % 4, cullR = masked && dkA >= 0.999 ? EV_LIGHT_R * evLightK() + 40 : 0;   // v87: in full dark nothing outside the light can be seen, so it is not drawn at all
+  if (masked) evEnemiesUnder(ctx, phase, cullR);   // v87: Blackout enemies are drawn BEFORE the darkness, so the dark covers them exactly like the floor (no layer, no mask, no per-enemy alpha)
   drawEventsWorld(ctx, t);
   // ----- glow layer (half res, MAX blend so crowds never glow brighter) -----
   const gw = Math.ceil(V.W / 2), gh = Math.ceil(V.H / 2);
   if (glowCv.width !== gw || glowCv.height !== gh) { glowCv.width = gw; glowCv.height = gh; }
   const g = glowCtx; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, gw, gh); g.globalCompositeOperation = 'lighten';
-  const phase = Math.floor(t * 6) % 4;
   for (const e of EN) {
-    if (masked) { e._vis = !(e.veiled || e.csHide || !onScreen(e.x, e.y, e.r * 3 * V.s)); if (e._vis) e._sp = enemySprite(e, phase); continue; }
+    if (masked) continue;
     if (e.veiled || e.csHide || !onScreen(e.x, e.y, e.r * 3 * V.s)) { e._vis = false; continue; } e._vis = true;
     const sp = enemySprite(e, phase); e._sp = sp;
     const a = sprAngle(e); g.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(e.x) / 2, sy(e.y) / 2); g.drawImage(sp.g, -sp.gh, -sp.gh);
@@ -5189,7 +5190,7 @@ function renderGame(t) {
   drawEventsRage(ctx, t);
   // ----- trail, enemy bodies (bosses and mini bosses on top), shards -----
   drawTrail(ctx);
-  if (masked) evEnemyLayer(t, phase, dkA); else drawEnemyBodies(ctx);
+  if (!masked) drawEnemyBodies(ctx);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   for (const s of SHARDS_FX) { const sp = shardSprite(s.kind, s.rw, s.tier, s.sov), k = s.t / s.life; ctx.globalAlpha = 1 - k * k; const a = s.ang + s.vr * s.t;
     ctx.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(s.x + s.vx * s.t), sy(s.y + s.vy * s.t + 60 * s.t * s.t)); ctx.drawImage(sp.c, -sp.half, -sp.half); }
@@ -5490,42 +5491,15 @@ function drawPortals(ctx) {   // v65 (Chase picked Option H · Vortex Coil): two
 
 /* v83 (Chase): blackout hides enemies, their shots and their effects outside the player's light, soft-fading at its edge.
    They are drawn on one offscreen layer, masked by a cached radial gradient, then put on screen. The player's own weapons stay on top, unmasked. */
-const evLay = document.createElement('canvas'), evLayCtx = evLay.getContext('2d');
-let EV_GRAD = null;
-function evMaskGrad(L, px, py, rr) {   // white inside the light, fading to transparent at its edge (canvas gradient: outside the circle stays transparent)
-  const g = L.createRadialGradient(px, py, 0, px, py, rr);
-  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.62, 'rgba(255,255,255,1)'); g.addColorStop(0.8, 'rgba(255,255,255,0.55)'); g.addColorStop(0.93, 'rgba(255,255,255,0.12)'); g.addColorStop(1, 'rgba(255,255,255,0)'); return g;
-}
-function evMaskTex() {
-  if (EV_TX.mask) return EV_TX.mask; const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), g = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
-  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.62, 'rgba(255,255,255,1)'); g.addColorStop(0.8, 'rgba(255,255,255,0.55)'); g.addColorStop(0.93, 'rgba(255,255,255,0.12)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-  x.fillStyle = g; x.fillRect(0, 0, S, S); return (EV_TX.mask = c);
-}
-const EV_ALPHA = new WeakMap();
-function evAlphaSprite(src) {   // v84: glow sprites are painted on opaque black; on a transparent layer that black showed as dark boxes. Copy with black turned into transparency.
-  let c = EV_ALPHA.get(src); if (c) return c;
-  c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const x = c.getContext('2d'); x.drawImage(src, 0, 0);
-  const im = x.getImageData(0, 0, c.width, c.height), d = im.data;
-  for (let i = 0; i < d.length; i += 4) { const a = Math.max(d[i], d[i + 1], d[i + 2]); if (a < 3) { d[i + 3] = 0; continue; } d[i] = Math.min(255, d[i] * 255 / a); d[i + 1] = Math.min(255, d[i + 1] * 255 / a); d[i + 2] = Math.min(255, d[i + 2] * 255 / a); d[i + 3] = a; }
-  x.putImageData(im, 0, 0); EV_ALPHA.set(src, c); return c;
-}
-function evEnemyLayer(t, phase, da) {
-  if (evLay.width !== V.W || evLay.height !== V.H) { evLay.width = V.W; evLay.height = V.H; }
-  const L = evLayCtx; L.setTransform(1, 0, 0, 1, 0, 0); L.globalCompositeOperation = 'source-over'; L.globalAlpha = 1; L.clearRect(0, 0, V.W, V.H);
-  // enemy glow
-  L.globalCompositeOperation = 'lighter';
-  for (const e of EN) { if (!e._vis) continue; const sp = e._sp, a = sprAngle(e); L.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(e.x), sy(e.y)); L.globalAlpha = 0.55; const ga = evAlphaSprite(sp.g); L.drawImage(ga, -sp.gh * 2, -sp.gh * 2, sp.gh * 4, sp.gh * 4); }
-  L.setTransform(1, 0, 0, 1, 0, 0); L.globalAlpha = 1;
-  for (const b of EBUL) { if (!onScreen(b.x, b.y, 40)) continue; const d = evAlphaSprite(enemyGlowDot(EB_RED, Math.max(4, b.r * 3 * V.s * EB_GLOW_K))); L.drawImage(d, sx(b.x) - d.width / 2, sy(b.y) - d.height / 2); }
-  L.globalCompositeOperation = 'source-over';
-  drawEnemyBodies(L);
-  drawShots(L, 'en'); drawFx(L, 'en'); drawPortals(L);   // spawn rings are enemy-side too
-  // v85/v87: enemy visibility uses the exact darkness curve (same gradient, same radius, same snapped rects as the floor's darkness), cut out with destination-out,
-  // so an enemy is exactly as visible as the floor around it: alpha *= 1 - da * darkness(distance). One colour, whole-pixel edges: no seams.
-  if (da > 0.003) { const px = sx(P.x), py = sy(P.y), rr = EV_LIGHT_R * evLightK() * V.s;
-    L.globalCompositeOperation = 'destination-out'; L.globalAlpha = da; L.fillStyle = 'rgba(0,0,0,' + EV_DARK + ')'; evDarkFill(L, px, py, rr, V.W, V.H, evGrad(L, px, py, rr)); L.globalAlpha = 1; }
-  L.globalCompositeOperation = 'source-over';
-  mainCtx.setTransform(1, 0, 0, 1, 0, 0); mainCtx.drawImage(evLay, 0, 0);
+function evEnemiesUnder(ctx, phase, cullR) {
+  for (const e of EN) { e._vis = !(e.veiled || e.csHide || !onScreen(e.x, e.y, e.r * 3 * V.s)) && !(cullR && Math.hypot(e.x - P.x, e.y - P.y) - e.r > cullR); if (e._vis) e._sp = enemySprite(e, phase); }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter';   // glow drawn straight on the floor (before the dark), only for the enemies that can be seen
+  for (const e of EN) { if (!e._vis) continue; const sp = e._sp, a = sprAngle(e); ctx.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(e.x), sy(e.y)); ctx.globalAlpha = 0.55; ctx.drawImage(sp.g, -sp.gh * 2, -sp.gh * 2, sp.gh * 4, sp.gh * 4); }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+  for (const b of EBUL) { if (!onScreen(b.x, b.y, 40) || (cullR && Math.hypot(b.x - P.x, b.y - P.y) > cullR)) continue; const d = enemyGlowDot(EB_RED, Math.max(4, b.r * 3 * V.s * EB_GLOW_K)); ctx.drawImage(d, sx(b.x) - d.width / 2, sy(b.y) - d.height / 2); }
+  ctx.globalCompositeOperation = 'source-over';
+  drawEnemyBodies(ctx); drawShots(ctx, 'en'); drawFx(ctx, 'en'); drawPortals(ctx);
+  ctx.restore();
 }
 
 /* ---------- v45 stations: simple static neon station silhouettes, painted-on floor words + curved arrows, neon plants ----------
@@ -7385,7 +7359,7 @@ function init() {
   showMenu('start');
   requestAnimationFrame(loop);
 }
-window.Game = { get evLay_() { return evLay; }, get AC_() { return AC; }, get LIMITER_() { return LIMITER; }, EVT, evGeom, evBlackout, speedDR, spinMulOf, buyTower, sellTower, buyTowerTier, twActivate, twDef, twCost, twWhy, twOffer, twState, get TW_BTN() { return TW_BTN; }, TWR, get TWBUS() { return TWBUS; },
+window.Game = { get AC_() { return AC; }, get LIMITER_() { return LIMITER; }, EVT, evGeom, evBlackout, speedDR, spinMulOf, buyTower, sellTower, buyTowerTier, twActivate, twDef, twCost, twWhy, twOffer, twState, get TW_BTN() { return TW_BTN; }, TWR, get TWBUS() { return TWBUS; },
   get music() { return MUS; }, musicLevel, sfxLevel, get sfxBus() { return SFXB; },
   get GS() { return GS; }, P, M, V, SAVE, WG, get EN() { return EN; }, get BUL() { return BUL; }, get TOWERS() { return TOWERS; }, get ST() { return GS_ST; }, joy, keysDown,
   startRun, startWave, mkEnemy, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
