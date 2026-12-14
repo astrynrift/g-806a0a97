@@ -2923,7 +2923,7 @@ function updateEnemies(dt) {
   for (const e of EN) {
     try {
     if (e.dead) continue;
-    e.hitCd -= dt; e.flashT -= dt; e.crackT -= dt; e.markT -= dt;
+    e.hitCd -= dt; e.flashT -= dt; e.crackT -= dt; e.markT -= dt; if (e._twMark && e.markT <= 0) e._twMark = false;
     if (e.burnT > 0) { e.burnT -= dt; hurt(e, e.burnDps * dt, { dot: true, burn: true }); if (e.dead) continue; }
     let sm = 1; if (e.slowT > 0) { e.slowT -= dt; sm = 1 - e.slowA; } else e.slowA = 0;
     if (e.freezeT > 0) { e.freezeT -= dt; sm = e.boss ? Math.min(sm, 0.6) : 0; } else e.frzAmp = 0;
@@ -3537,7 +3537,7 @@ function onBoltHit(b, e) {
   hurt(e, dmg, b);
   if (took && b.finRefund && b.w) { b.w.ammo = Math.min(magOf(weaponDef(b.w)), b.w.ammo + 1); b.w.finT = GS.t + 2; }
   if (took && b.finZap) { const zp = []; SH.query(e.x, e.y, 70, (o) => { if (o !== e && !o.dead && zp.length < 3 && Math.hypot(o.x - e.x, o.y - e.y) <= 70 + o.r) zp.push(o); }); for (const o of zp) { hurt(o, (b.dmg0 || b.dmg) * b.finZap, {}); FX.push({ type: 'zap', pts: [[e.x, e.y], [o.x, o.y]], col: b.col, t: 0, life: 0.16 }); } }
-  if (b.marker) { for (const o of EN) if (o.markT > 0) o.markT = 0; e.markT = b.markT || 4; e.markA = b.markA || 0.25; e.markDur = e.markT; e.markPass = !!b.markPass; }
+  if (b.marker) { for (const o of EN) if (o.markT > 0) o.markT = 0; e._twMark = false; e.markT = b.markT || 4; e.markA = b.markA || 0.25; e.markDur = e.markT; e.markPass = !!b.markPass; }
   if (b.marker) e.markSlow = b.markSlow || 0;
   if (b.marker && b.markSlow) applySlow(e, b.markSlow, b.markT || 4);
   if (b.slow) applySlow(e, b.slow, b.slowT || 1);
@@ -3561,7 +3561,7 @@ function onBoltHit(b, e) {
 function onWeaponKill(e, src) {
   if (e.markT > 0 && e.markPass) {
     let best = null, bd = 400 * 400; for (const o of EN) { if (o.dead || o === e) continue; const dd = (o.x - e.x) ** 2 + (o.y - e.y) ** 2; if (dd < bd) { bd = dd; best = o; } }
-    if (best) { best.markT = e.markDur || 4; best.markA = e.markA; best.markDur = e.markDur; best.markPass = true; best.markSlow = e.markSlow || 0; if (best.markSlow) applySlow(best, best.markSlow, best.markT); }
+    if (best) { best._twMark = false; best.markT = e.markDur || 4; best.markA = e.markA; best.markDur = e.markDur; best.markPass = true; best.markSlow = e.markSlow || 0; if (best.markSlow) applySlow(best, best.markSlow, best.markT); }
     e.markT = 0;
   }
   if (e.shatter && e.freezeT > 0) { e.shatter = false; const dm = Math.max(10, e.baseHp * 0.3); FX.push({ type: 'blast', x: e.x, y: e.y, r: 55, col: '#bfefff', t: 0, life: 0.3 }); SH.query(e.x, e.y, 55, (o) => { if (o !== e) hurt(o, dm, {}); }); }
@@ -4486,7 +4486,7 @@ function twShoot(d, R, e, mult, T, beat, step) {
   let dmg = d.hit * sc * mult; if (d.slowAmp && (e.slowT > 0 || e.freezeT > 0)) dmg *= 1 + d.slowAmp;
   if (d.slow) applySlow(e, d.slow, d.slowT);
   if (d.freezeFlash && beat % 4 === 3) applyFreeze(e, d.freezeFlash);
-  if (d.mirror) { if (GS.t - (e._twT || -9) < 2) e._twN = (e._twN || 0) + 1; else e._twN = 1; e._twT = GS.t; if (e._twN >= 3) { e.markT = Math.max(e.markT || 0, 3); e.markA = Math.max(e.markA || 0, 0.3); e._twN = 0; twSfx('dazzle'); } }
+  if (d.mirror) { if (GS.t - (e._twT || -9) < 2) e._twN = (e._twN || 0) + 1; else e._twN = 1; e._twT = GS.t; if (e._twN >= 3) { e._twMark = false; e.markT = Math.max(e.markT || 0, 3); e.markA = Math.max(e.markA || 0, 0.3); e._twN = 0; twSfx('dazzle'); } }
   const ex = e.x, ey = e.y;
   twMeter(hurt(e, dmg, src));
   if (d.splash) for (const o of EN) if (o !== e && !o.dead && Math.abs(o.x - ex) < 60 && Math.abs(o.y - ey) < 60 && Math.hypot(o.x - ex, o.y - ey) < 60) twMeter(hurt(o, dmg * d.splash, src));
@@ -4557,8 +4557,8 @@ function twRight(d, R, dt) {
     for (const sp of R.spots) if (Math.hypot(e.x - sp.x, e.y - sp.y) < rad + e.r * 0.5) n++;
     if (!n) continue;
     const fresh = GS.t - (e._twLitT || -9) > 1;
-    e.markT = Math.max(e.markT || 0, d.linger); e.markA = Math.max(e.markA || 0, d.amp + (n >= 2 && d.overlap ? d.overlap : 0)); e._twLitT = GS.t;
-    if (fresh) twSfx(d.interro ? 'mark2' : 'mark');
+    if (!(e.markT > 0) || e._twMark) e._twMark = true;   // v80 (Chase): spotlight marks are hidden, the bonus still applies behind the scenes
+    e.markT = Math.max(e.markT || 0, d.linger); e.markA = Math.max(e.markA || 0, d.amp + (n >= 2 && d.overlap ? d.overlap : 0));
     if (d.slow) applySlow(e, d.slow, d.slowT);
     if (R.flashT > 0.15 && d.flash) applyFreeze(e, d.flash);
     if (d.frzAmp) e.frzAmp = Math.max(e.frzAmp || 0, d.frzAmp);
@@ -4903,7 +4903,7 @@ function renderGame(t) {
     const sp = e._sp, a = sprAngle(e); ctx.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(e.x), sy(e.y)); ctx.drawImage(sp.c, -sp.half, -sp.half);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (e.kind === 'mender') { ctx.strokeStyle = 'rgba(61,220,132,0.16)'; ctx.lineWidth = 1.5 * V.dpr; ctx.beginPath(); ctx.arc(sx(e.x), sy(e.y), 95 * V.s, 0, TAU); ctx.stroke(); }
-    if (e.markT > 0) { ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.5 * V.dpr; ctx.setLineDash([4 * V.dpr, 4 * V.dpr]); ctx.beginPath(); ctx.arc(sx(e.x), sy(e.y), (e.r + 7) * V.s, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+    if (e.markT > 0 && !e._twMark) { ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.5 * V.dpr; ctx.setLineDash([4 * V.dpr, 4 * V.dpr]); ctx.beginPath(); ctx.arc(sx(e.x), sy(e.y), (e.r + 7) * V.s, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
     if (LATE_KINDS[e.kind]) drawLateOver(ctx, e);
     if (e.mini) drawMiniMarks(ctx, e);
   }
