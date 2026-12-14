@@ -4690,8 +4690,8 @@ function twDrawHead(ctx, side, d, t, on) {
     if (tier >= 5) { ctx.beginPath(); for (let k = 0; k < 8; k++) { const a = rot * 0.5 + k * TAU / 8; ctx.moveTo(x + Math.cos(a - 0.12) * r * 1.02, y + Math.sin(a - 0.12) * r * 1.02); ctx.lineTo(x + Math.cos(a) * r * 1.38, y + Math.sin(a) * r * 1.38); ctx.lineTo(x + Math.cos(a + 0.12) * r * 1.02, y + Math.sin(a + 0.12) * r * 1.02); } ctx.closePath(); ctx.fillStyle = AR_COL.core; ctx.fill(); ctx.strokeStyle = AR_COL.prop; ctx.lineWidth = 1.4 * s; ctx.stroke(); }
     disc(r, AR_COL.core, AR_COL.prop, 2);
     if (tier >= 3) disc(r * 0.82, null, 'rgba(184,197,255,0.5)', 1.2);
-    const lens = (n, rr, sz, off) => { for (let k = 0; k < n; k++) { const a = rot * (off ? -1 : 1) + k * TAU / n + (off || 0); ctx.beginPath(); ctx.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr, sz, 0, TAU); const lit = (TWR.L.dotLit && TWR.L.dotLit[(off ? 7 : 0) + k]) || 0, lf = lit / 0.18; ctx.fillStyle = 'hsl(' + twHue(k + (off ? 3 : 0)) + ',85%,' + (on ? 72 : 58) + '%)'; ctx.fill(); if (lf > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.beginPath(); ctx.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr, sz * (1.6 + 1.2 * lf), 0, TAU); ctx.fillStyle = 'hsla(' + twHue(k + (off ? 3 : 0)) + ',100%,70%,' + 0.55 * lf + ')'; ctx.fill(); ctx.beginPath(); ctx.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr, sz * 0.9, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,' + 0.85 * lf + ')'; ctx.fill(); ctx.globalCompositeOperation = 'source-over'; } } };
-    lens(7, r * 0.58, 2.1 * s, 0); if (tier >= 3) lens(7, r * 0.82, 1.6 * s, TAU / 14);   // v83: 7 dots, one per rainbow beam colour
+    const lens = (n, rr, sz, off) => { for (let k = 0; k < n; k++) { const a = rot * (off ? -1 : 1) + k * TAU / n + (off || 0); ctx.beginPath(); ctx.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr, sz, 0, TAU); const lit = (TWR.L.dotLit && TWR.L.dotLit[(off ? 7 : 0) + k]) || 0, lf = lit / 0.18; ctx.fillStyle = 'hsl(' + twHue(k + (off ? 3 : 0)) + ',95%,' + (on ? 82 : 68) + '%)'; ctx.fill(); if (lf > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.beginPath(); ctx.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr, sz * (1.6 + 1.2 * lf), 0, TAU); ctx.fillStyle = 'hsla(' + twHue(k + (off ? 3 : 0)) + ',100%,70%,' + 0.55 * lf + ')'; ctx.fill(); ctx.beginPath(); ctx.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr, sz * 0.9, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,' + 0.85 * lf + ')'; ctx.fill(); ctx.globalCompositeOperation = 'source-over'; } } };
+    lens(7, r * 0.58, 3.15 * s, 0); if (tier >= 3) lens(7, r * 0.82, 2.4 * s, TAU / 14);   // v84 (Chase): dots ~1.5x radius   // v83: 7 dots, one per rainbow beam colour
     disc(r * (tier >= 5 ? 0.3 : 0.24), on ? '#ffffff' : '#d9e1ff', null, 0);
   } else {
     const a = TWR.R.aim == null ? -Math.PI / 2 : TWR.R.aim, c = twSpotCol(d);
@@ -5063,7 +5063,7 @@ function renderGame(t) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
   if (masked) { drawShots(ctx, 'pl'); drawFx(ctx, 'pl'); } else { drawShots(ctx); drawFx(ctx); }
   drawLobs(ctx); drawMounts(ctx, t); drawTowers(ctx, t); drawDrone(ctx);
-  drawPortals(ctx);
+  if (!masked) drawPortals(ctx);
   drawPlayerGame(ctx, t);
   drawGroupArrow(ctx, GARR.lastT == null ? 0 : Math.min(0.1, Math.max(0, t - GARR.lastT))); GARR.lastT = t;
   drawEventsTop(ctx, t);
@@ -5368,17 +5368,25 @@ function evMaskTex() {
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.62, 'rgba(255,255,255,1)'); g.addColorStop(0.8, 'rgba(255,255,255,0.55)'); g.addColorStop(0.93, 'rgba(255,255,255,0.12)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = g; x.fillRect(0, 0, S, S); return (EV_TX.mask = c);
 }
+const EV_ALPHA = new WeakMap();
+function evAlphaSprite(src) {   // v84: glow sprites are painted on opaque black; on a transparent layer that black showed as dark boxes. Copy with black turned into transparency.
+  let c = EV_ALPHA.get(src); if (c) return c;
+  c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const x = c.getContext('2d'); x.drawImage(src, 0, 0);
+  const im = x.getImageData(0, 0, c.width, c.height), d = im.data;
+  for (let i = 0; i < d.length; i += 4) { const a = Math.max(d[i], d[i + 1], d[i + 2]); if (a < 3) { d[i + 3] = 0; continue; } d[i] = Math.min(255, d[i] * 255 / a); d[i + 1] = Math.min(255, d[i + 1] * 255 / a); d[i + 2] = Math.min(255, d[i + 2] * 255 / a); d[i + 3] = a; }
+  x.putImageData(im, 0, 0); EV_ALPHA.set(src, c); return c;
+}
 function evEnemyLayer(t, phase, da) {
   if (evLay.width !== V.W || evLay.height !== V.H) { evLay.width = V.W; evLay.height = V.H; }
   const L = evLayCtx; L.setTransform(1, 0, 0, 1, 0, 0); L.globalCompositeOperation = 'source-over'; L.globalAlpha = 1; L.clearRect(0, 0, V.W, V.H);
   // enemy glow
   L.globalCompositeOperation = 'lighter';
-  for (const e of EN) { if (!e._vis) continue; const sp = e._sp, a = sprAngle(e); L.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(e.x), sy(e.y)); L.globalAlpha = 0.55; L.drawImage(sp.g, -sp.gh * 2, -sp.gh * 2, sp.gh * 4, sp.gh * 4); }
+  for (const e of EN) { if (!e._vis) continue; const sp = e._sp, a = sprAngle(e); L.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(e.x), sy(e.y)); L.globalAlpha = 0.55; const ga = evAlphaSprite(sp.g); L.drawImage(ga, -sp.gh * 2, -sp.gh * 2, sp.gh * 4, sp.gh * 4); }
   L.setTransform(1, 0, 0, 1, 0, 0); L.globalAlpha = 1;
-  for (const b of EBUL) { if (!onScreen(b.x, b.y, 40)) continue; const d = enemyGlowDot(EB_RED, Math.max(4, b.r * 3 * V.s * EB_GLOW_K)); L.drawImage(d, sx(b.x) - d.width / 2, sy(b.y) - d.height / 2); }
+  for (const b of EBUL) { if (!onScreen(b.x, b.y, 40)) continue; const d = evAlphaSprite(enemyGlowDot(EB_RED, Math.max(4, b.r * 3 * V.s * EB_GLOW_K))); L.drawImage(d, sx(b.x) - d.width / 2, sy(b.y) - d.height / 2); }
   L.globalCompositeOperation = 'source-over';
   drawEnemyBodies(L);
-  drawShots(L, 'en'); drawFx(L, 'en');
+  drawShots(L, 'en'); drawFx(L, 'en'); drawPortals(L);   // spawn rings are enemy-side too
   // mask: fully visible inside the light, fading to nothing at its edge; while the dark fades in or flickers, the outside is only partly hidden
   const px = sx(P.x), py = sy(P.y), rr = EV_LIGHT_R * V.s;
   L.globalCompositeOperation = 'destination-in';
