@@ -207,11 +207,13 @@ body:has(#pop.on) #ammo{opacity:0}
 @keyframes cdPopB{0%{transform:scale(1.35);opacity:.35;text-shadow:0 0 18px rgba(142,166,232,.95),0 0 4px #fff}45%{opacity:1}100%{transform:scale(1);opacity:1;text-shadow:0 0 8px rgba(142,166,232,.55),0 1px 6px #000}}
 
 /* v69: station Open button (stations no longer open by themselves) */
-#stOpen{position:absolute;left:50%;bottom:76px;transform:translate(-50%,10px);display:flex;align-items:center;gap:9px;height:46px;padding:0 18px;border-radius:23px;font:600 15px inherit;letter-spacing:.02em;color:#eef3ff;background:linear-gradient(rgba(255,255,255,.05),rgba(255,255,255,.02)),rgba(10,13,24,.86);border:1.5px solid color-mix(in srgb,var(--c,#8ea6e8) 75%,transparent);box-shadow:0 0 14px color-mix(in srgb,var(--c,#8ea6e8) 35%,transparent);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:6;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-#stOpen.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
-#stOpen .so-dot{width:9px;height:9px;border-radius:50%;background:var(--c,#8ea6e8)}
+#stOpen{position:absolute;right:calc(max(14px,env(safe-area-inset-right)) + var(--fs)*2.3 + 16px);top:max(12px,env(safe-area-inset-top));transform:translateY(-8px);display:flex;align-items:center;gap:7px;height:44px;min-width:44px;padding:0 14px;border-radius:22px;font:600 13px inherit;letter-spacing:.02em;white-space:nowrap;color:#eef3ff;background:linear-gradient(rgba(255,255,255,.05),rgba(255,255,255,.02)),rgba(10,13,24,.86);border:1.5px solid color-mix(in srgb,var(--c,#8ea6e8) 75%,transparent);box-shadow:0 0 14px color-mix(in srgb,var(--c,#8ea6e8) 35%,transparent);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:6;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#stOpen.on{opacity:1;pointer-events:auto;transform:translateY(0)}
+body:has(#pop.on) #stOpen,body:has(#settings.on) #stOpen{opacity:0;pointer-events:none}
+#stOpen .so-dot{width:8px;height:8px;border-radius:50%;background:var(--c,#8ea6e8)}
 #stOpen kbd{font:600 11px inherit;padding:2px 6px;border-radius:5px;border:1px solid rgba(255,255,255,.25);color:rgba(255,255,255,.7)}
 @media (pointer:coarse){#stOpen kbd{display:none}}
+#stOpen kbd{display:none}
 
 </style>
 </head>
@@ -4940,7 +4942,7 @@ function updateOpenBtn() {
     document.getElementById('app').appendChild(OBTN); }
   const st = openOffer(); ST_OFFER = st;
   if (!st) { OBTN.classList.remove('on'); return; }
-  if (OBTN._st !== st) { OBTN._st = st; OBTN.style.setProperty('--c', st.cfg.color); OBTN.innerHTML = '<span class="so-dot"></span><span>Open ' + st.cfg.title + '</span><kbd>E</kbd>'; }
+  if (OBTN._st !== st) { OBTN._st = st; OBTN.style.setProperty('--c', st.cfg.color); OBTN.innerHTML = '<span class="so-dot"></span><span>Open</span>'; OBTN.setAttribute('aria-label', 'Open ' + st.cfg.title); }
   OBTN.classList.add('on');
 }
 function openStation(st) { if (GS.active === st) return; if (typeof OBTN !== 'undefined' && OBTN) OBTN.classList.remove('on'); GS.active = st; GS.opens++; uiOpen(st); sfx('open'); }
