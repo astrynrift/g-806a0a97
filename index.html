@@ -5181,8 +5181,9 @@ function renderGame(t) {
   for (const e of EN) {
     if (e.veiled || e.csHide || !onScreen(e.x, e.y, e.r * 3 * V.s) || (cullR && Math.hypot(e.x - P.x, e.y - P.y) - e.r > cullR)) { e._vis = false; continue; } e._vis = true;
     const sp = enemySprite(e, phase); e._sp = sp; const fa = e._fa = masked ? evFade(e.x, e.y) : 1;   // v87: Blackout hides an enemy with one alpha from its distance, the same curve as the darkness
-    const a = sprAngle(e); g.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(e.x) / 2, sy(e.y) / 2); if (fa < 1) g.globalAlpha = fa; g.drawImage(sp.g, -sp.gh, -sp.gh); if (fa < 1) g.globalAlpha = 1;
-    if (rgA) { const r = Math.max(7, Math.round(e.r * 2.6 * V.s / 16) * 8) , d = glowDot(e.kind === 'boss' ? BOSS.col : (ETYPES[e.kind] && ETYPES[e.kind].col) || '#ff5a6a', r); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = rgA; g.drawImage(d, sx(e.x) / 2 - d.width / 2, sy(e.y) / 2 - d.height / 2); g.globalAlpha = 1; }   // v89: Rage's flare lives in the half-res glow layer
+    const a = sprAngle(e), ca = Math.cos(a), sa = Math.sin(a);
+    if (rgA) { const r = Math.max(7, Math.round(e.r * 2.6 * V.s / 16) * 8), d = glowDot(e.kind === 'boss' ? BOSS.col : (ETYPES[e.kind] && ETYPES[e.kind].col) || '#ff5a6a', r), c = rageGlowSprite(sp, d, rgA); g.setTransform(ca, sa, -sa, ca, sx(e.x) / 2, sy(e.y) / 2); if (fa < 1) g.globalAlpha = fa; g.drawImage(c.cv, -c.h, -c.h); if (fa < 1) g.globalAlpha = 1; continue; }   // v90: Rage's flare is baked into the enemy's glow sprite: ONE half-res draw instead of two, same pixels ('lighten' = max, and the flare dot is round so turning it with the sprite changes nothing)
+    g.setTransform(ca, sa, -sa, ca, sx(e.x) / 2, sy(e.y) / 2); if (fa < 1) g.globalAlpha = fa; g.drawImage(sp.g, -sp.gh, -sp.gh); if (fa < 1) g.globalAlpha = 1;
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
   for (const b of BUL) { if (b.crescent || !onScreen(b.x, b.y, 40)) continue; const r = (b.wave ? 10 * (1 + (b.gl || 0) * 0.6) : b.r * 3.2 + 3) * V.s / 2, d = glowDot(b.col, Math.max(4, r * 2)); g.drawImage(d, sx(b.x) / 2 - d.width / 2, sy(b.y) / 2 - d.height / 2); }
@@ -5216,6 +5217,14 @@ function drawEnemyBodies(ctx) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 function sprAngle(e) { const S = e.kind === 'sov' ? null : SHAPES[e.kind]; if (e.kind === 'sov' || e.kind === 'boss') return e.spin * 0.25; if (S && S.rot) return e.ang; if (e.kind === 'dodger') return e.tilt || 0; return 0; }
+const RAGE_GLOW = new WeakMap();   // v90: enemy glow sprite + Rage flare, cached per sprite and per flare alpha (quantised to 1/64)
+function rageGlowSprite(sp, d, a) {
+  const q = Math.round(a * 64); let m = RAGE_GLOW.get(sp); if (!m) RAGE_GLOW.set(sp, m = new Map()); let c = m.get(q); if (c) return c;
+  const h = Math.max(sp.gh, Math.ceil(d.width / 2)) + 1, cv = document.createElement('canvas'); cv.width = cv.height = h * 2; const x = cv.getContext('2d', { alpha: false });
+  x.fillStyle = '#000'; x.fillRect(0, 0, h * 2, h * 2); x.globalCompositeOperation = 'lighten';
+  x.drawImage(sp.g, h - sp.gh, h - sp.gh); x.globalAlpha = q / 64; x.drawImage(d, h - d.width / 2, h - d.height / 2); x.globalAlpha = 1;   // same order as the old two draws: glow sprite, then the flare
+  c = { cv, h }; m.set(q, c); return c;
+}
 function enemySprite(e, phase) {
   const crack = false, tier = 0;   // armour plates removed: enemies draw in their plain look
   const flash = e.flashT > 0 || (e.kind === 'charger' && e.st === 'wind' && Math.floor(GS.t * 14) % 2 === 0) || ((e.boss || e.mini) && e.mv && e.mv.t < e.mv.tele && MOVES[e.mv.id].glow && Math.floor(GS.t * 10) % 2 === 0);
