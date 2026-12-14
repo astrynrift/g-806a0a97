@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta name="robots" content="noindex,nofollow">
+<head><meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2045,7 +2044,7 @@ function weaponDef(w) {
   d.mag = Math.round(d.mag); return d;
 }
 function mountDef(m) { const b = MOUNTS[m.id], d = m.craft ? Object.assign({}, b, CRAFTS[m.craft], { crafts: null }) : Object.assign({}, b); d.rate *= PLAYER_ATK_SPD; return d; }
-function droneDef(d) { const o = d.craft ? Object.assign({}, DRONE, CRAFTS[d.craft]) : Object.assign({}, DRONE); if (d.craft) applyTiers(o, CRAFT_TIERS[d.craft], d.tier); o.rate *= PLAYER_ATK_SPD; return o; }
+function droneDef(d) { const o = d.craft ? Object.assign({}, DRONE, CRAFTS[d.craft]) : Object.assign({}, DRONE); o.isDrone = true; if (d.craft) applyTiers(o, CRAFT_TIERS[d.craft], d.tier); o.rate *= PLAYER_ATK_SPD; return o; }
 const L = (id) => GS.lv[id] || 0;
 const up = (id) => levelTotal(UPG[id], L(id));
 
@@ -2134,12 +2133,14 @@ function hkAmp(e, h) {
   if (h.vsStatus && (e.burnT > 0 || e.slowT > 0 || e.freezeT > 0 || e.acidT > GS.t)) k *= 1 + h.vsStatus;
   if (h.vsNear) { const dd = Math.hypot(e.x - P.x, e.y - P.y); if (dd < h.vsNear[0] + e.r) k *= 1 + h.vsNear[1]; }
   if (h.vsFar) { const dd = Math.hypot(e.x - P.x, e.y - P.y); if (dd > h.vsFar[0]) k *= 1 + h.vsFar[1]; }
+  if (h.vsShred && e.acidT > GS.t) k *= 1 + h.vsShred;
   if (h.vsTough && (e.armour > 0 || e.boss || e.mini)) k *= 1 + h.vsTough;
   if (h.pair) { if (GS.t - (e.pairT || -9) < 0.3) k *= 1 + h.pair; e.pairT = GS.t; }
   if (h.focus) { if (e.fsH === h && GS.t - (e.fsT || -9) < 1) e.fsN = Math.min(h.focus[1] / h.focus[0], (e.fsN || 0) + 1); else e.fsN = 0; e.fsH = h; e.fsT = GS.t; k *= 1 + h.focus[0] * e.fsN; }
   return k;
 }
 function hkAfter(e, amt, h, killed) {
+  if (h.procs) procHit(e, amt, h, killed);
   if (h.burn) { applyBurn(e, h.burn[0], Math.max(1, amt * h.burn[1] / Math.max(0.5, h.burn[0]))); if (h.burnShred) e.acidT = Math.max(e.acidT || 0, GS.t + e.burnT); if (h.burnSlow) applySlow(e, h.burnSlow, e.burnT); }
   if (h.chill) applySlow(e, h.chill[0], h.chill[1]);
   if (h.shred) e.acidT = Math.max(e.acidT || 0, GS.t + h.shred);
@@ -2154,6 +2155,90 @@ function hkAfter(e, amt, h, killed) {
   if (h.kAmmo && HKW && HKW.ammo !== undefined) { const m = magOf(weaponDef(HKW)); if (HKW.ammo < m && HKW.rl <= 0) HKW.ammo = Math.min(m, HKW.ammo + h.kAmmo); }
   if (h.kHeal) { if (GS.t - (GS.khT || -9) > 1) { GS.khT = GS.t; GS.khAcc = 0; } const v = Math.min(h.kHeal, 4 - (GS.khAcc || 0)); if (v > 0) { GS.khAcc = (GS.khAcc || 0) + v; GS.hp = Math.min(GS.stats.maxHp, GS.hp + v); } }
   if (h.kShield) { const cap = Math.max(GS.stats.shieldMax, GS.stats.maxHp * 0.12); GS.shield = Math.min(cap, (GS.shield || 0) + h.kShield); }
+}
+
+/* ---------- v73 procs: each newer-weapon path gets its own T3 / T5 moment = a trigger + an effect, never shared by two paths.
+   d.hk.procs = [{ id, on, fx, ...params }]. Triggers: nth (every Nth shot, at the target), reload / timer / hurt (at you),
+   kill / open (first hit on a fresh enemy) / execute (hit drops it under 25%) / tough (boss, mini or armoured) / far (>160 from you) /
+   near (<75 from you), all at the enemy. Effect damage = k x the weapon's power (about 0.7 s of its damage), never chains into more procs. */
+function procPow(d) { const b = Math.max(d.dmg || 0, d.blastDmg || 0, d.burst || 0, d.pulse || 0); return Math.max(b, b * (d.rate || 1)) * 0.7 * (d.isDrone ? mountScale() : GS.stats.dmgMul); }   // the Drone scales like mounts, not with weapon Damage
+const PROC_CD = { kill: 0.15, open: 0.25, execute: 0.3, tough: 0.8, far: 0.5, near: 0.6, hurt: 1.5 };
+function procReady(w, pr) { if (!w) return true; const m = w._pc || (w._pc = {}), cd = pr.cd !== undefined ? pr.cd : PROC_CD[pr.on] || 0; if (GS.t - (m[pr.id] || -99) < cd) return false; m[pr.id] = GS.t; return true; }
+function procHit(e, amt, h, killed) {
+  const w = HKW, d = h.def; if (!d) return;
+  for (const pr of h.procs) {
+    let go = false;
+    switch (pr.on) {
+      case 'kill': go = killed; break;
+      case 'open': go = e.hp + amt >= e.baseHp * 0.9 && !e._op; e._op = 1; break;
+      case 'execute': go = !killed && e.hp < e.baseHp * 0.25 && e.hp + amt >= e.baseHp * 0.25; break;
+      case 'tough': go = e.boss || e.mini || e.armour > 0; break;
+      case 'far': go = Math.hypot(e.x - P.x, e.y - P.y) > 160; break;
+      case 'near': go = Math.hypot(e.x - P.x, e.y - P.y) < 75 + e.r; break;
+    }
+    if (go && procReady(w, pr)) procFx(pr, e.x, e.y, Math.atan2(e.y - P.y, e.x - P.x), d, w, e);
+  }
+}
+function procWeapon(w, d, on, x0, y0, a0) { const h = d.hk; if (!h || !h.procs) return; for (const pr of h.procs) { let x = x0, y = y0, a = a0; if (pr.on !== on) continue; if (on === 'nth' && (w.shotN || 0) % (pr.nth || 3) !== 0) continue; if (on === 'timer') { const m = w._pt || (w._pt = {}); m[pr.id] = (m[pr.id] || 0) + (x0 || 0); if (m[pr.id] < pr.every) continue; m[pr.id] = 0; x = P.x; y = P.y; a = w.aim || 0; } if (on !== 'nth' && on !== 'timer' && !procReady(w, pr)) continue; const pc = HKC, pw = HKW; HKC = null; HKW = w; try { procFx(pr, x, y, a, d, w, null); } finally { HKC = pc; HKW = pw; } } }
+function pHit(o, dm) { return hurt(o, dm, { nohk: true }); }
+function pArea(x, y, r, fn) { SH.query(x, y, r + 40, (o) => { if (!o.dead && !o.veiled && Math.hypot(o.x - x, o.y - y) <= r + o.r) fn(o); }); }
+function pFx(o) { if (FX.length < 440) FX.push(Object.assign({ t: 0 }, o)); }
+function procFx(pr, x, y, a, d, w, e) {
+  if (typeof window !== 'undefined' && window.__pc) window.__pc[pr.id] = (window.__pc[pr.id] || 0) + 1;   // test-only counter (off unless a test sets window.__pc)
+  const pw = procPow(d) * (pr.k || 1), col = d.col || '#ffffff', r = (pr.r || 60) * (pr.blast !== false ? GS.stats.blastMul : 1);
+  const stat = (o) => { if (pr.slow) applySlow(o, pr.slow, pr.slowT || 1); if (pr.freeze) applyFreeze(o, pr.freeze); if (pr.burn) applyBurn(o, pr.burn, pw * 0.4); if (pr.shred) o.acidT = Math.max(o.acidT || 0, GS.t + pr.shred); if (pr.expose) o.brkT = Math.max(o.brkT || 0, pr.expose); };
+  const bolts = (n, a0, spread, extra) => { if (BUL.length > 760) return; for (let i = 0; i < n; i++) { const aa = spread >= TAU - 0.01 ? a0 + i / n * TAU : a0 + (n > 1 ? (i / (n - 1) - 0.5) * spread : 0); bolt(Object.assign({ x, y, a: aa, spd: pr.spd || 460, dmg: pw * (pr.bk || 0.5), range: pr.range || 130, r: pr.size || 3, col, pierce: pr.pierce || 0, scale: 1, slow: pr.slow, slowT: pr.slowT, burn: pr.burn, burnDps: pr.burn ? pw * 0.3 : 0 }, extra)); } };
+  switch (pr.fx) {
+    case 'blast': pArea(x, y, r, (o) => { pHit(o, pw); stat(o); }); pFx({ type: 'blast', x, y, r, col, life: 0.3 }); xMinesCircle(x, y, r); break;
+    case 'ring': pArea(x, y, r, (o) => { pHit(o, pw); stat(o); }); pFx({ type: 'pulse', x, y, r, col, life: 0.4 }); break;
+    case 'freeze': pArea(x, y, r, (o) => { applyFreeze(o, pr.t || 0.8); if (pr.k) pHit(o, pw); }); pFx({ type: 'ring', x, y, r, col: '#dff6ff', life: 0.35 }); break;
+    case 'expose1': if (e) { e.brkT = Math.max(e.brkT || 0, pr.t || 2); pFx({ type: 'ring', x, y, r: e.r + 8, col: '#ffffff', life: 0.3 }); } break;
+    case 'zone': addZone(x, y, r, pr.t || 2, pw * (pr.dps || 0.5), pr.slow || 0, pr.zcol || 'rgba(255,150,80,0.16)'); if (pr.shred || pr.freeze) pArea(x, y, r, stat); break;
+    case 'zap': { const hit = new Set(e ? [e] : []); let cx = x, cy = y; for (let i = 0; i < (pr.n || 3); i++) { const o = findTarget(cx, cy, pr.r || 120, 'closest', false, hit); if (!o) break; hit.add(o); pHit(o, pw * (pr.bk || 0.6)); stat(o); pFx({ type: 'zap', pts: [[cx, cy], [o.x, o.y]], col, life: 0.16 }); cx = o.x; cy = o.y; } break; }
+    case 'jolt': { let n = 0; pArea(P.x, P.y, pr.r || 160, (o) => { if (n >= (pr.n || 8)) return; n++; pHit(o, pw * (pr.bk || 0.6)); stat(o); pFx({ type: 'zap', pts: [[P.x, P.y], [o.x, o.y]], col, life: 0.14 }); }); break; }
+    case 'line': { const L = pr.len || 220, x0 = pr.fromYou ? P.x : x - Math.cos(a + (pr.turn || 0)) * L / 2, y0 = pr.fromYou ? P.y : y - Math.sin(a + (pr.turn || 0)) * L / 2, x1 = x0 + Math.cos(a + (pr.turn || 0)) * L, y1 = y0 + Math.sin(a + (pr.turn || 0)) * L; xAdd({ k: 'line', w, x0, y0, x1, y1, life: pr.t || 1.5, dmg: pw * (pr.dps || 0.15), tick: 0, col }); break; }
+    case 'cross': for (let i = 0; i < 4; i++) { const aa = a + i * Math.PI / 2, L = pr.len || 200; xAdd({ k: 'line', w, x0: P.x, y0: P.y, x1: P.x + Math.cos(aa) * L, y1: P.y + Math.sin(aa) * L, life: pr.t || 2, dmg: pw * (pr.dps || 0.15), tick: 0, col }); } break;
+    case 'beam': { const L = pr.len || 300, x1 = P.x + Math.cos(a) * L, y1 = P.y + Math.sin(a) * L; xLine(P.x, P.y, x1, y1, pr.wd || 8, (o) => { pHit(o, pw); stat(o); }); xFx({ f: 'beam', x0: P.x, y0: P.y, x1, y1, wd: (pr.wd || 8) * 0.8, col, life: 0.25 }); break; }
+    case 'fanbeam': case 'star': { const n = pr.n || 5, L = pr.len || 220; for (let i = 0; i < n; i++) { const aa = pr.fx === 'star' ? a + i / n * TAU : a + (i / (n - 1) - 0.5) * (pr.spread || 1); const x1 = P.x + Math.cos(aa) * L, y1 = P.y + Math.sin(aa) * L; xLine(P.x, P.y, x1, y1, 5, (o) => { pHit(o, pw * (pr.bk || 0.6)); stat(o); }); xFx({ f: 'beam', x0: P.x, y0: P.y, x1, y1, wd: 4, col, life: 0.22 }); } break; }
+    case 'nova': bolts(pr.n || 8, a, TAU); break;
+    case 'shards': bolts(pr.n || 3, a, pr.spread || 0.8); break;
+    case 'xshards': bolts(4, a + Math.PI / 4, TAU); break;
+    case 'side': bolts(1, a + Math.PI / 2, 0); bolts(1, a - Math.PI / 2, 0); break;
+    case 'fan': { const t = findTarget(P.x, P.y, 300, 'closest', false), aa = t ? Math.atan2(t.y - P.y, t.x - P.x) : a; const sx0 = x, sy0 = y; x = P.x; y = P.y; bolts(pr.n || 7, aa, pr.spread || 0.7, { spd: 620, range: 260 }); x = sx0; y = sy0; break; }
+    case 'cutShots': { const R = pr.r || 120; for (const b of EBUL) if (!b.dead && Math.hypot(b.x - P.x, b.y - P.y) < R) b.dead = true; pFx({ type: 'ring', x: P.x, y: P.y, r: R, col, life: 0.3 }); break; }
+    case 'heal': GS.hp = Math.min(GS.stats.maxHp, GS.hp + (pr.hp || 2)); break;
+    case 'healRing': { let n = 0; pArea(P.x, P.y, pr.r || 120, (o) => { if (n < 8) { n++; pHit(o, pw * 0.5); } }); GS.hp = Math.min(GS.stats.maxHp, GS.hp + n); pFx({ type: 'pulse', x: P.x, y: P.y, r: pr.r || 120, col: '#7dffb0', life: 0.4 }); break; }
+    case 'shield': { const cap = Math.max(GS.stats.shieldMax, GS.stats.maxHp * 0.12); GS.shield = Math.min(cap, (GS.shield || 0) + (pr.sh || 3)); break; }
+    case 'drain': { let n = 0; pArea(P.x, P.y, pr.r || 110, (o) => { if (n < 6) { n++; pHit(o, pw * 0.6); pFx({ type: 'zap', pts: [[o.x, o.y], [P.x, P.y]], col, life: 0.18 }); } }); const cap = Math.max(GS.stats.shieldMax, GS.stats.maxHp * 0.12); GS.shield = Math.min(cap, (GS.shield || 0) + n * 3); break; }
+    case 'haste': if (w) { w.hasteT = GS.t + (pr.t || 2); w.hasteK = pr.mul || 1.25; } break;
+    case 'bleedburst': { pArea(P.x, P.y, pr.r || 200, (o) => { if (o.burnT > 0) { pHit(o, pw * (pr.bk || 1)); pFx({ type: 'ring', x: o.x, y: o.y, r: o.r + 6, col, life: 0.25 }); } }); break; }
+    case 'rain': { const tx = P.x + Math.cos(a) * (pr.dist || 160), ty = P.y + Math.sin(a) * (pr.dist || 160); for (let i = 0; i < (pr.n || 6); i++) { const aa = Math.random() * TAU, rr = Math.random() * 70, px = tx + Math.cos(aa) * rr, py = ty + Math.sin(aa) * rr; setTimeoutGame(() => { pArea(px, py, r * 0.7, (o) => pHit(o, pw * 0.7)); pFx({ type: 'blast', x: px, y: py, r: r * 0.7, col, life: 0.3 }); }, 0.1 + i * 0.08); } break; }
+    case 'blastRing': for (let i = 0; i < (pr.n || 6); i++) { const aa = a + i / (pr.n || 6) * TAU, px = P.x + Math.cos(aa) * (pr.dist || 90), py = P.y + Math.sin(aa) * (pr.dist || 90); pArea(px, py, r, (o) => { pHit(o, pw); stat(o); }); pFx({ type: 'blast', x: px, y: py, r, col, life: 0.3 }); } break;
+    case 'lineblasts': for (let i = 1; i <= 3; i++) { const px = P.x + Math.cos(a) * (pr.len || 150) * i / 3, py = P.y + Math.sin(a) * (pr.len || 150) * i / 3; pArea(px, py, r, (o) => { pHit(o, pw); stat(o); }); pFx({ type: 'blast', x: px, y: py, r, col, life: 0.28 }); } break;
+    case 'poolFlash': for (const q of XO) if (!q.dead && q.k === 'pool' && q.w === w) { xCircle(q.x, q.y, q.r, (o) => pHit(o, q.dps * (pr.mul || 3) * 0.25)); xFx({ f: 'ring', x: q.x, y: q.y, r: q.r, col, life: 0.3 }); } break;
+    case 'resnap': for (const q of XO) if (!q.dead && q.k === 'rift' && q.w === w) { xLine(q.x0, q.y0, q.x1, q.y1, 8, (o) => pHit(o, pw)); xFx({ f: 'beam', x0: q.x0, y0: q.y0, x1: q.x1, y1: q.y1, wd: 7, col: '#ffffff', life: 0.18 }); } break;
+    case 'expire': for (const q of XO) if (!q.dead && q.k === 'stake' && q.w === w) xExpire(q); break;
+    case 'detonate': for (const q of XO) if (!q.dead && q.k === 'charge' && q.w === w && q.stuck && q.det < 0) { q.det = 0; q.amp = pr.mul || 1; } break;
+    // spawn more of the weapon's own live objects
+    case 'spawn': { const dd = d, sc = GS.stats.dmgMul, n = pr.n || 1;
+      for (let i = 0; i < n; i++) { const aa = pr.around ? a + i / n * TAU : a + (n > 1 ? (i / (n - 1) - 0.5) * (pr.spread || 0.6) : 0) + (pr.turn || 0), dist = pr.dist || 0, sx2 = (pr.atYou ? P.x : x) + Math.cos(aa) * dist, sy2 = (pr.atYou ? P.y : y) + Math.sin(aa) * dist;
+        switch (pr.kind) {
+          case 'stake': if (walkable(sx2, sy2)) { const mine = XO.filter((q) => !q.dead && q.k === 'stake' && q.w === w), p1 = mine[mine.length - 1]; xAdd({ k: 'stake', w, d: dd, x: sx2, y: sy2, life: dd.life, scale: sc, col, links: p1 && Math.hypot(p1.x - sx2, p1.y - sy2) <= dd.link ? [p1] : [], tick: 0 }); } break;
+          case 'pool': xAdd({ k: 'pool', w, d: dd, x: sx2, y: sy2, r: dd.pr * (pr.rk || 0.7), life: dd.plife, dps: dd.pool * sc * GS.stats.burnMul, tick: 0, col, chainOk: false, slowK: pr.slowK }); break;
+          case 'spike': if (walkable(sx2, sy2)) xAdd({ k: 'spike', w, d: dd, x: sx2, y: sy2, life: dd.life, uses: dd.uses, cd: 0, scale: sc, col }); break;
+          case 'mine': xAdd({ k: 'pmine', w, d: dd, x0: x, y0: y, x: sx2, y: sy2, fly: 0.3, arm: 0.5, life: 8, scale: sc, col, amp: 1, boom: -1 }); break;
+          case 'halo': xAdd({ k: 'halo', w, d: dd, x: sx2, y: sy2, a: aa, spd: dd.spd, R0: dd.R0 * (pr.rk || 1), life: dd.range / dd.spd * (pr.lk || 1), echo: false, scale: sc, col, hit: new Map(), r: dd.R0 }); break;
+          case 'flare': xAdd({ k: 'flare', w, d: dd, x: sx2, y: sy2, a: aa, spd: dd.spd, life: dd.range / dd.spd * (pr.lk || 1), em: 0, rot: 0, scale: sc, col }); break;
+          case 'rift': { const L = pr.len || dd.range * 0.6, x0 = sx2 - Math.cos(aa) * L / 2, y0 = sy2 - Math.sin(aa) * L / 2; xAdd({ k: 'rift', w, d: dd, x0, y0, x1: x0 + Math.cos(aa) * L, y1: y0 + Math.sin(aa) * L, delay: dd.delay, snaps: 1, life: dd.delay + 0.2, scale: sc, col, tick: 0, n: 0 }); break; }
+          case 'lance': xAdd({ k: 'lance', w, d: dd, x: P.x, y: P.y, a: aa, spd: dd.spd, s: 0, range: dd.range, scale: sc, col, stuck: null, ox: 0, oy: 0, pt: 0, life: 99 }); break;
+          case 'prism': xAdd({ k: 'prism', w, d: dd, x: sx2, y: sy2, a: aa, spd: 0, life: 3, move: 0, rot: aa, tick: 0, scale: sc, col }); break;
+          case 'scythe': for (const side of [-1, 1]) xAdd({ k: 'scythe', w, d: dd, x0: P.x, y0: P.y, a: aa, side, amp: dd.amp, L: dd.range * (dd.reapK || 1), s: 0, spd: dd.spd, scale: sc, col, hit: new Set(), x: P.x, y: P.y, curve: 'reap', r: 11, pierce: 999 }); break;
+          case 'mirror': for (const side of [-1, 1]) xAdd({ k: 'mirror', w, d: dd, x0: P.x, y0: P.y, a: aa, side, amp: dd.amp * 1.6, L: 260, F: 200, s: 0, spd: dd.spd, scale: sc, col, hit: new Set(), x: P.x, y: P.y, curve: 'focus', r: 5, pierce: GS.stats.pierce, burstDone: false }); break;
+          case 'charge': xAdd({ k: 'charge', w, d: dd, x: sx2, y: sy2, a: aa, spd: 0, s: 1e9, range: 0, scale: sc, col, stuck: null, ox: 0, oy: 0, det: -1, amp: 1, life: 10 }); break;
+          case 'crescent': bolt({ x: P.x + Math.cos(aa) * 16, y: P.y + Math.sin(aa) * 16, a: aa, spd: 430, dmg: xRoll(dd.dmg, sc) * 0.7, range: dd.range * 3, r: 3, col, wave: true, crescent: true, w0: 34, w1: 56, w: 34, gl: 0, scale: sc, pierce: 0 }); break;
+          case 'whip': { const len = dd.range, x1 = P.x + Math.cos(aa) * len, y1 = P.y + Math.sin(aa) * len; xLine(P.x, P.y, x1, y1, 6, (o) => pHit(o, xRoll(dd.dmg, sc) * GS.stats.critMul)); xFx({ f: 'whip', x0: P.x, y0: P.y, x1, y1, col, life: 0.15, ph: Math.random() * 6 }); break; }
+        } } break; }
+  }
 }
 
 /* ---------- v72 craft tiers (Chase 2026-12-13): every tier adds a job (status, combo hook, coverage, control, sustain or a new behaviour).
@@ -2210,7 +2295,7 @@ const V72_TIERS = {
   ],
   /* ---- Rapid Fire ---- */
   sweep: [
-    ['Needles are 30% bigger and shred toughness for 1 s', tC((d) => { d.size = (d.size || 1) * 1.3; }, SHRED(1)), 'A steady stream keeps tough enemies shredded for your whole loadout'],
+    ['Needles are 30% bigger and fly 20% farther', (d) => { d.size = (d.size || 1) * 1.3; d.range *= 1.2; }, 'A wider, longer stream catches more of the crowd'],
     ['Hitting the same enemy again ramps +8% per needle, up to +48%', tH({ focus: [0.08, 0.48] }), 'The stream melts whatever it stays on, like bosses and Bruisers'],
     ['Shots pierce 2 enemies', (d) => { d.pierceX = 2; }, 'Standout: the stream goes through lines'],
     ['+25% shot speed and range, and needles chill 10% for 0.5 s', tC((d) => { d.spd *= 1.25; d.range *= 1.25; }, CHILL(0.1, 0.5)), 'Reaches enemies sooner and slows them as they come'],
@@ -2261,7 +2346,7 @@ const V72_TIERS = {
     ['Each blast splits once more into 2 mini blasts', (d) => { d.cluster2 = true; }, 'Standout: a full carpet'],
   ],
   drill: [
-    ['Drill blasts shred toughness for 2 s', SHRED(2), 'Each blast makes the next one (and your other weapons) hit harder'],
+    ['Drill blasts 25% bigger', (d) => { d.blast *= 1.25; }, 'Every blast in the tunnel catches more of the crowd'],
     ['Goes through 4 enemies', (d) => { d.drill = 4; }, 'One more blast per rocket'],
     ['Drill blasts set enemies burning for 2 s', BURN(2, 0.35), 'Standout: a burning tunnel through the crowd'],
     ['Goes through 5 enemies', (d) => { d.drill = 5; }, 'One more blast again'],
@@ -2276,7 +2361,7 @@ const V72_TIERS = {
   ],
   /* ---- Wave Shot ---- */
   heavywave: [
-    ['Grind hits shred toughness for 1 s', SHRED(1), 'The slow wave holds armour down while it grinds'],
+    ['Wave travels 20% farther', (d) => { d.range *= 1.2; }, 'More time grinding through the crowd'],
     ['Hits 25% more often', (d) => { d.grind /= 1.25; }, 'More grind ticks on everything inside'],
     ['Wave is 25% wider', (d) => { d.w0 *= 1.25; d.w1 *= 1.25; }, 'Standout: a wall that catches more of the crowd'],
     ['Grinding the same enemy ramps +12% per hit, up to +60%', tH({ focus: [0.12, 0.6] }), 'Tough enemies stuck inside melt'],
@@ -2298,7 +2383,7 @@ const V72_TIERS = {
   ],
   /* ---- Flamethrower ---- */
   wideflame: [
-    ['Flames shred toughness for 1 s', SHRED(1), 'Your fire (and every other weapon) works on armoured waves'],
+    ['Flames reach 15% farther', (d) => { d.range *= 1.15; }, 'The wide cone covers more of the crowd'],
     ['Cone is 20% wider', (d) => { d.cone *= 1.2; }, 'More enemies inside the fire'],
     ['Burning kills ignite enemies around them', tH({ kBurn: 50 }), 'Standout: fire spreads through packed crowds'],
     ['Cone 20% wider again and burns last 1 s longer', (d) => { d.cone *= 1.2; d.burn += 1; }, 'Wider sweep, longer burns'],
@@ -2327,7 +2412,7 @@ const V72_TIERS = {
     ['Fires two rings back to back', (d) => { d.doubleRing = true; }, 'Standout: double pulse'],
   ],
   heavypellets: [
-    ['Pellets shred toughness for 1.5 s', SHRED(1.5), 'Big pellets open armour all around you'],
+    ['+25% to enemies within 75 of you', tH({ vsNear: [75, 0.25] }), 'Big pellets punish anything that gets close'],
     ['7 pellets', (d) => { d.n = 7; }, 'Fewer gaps'],
     ['Pellets pierce 1 enemy', (d) => { d.pierceX = 1; }, 'Standout: two rows hit per burst'],
     ['8 pellets', (d) => { d.n = 8; }, 'Fewer gaps again'],
@@ -2357,7 +2442,7 @@ const V72_TIERS = {
   ],
   hail: [
     ['10 shards', (d) => { d.hail = 10; }, 'More shards'],
-    ['Shards shred toughness for 1.5 s', SHRED(1.5), 'Opens armour all around you'],
+    ['Shards deal +30% to chilled and frozen enemies', tH({ vsSlow: 0.3 }), 'Pays off its own frost'],
     ['Shards pierce 1 enemy', (d) => { d.shardPierce = 1; }, 'Standout: shards reach the second row'],
     ['12 shards', (d) => { d.hail = 12; }, 'Fewer gaps'],
     ['Shards freeze for 0.5 s on hit', (d) => { d.shardFreeze = 0.5; }, 'Standout: a freezing ring of ice'],
@@ -2379,7 +2464,7 @@ const V72_TIERS = {
   ],
   static: [
     ['Zaps 4 enemies', (d) => { d.zaps = 4; }, 'More enemies'],
-    ['Zaps shred toughness for 1.5 s', SHRED(1.5), 'Opens armour around you'],
+    ['Zaps deal +30% to enemies within 90 of you', tH({ vsNear: [90, 0.3] }), 'Punishes anything that gets close'],
     ['Field reaches 20% farther', (d) => { d.range *= 1.2; }, 'Standout: covers more space'],
     ['Zaps 5 enemies', (d) => { d.zaps = 5; }, 'More enemies'],
     ['Zapped enemies are slowed by 20% for 1 s', (d) => { d.zapSlow = 0.2; }, 'Standout: control around you'],
@@ -2460,6 +2545,77 @@ for (const id in V72_TIERS) {
   const base = (CRAFTS[id] || {}).from, ride = !V72_CLASSIC.includes(base);
   CRAFT_TIERS[id] = ride ? V72_TIERS[id].map(([t, fn, why]) => [t + ', +8% damage', (d) => { fn(d); _dmx(1.08)(d); }, why]) : V72_TIERS[id];
 }
+
+/* ---------- v73 (Chase: "fix whatever you like with the upgrade stuff"): every newer-weapon and Drone path has its own identity.
+   T3 and T5 are unique per path (no two paths share one): either a path-specific mechanic or a unique trigger + effect proc.
+   T1 / T2 / T4 push the path's own fantasy (reach, count, duration, a niche bonus or combo hook). Each tier also carries +8% damage. ---------- */
+const PR = (id, on, fx, o) => (d) => { d.hk = Object.assign({}, d.hk); d.hk.procs = (d.hk.procs || []).concat([Object.assign({ id, on, fx }, o)]); d.hk.def = d; };
+const V73_TIERS = {
+  lancebeam: [['Lance 20% longer', tS('lenK', 1.2), 'Reaches enemies before they get close'], ['+30% to enemies past 160', tH({ vsFar: [160, 0.3] }), 'Rewards using the long reach'], ['Brand: far hits burn a 1.5 s line into the ground', PR('lanceBrand', 'far', 'line', { k: 1, dps: 0.2, len: 160, t: 1.5, cd: 0.6 }), 'Standout: the lane keeps cutting after the beam moves on'], ['+40% vs tough enemies and bosses', tH({ vsTough: 0.4 }), 'Its armour-ignoring hits land on the biggest threats'], ['Overcharge: every 24th tick fires a 4x-wide lance at 4x power', PR('lanceOver', 'nth', 'beam', { nth: 24, k: 4, wd: 16, len: 420 }), 'Standout: a regular piercing spike through whole lanes']],
+  twinbeam: [['Beams 30% longer', tS('lenK', 1.3), 'Covers more of the lane'], ['Enemies hit by both beams within 0.3 s take +25%', tH({ pair: 0.25 }), 'The wide cut focuses on what it catches twice'], ['Prism Split: kills throw light shards out to both sides', PR('twinSide', 'kill', 'side', { k: 1, bk: 0.8, range: 150 }), 'Standout: clears enemies flanking the cut'], ['Kills refund 2 rounds', tH({ kAmmo: 2 }), 'Fires longer in crowds'], ['Fan Flare: every 4 s the beams flare into a 5-beam fan', PR('twinFan', 'timer', 'fanbeam', { every: 4, n: 5, k: 2, bk: 0.8, len: 260, spread: 1.2 }), 'Standout: a wide burst that sweeps the whole front']],
+  heatbeam: [['Heat builds 50% faster', tF({ heatRate: 1.5 }), 'Melts sooner on every target'], ['Max heat +200% (from +150%)', tF({ heatMax: 2 }), 'A higher ceiling for bosses'], ['Meltdown: hot hits on a tough enemy or boss expose it for 2 s', PR('heatExpose', 'tough', 'expose1', { t: 2, cd: 1 }), 'Standout: your whole loadout hits the big target 25% harder'], ['Keeps half its heat on a new target', tF({ heatKeep: 0.5 }), 'No slow restart after a kill'], ['Heat Nova: kills at the beam burst into 8 burning rays', PR('heatNova', 'kill', 'nova', { n: 8, k: 1.5, bk: 0.6, burn: 2, range: 140 }), 'Standout: each melt spreads fire through the crowd']],
+  twindisc: [['Discs fly 20% farther', tS('range', 1.2), 'Reach more of the lane'], ['Discs landing on one enemy within 0.3 s deal +35%', tH({ pair: 0.35 }), 'Two discs on one target hit hard'], ['Spin Ring: reloading throws a ring of 10 disc shards', PR('discRing', 'reload', 'nova', { n: 10, k: 2, bk: 0.7, range: 150 }), 'Standout: clears around you while you reload'], ['Kills refund a disc', tH({ kAmmo: 1 }), 'Fewer reloads'], ['Return Line: every 4th throw leaves a cutting line to its far point for 1.5 s', PR('discLine', 'nth', 'line', { nth: 4, k: 1.2, dps: 0.25, len: 220, t: 1.5, fromYou: true }), 'Standout: a wall of light along your aim']],
+  hoverdisc: [['Hover 0.4 s longer', tS('hover', 1.5), 'More grinding'], ['Grinding ramps +10% per hit, up to +50%', tH({ focus: [0.1, 0.5] }), 'Big enemies stuck under it melt'], ['Gravity Patch: far hits drop a 1.5 s patch that slows 45%', PR('hoverPatch', 'far', 'zone', { r: 50, t: 1.5, dps: 0.1, slow: 0.45, zcol: 'rgba(200,160,255,0.14)', cd: 0.8 }), 'Standout: enemies stay under the grinding disc'], ['Grinds 40% more often', tF({ hoverTick: 0.14 }), 'More hits while hovering'], ['Arc Grind: hover kills arc to 3 nearby enemies', PR('hoverZap', 'kill', 'zap', { n: 3, k: 1.2, bk: 0.7 }), 'Standout: kills chain through the pack']],
+  splinterdisc: [['8 shards', tF({ splinter: 8 }), 'Fewer gaps'], ['Shards fly 50% farther', tF({ splR: 165 }), 'Covers more of the far side'], ['Midburst: every 3rd throw bursts 8 shards where it lands', PR('splMid', 'nth', 'nova', { nth: 3, n: 8, k: 1.5, bk: 0.6, range: 120 }), 'Standout: two bursts per throw'], ['Shards pierce 1 enemy', tF({ splP: 1 }), 'Shards reach the second row'], ['Crack Open: hits that drop an enemy under 25% burst it for 3x', PR('splCrack', 'execute', 'blast', { r: 45, k: 3 }), 'Standout: finishes wounded enemies and splashes']],
+  fullcircle: [['Spin reaches 20% farther', tS('range', 1.2), 'Covers more around you'], ['+35% to enemies within 50 of you', tH({ vsNear: [50, 0.35] }), 'Punishes anything that gets close'], ['Counter Spin: getting hit fires a free 3x spin ring', PR('fcCounter', 'hurt', 'ring', { r: 110, k: 3 }), 'Standout: every hit you take hits back'], ['Kills heal 1 HP (max 4/s)', tH({ kHeal: 1 }), 'Sustain in the middle'], ['Deflect: every 2 s the spin also cuts enemy shots near you', PR('fcCut', 'timer', 'cutShots', { every: 2.5, r: 110 }), 'Standout: real protection from shooters']],
+  wavecutter: [['Crescents fly 30% farther', tF({ cutK: 1.3 }), 'Reach more of the crowd'], ['Crescents 30% wider', tF({ cutW: 1.3 }), 'Catch more per slash'], ['Tri-Cut: every 3rd slash sends 3 crescents in a fan', PR('wcTri', 'nth', 'spawn', { nth: 3, n: 3, kind: 'crescent', spread: 0.7 }), 'Standout: covers the whole front'], ['+30% to enemies past 160', tH({ vsFar: [160, 0.3] }), 'The crescents earn their reach'], ['Crescent Ring: every 4 s it sends 8 crescents in a ring', PR('wcRing', 'timer', 'spawn', { every: 4, n: 8, kind: 'crescent', around: true }), 'Standout: clears every side']],
+  reachblade: [['Blade 15% longer', tS('range', 1.15), 'Hit from farther'], ['Tip hits +70% (from +40%)', tF({ reachK: 1.7 }), 'Rewards spacing'], ['Frost Tip: hits that drop an enemy under 25% freeze it and its neighbours', PR('rbFreeze', 'execute', 'freeze', { r: 55, t: 0.9 }), 'Standout: control on every near-kill'], ['+40% vs tough enemies and bosses', tH({ vsTough: 0.4 }), 'The long blade handles big threats'], ['Lunge Light: the first cut on a fresh enemy fires a lance through it', PR('rbLance', 'open', 'beam', { k: 2.5, len: 260, wd: 7 }), 'Standout: reach far past the blade']],
+  barrage: [['Shells land 40% wider apart', tF({ triR: 42 }), 'Covers a bigger triangle'], ['Enemies hit by 2 shells within 0.3 s take +25%', tH({ pair: 0.25 }), 'The overlap is deadly'], ['Carpet: every 3rd volley fills the triangle with fire for 2 s', PR('barCarpet', 'nth', 'zone', { nth: 3, r: 70, t: 2, dps: 0.5 }), 'Standout: area denial'], ['Shells land 20% faster', tS('spd', 1.2), 'Less time for enemies to walk out'], ['Rain: reloading calls 6 shells around your aim', PR('barRain', 'reload', 'rain', { n: 6, r: 50, k: 1.5, dist: 170 }), 'Standout: a free bombardment every reload']],
+  napalmshell: [['Napalm lasts 1.5 s longer', tF({ napT: 4.5 }), 'Holds ground longer'], ['Napalm 30% wider', tF({ napR: 1.3 }), 'Covers more'], ['Flashover: enemies dying to the shell leave a small fire patch', PR('napKill', 'kill', 'zone', { r: 36, t: 2, dps: 0.35 }), 'Standout: fire spreads through the crowd'], ['+30% vs burning enemies', tH({ vsBurn: 0.3 }), 'Rewards stacking fire'], ['Firewall: every 5 s a 2 s wall of fire lines your aim', PR('napWall', 'timer', 'line', { every: 5, k: 1.2, dps: 0.3, len: 240, t: 2, fromYou: true }), 'Standout: a burning lane in front of you']],
+  quakeshell: [['Aftershock 30% wider', tF({ quakeK: 1.3 }), 'Second hit catches more'], ['Quake slow lasts 1 s longer', tF({ quakeT: 2.5 }), 'Holds the crowd longer'], ['Stun: landing on a tough enemy or boss freezes it 0.7 s', PR('qkStun', 'tough', 'freeze', { r: 30, t: 0.7, cd: 1.2 }), 'Standout: stops the big ones'], ['+25% vs slowed enemies', tH({ vsSlow: 0.25 }), 'Its own slow pays off'], ['Groundswell: every 4th shell sends a 140 px quake ring', PR('qkRing', 'nth', 'ring', { nth: 4, r: 140, k: 2, slow: 0.4 }), 'Standout: a huge hit and slow']],
+  shocknet: [['Net slow 55% (from 40%)', tF({ netA: 0.55 }), 'Stronger hold'], ['Stakes link 30% farther apart', tS('link', 1.3), 'Wider nets'], ['Snap Freeze: wire hits within 75 of you freeze for 0.6 s', PR('netFreeze', 'near', 'freeze', { r: 30, t: 0.6, cd: 1.2 }), 'Standout: nothing reaches you through the net'], ['Stakes last 2 s longer', (d) => { d.life += 2; }, 'Nets hold longer'], ['Jolt: reloading shocks up to 8 enemies within 160', PR('netJolt', 'reload', 'jolt', { r: 160, n: 8, k: 1.5, bk: 0.8, slow: 0.4 }), 'Standout: a burst of control every reload']],
+  trisnare: [['Stakes link 30% farther apart', tS('link', 1.3), 'Bigger triangles'], ['Wires chill 25%', CHILL(0.25, 0.5), 'A snare should hold'], ['Replant: kills on a wire plant a free stake there', PR('triPlant', 'kill', 'spawn', { kind: 'stake', cd: 0.4 }), 'Standout: the net grows where enemies die'], ['Stakes last 2 s longer', (d) => { d.life += 2; }, 'Nets hold longer'], ['Trap: every 5 s 3 linked stakes drop around you', PR('triTrap', 'timer', 'spawn', { every: 5, kind: 'stake', n: 3, around: true, atYou: true, dist: 60 }), 'Standout: a ready-made snare at your feet']],
+  overwire: [['Stakes last 1.5 s longer', (d) => { d.life += 1.5; }, 'More wire before the burst'], ['Burst chills 40% for 1.5 s', tF({ overSlow: 0.4 }), 'Control after the flash'], ['Trigger: reloading detonates every stake early', PR('owDet', 'reload', 'expire', {}), 'Standout: burst on demand'], ['+30% vs tough enemies', tH({ vsTough: 0.3 }), 'Late-wave value'], ['Shock Pop: wire hits that drop an enemy under 25% pop a 70 px ring', PR('owPop', 'execute', 'ring', { r: 70, k: 1.5 }), 'Standout: wounded enemies blow up the crowd']],
+  fiveblades: [['Blades 30% bigger', tS('bladeR', 1.3), 'Harder to slip between'], ['6 blades', tF({ blades: 6 }), 'One more pass each turn'], ['Inner Ring: 3 small blades spin the other way inside', tF({ innerRing: true }), 'Standout: covers enemies hugging you'], ['+25% to enemies within 60 of you', tH({ vsNear: [60, 0.25] }), 'Rewards the close fight'], ['7 blades and +30% vs burning, chilled or shredded enemies', tC(tF({ blades: 7 }), tH({ vsStatus: 0.3 })), 'Standout: a combo wall']],
+  frostring: [['Chill lasts 2 s; +20% to chilled enemies', tC(tF({ frostT: 2 }), tH({ vsSlow: 0.2 })), 'Slowed enemies take more cuts'], ['3 passes on a chilled enemy freeze it for 0.8 s', tF({ frostFreeze: true }), 'Hard control'], ['Cold Line: the ring line itself slows anything on it', tF({ coldLine: true }), 'Standout: nothing walks through the ring'], ['Frozen enemies take +40%', tF({ frzAmp: 0.4 }), 'Big damage on frozen'], ['Frost Flash: every 6 s everything inside the ring freezes for 1 s', PR('frFlash', 'timer', 'freeze', { every: 6, r: 70, t: 1, blast: false }), 'Standout: a regular full stop around you']],
+  widesweep: [['Tide reaches 25% farther', tF({ tideK: 1.25 }), 'Sweeps a much bigger area'], ['Holds at full reach 1 s longer', tF({ tideHold: 1.8 }), 'More time on the outer crowd'], ['Riptide: at full reach the ring line cuts for 1.5 s', tF({ riptide: true }), 'Standout: a cutting perimeter'], ['4 blades and the tide moves 25% quicker', tF({ blades: 4, tideSpd: 1.25 }), 'More passes, more sweeps'], ['Undertow: easing back in, blades chill 40% and expose for 2 s', tF({ undertow: true }), 'Standout: a slowed, weakened crowd for your other weapons']],
+  splitrail: [['Forks reach 30% farther', tF({ splitL: 1.3 }), 'Cover more behind the line'], ['Forks 40% wider apart', tF({ splitA: 0.84 }), 'Catch flanking enemies'], ['Starburst: hits past 160 burst into 6 shards', PR('srNova', 'far', 'nova', { n: 6, k: 1, bk: 0.6, range: 110, cd: 0.4 }), 'Standout: the far end explodes'], ['+30% vs tough enemies', tH({ vsTough: 0.3 }), 'Late-wave value'], ['Six-Point: reloading fires rails in 6 directions', PR('srStar', 'reload', 'star', { n: 6, k: 2, bk: 0.8, len: 300 }), 'Standout: hits every side at once']],
+  burstrail: [['Rails 55% each (from 45%)', tF({ burstK: 0.55 }), 'Each rail matters more'], ['Charges 15% faster', tS('rate', 1.15), 'More rails per second'], ['Tag: the first rail on a fresh enemy exposes it 2 s', PR('brTag', 'open', 'expose1', { t: 2 }), 'Standout: every new enemy takes +25% from everything'], ['Kills refund the charge', tH({ kAmmo: 1 }), 'Fewer reloads'], ['Volley: every 3rd charge fires 7 rails', PR('brFan', 'nth', 'fanbeam', { nth: 3, k: 2, bk: 0.7, len: 360, spread: 0.7 }), 'Standout: a wall of rails']],
+  ionrail: [['Ion line lasts 1 s longer', tF({ ionT: 2.5 }), 'Lingers longer'], ['Ion line twice as wide', tF({ ionW: 12 }), 'Catches more crossing it'], ['Ion Scar: kills on the rail drop a crossing ion line', PR('irKill', 'kill', 'line', { k: 1, dps: 0.12, len: 140, t: 2, turn: Math.PI / 2, cd: 0.3 }), 'Standout: a grid of burning lines'], ['+30% to enemies past 160', tH({ vsFar: [160, 0.3] }), 'Rewards long lines'], ['Ion Cross: reloading lays 4 ion lines in a + around you for 2 s', PR('irCross', 'reload', 'cross', { k: 1.2, dps: 0.15, len: 220, t: 2 }), 'Standout: a burning cross you can stand in']],
+  widereap: [['Swings 25% wider', tS('amp', 1.25), 'Covers more'], ['Crescents reach 20% farther', tS('reapK', 1.2), 'Hit farther'], ['Counter-Reap: every 3rd throw adds a crossing pair', PR('wrPair', 'nth', 'spawn', { nth: 3, kind: 'scythe' }), 'Standout: double the sweep'], ['Enemies cut twice in 0.3 s take +30%', tH({ pair: 0.3 }), 'The crossing pays off'], ['Harvest: kills speed the scythes up +25% for 2 s', PR('wrHaste', 'kill', 'haste', { t: 2, mul: 1.25, cd: 0.5 }), 'Standout: snowballs through crowds']],
+  quadscythe: [['Inner pair swings 30% wider', tF({ innerK: 0.65 }), 'Fewer gaps'], ['Enemies cut by 2 crescents in 0.3 s take +20%', tH({ pair: 0.2 }), 'The layers stack'], ['Whirl: reloading throws scythe pairs in 4 directions', PR('qsWhirl', 'reload', 'spawn', { kind: 'scythe', n: 4, around: true }), 'Standout: cuts every side'], ['Crescents 20% faster', tS('spd', 1.2), 'Reach enemies sooner'], ['Rend: cutting a tough enemy or boss detonates a 60 px blast', PR('qsRend', 'tough', 'blast', { r: 60, k: 2, cd: 1 }), 'Standout: big targets explode']],
+  bleedscythe: [['Bleed lasts 1.5 s longer', tF({ bleedT: 3.5 }), 'More damage per cut'], ['+25% vs bleeding enemies', tH({ vsBurn: 0.25 }), 'Stacks with its own bleed'], ['Bleed Out: enemies dropped under 25% spill a bleeding pool', PR('bsPool', 'execute', 'zone', { r: 45, t: 2, dps: 0.4, zcol: 'rgba(255,90,140,0.16)' }), 'Standout: wounded enemies infect the crowd'], ['Bleeding enemies are slowed 15%', tH({ burnSlow: 0.15 }), 'Control'], ['Hemorrhage: every 3 s every bleeding enemy near you takes a burst', PR('bsBurst', 'timer', 'bleedburst', { every: 3, r: 220, k: 1.5 }), 'Standout: bleeds pay out in waves']],
+  widespill: [['Pools 25% wider', tS('pr', 1.25), 'Covers more'], ['Pools last 1 s longer', (d) => { d.plife += 1; }, 'Longer melt'], ['Splash: every 3rd lob spills 2 extra pools to the sides', PR('wsSplash', 'nth', 'spawn', { nth: 3, n: 2, kind: 'pool', around: false, spread: Math.PI, dist: 50, rk: 0.6 }), 'Standout: three pools per lob'], ['Pools slow 20%', tF({ sticky: true, stickyA: 0.2 }), 'Enemies stay in'], ['Acid Guard: getting hit splashes a slowing pool around you', PR('wsGuard', 'hurt', 'spawn', { kind: 'pool', atYou: true, rk: 1.2 }), 'Standout: real protection when swarmed']],
+  chainacid: [['Chained pools 40% bigger', tF({ chainR: 0.85 }), 'Spreads further'], ['Up to 10 pools', tF({ chainMax: 10 }), 'Spreads further in big waves'], ['Spatter: pool hits that drop an enemy under 25% spray 4 acid drops that shred', PR('caSpray', 'execute', 'nova', { n: 4, k: 0.8, bk: 0.5, range: 90, cd: 0.25, shred: 3 }), 'Standout: spreads the toughness loss'], ['+30% vs shredded enemies', tH({ vsShred: 0.3 }), 'Acid sets up its own hits'], ['Boil: every 4 s all its pools flare for 3x', PR('caBoil', 'timer', 'poolFlash', { every: 4, mul: 3 }), 'Standout: a burst from every pool at once']],
+  stickyacid: [['Slow 45% (from 35%)', tF({ stickyA: 0.45 }), 'Stronger hold'], ['Pools last 1 s longer', (d) => { d.plife += 1; }, 'Longer hold'], ['Glue: hits near you (75) lay a sticky patch that slows 60%', PR('saGlue', 'near', 'zone', { r: 40, t: 1.2, dps: 0.05, slow: 0.6, zcol: 'rgba(180,255,90,0.14)', cd: 0.8 }), 'Standout: nothing reaches you'], ['Stuck enemies take +25% from everything', tH({ expose: 0.5 }), 'Team buff'], ['Glue Bomb: every 4th lob freezes everything it lands on for 1 s', PR('saBomb', 'nth', 'freeze', { nth: 4, r: 50, t: 1 }), 'Standout: a hard stop on demand']],
+  twinlash: [['Lashes 20% longer', tS('range', 1.2), 'Hit from farther'], ['V opens 30% wider', tF({ lashA: 0.4 }), 'Covers more'], ['Fan Lash: every 4th crack is a 5-lash fan', PR('tlFan', 'nth', 'spawn', { nth: 4, kind: 'whip', spread: 1.3, n: 5 }), 'Standout: a burst that covers the front'], ['Enemies hit by both lashes in 0.3 s take +25%', tH({ pair: 0.25 }), 'Focus pays'], ['Needle Spray: the first lash on a fresh enemy sprays 3 needles behind it', PR('tlSpray', 'open', 'shards', { n: 3, k: 0.8, bk: 0.6, spread: 0.6, range: 120 }), 'Standout: hits the row behind']],
+  barbedwhip: [['Bleed lasts 1.5 s longer', tF({ barbT: 3.5 }), 'More damage per lash'], ['+25% vs bleeding enemies', tH({ vsBurn: 0.25 }), 'Stacks with its own bleed'], ['Barb Shed: every 3 s you shed a ring of 10 bleeding barbs', PR('bwShed', 'timer', 'nova', { every: 3, n: 10, k: 1, bk: 0.5, burn: 2, range: 120 }), 'Standout: bleeds the crowd around you'], ['+30% vs tough enemies', tH({ vsTough: 0.3 }), 'Late-wave value'], ['Barb Throw: kills fling 3 barbs forward', PR('bwThrow', 'kill', 'shards', { n: 3, k: 0.8, bk: 0.6, range: 130, burn: 2 }), 'Standout: kills spread bleeds']],
+  snapcrack: [['Crack 30% wider', tF({ crackR: 39 }), 'Covers more'], ['Crack chills 30%', CHILL(0.3, 1), 'Concussion control'], ['Triple Crack: every 3rd lash cracks 3 times along the whip', PR('scTriple', 'nth', 'lineblasts', { nth: 3, r: 30, k: 0.9, len: 160 }), 'Standout: hits the whole lash line'], ['+30% to enemies within 75 of you', tH({ vsNear: [75, 0.3] }), 'A close-range brawler'], ['Recoil Crack: getting hit cracks a 90 px counter-blast', PR('scCounter', 'hurt', 'blast', { r: 90, k: 2.5 }), 'Standout: hitting you hurts']],
+  longburn: [['Pulses 25% wider', tS('pr', 1.25), 'More area'], ['Pulses 20% more often', tS('every', 0.8), 'More hits'], ['Lance Volley: reloading fires 3 spears in a fan', PR('lbVolley', 'reload', 'spawn', { kind: 'lance', n: 3, spread: 0.6 }), 'Standout: three pulsing zones'], ['Sticks 2 s longer', tS('stick', 1.5), 'Holds ground longer'], ['Aftershock: kills by a pulse send a 90 px shockwave', PR('lbWave', 'kill', 'ring', { r: 90, k: 1, cd: 0.3 }), 'Standout: the zone spreads its damage']],
+  chainpulse: [['Zaps hit 2 enemies', tF({ zapN: 2 }), 'Reach more'], ['Zap reach +40%', tF({ zapR: 154 }), 'Hits spread crowds'], ['Arc Spear: every 3rd throw arcs to 5 enemies near the target', PR('cpArc', 'nth', 'zap', { nth: 3, k: 1.5, bk: 0.6, r: 140, n: 5 }), 'Standout: an instant chain'], ['+30% vs tough enemies', tH({ vsTough: 0.3 }), 'Late-wave value'], ['Static Field: every 3 s it shocks up to 6 enemies near you', PR('cpField', 'timer', 'jolt', { every: 3, r: 150, n: 6, k: 1, bk: 0.7 }), 'Standout: constant cover']],
+  cryolance: [['Slow 55% (from 40%)', tF({ cryoA: 0.55 }), 'Stronger hold'], ['+25% vs slowed enemies', tH({ vsSlow: 0.25 }), 'Its own slow pays off'], ['Flash Freeze: the spear hits a fresh enemy again and freezes it for 1.2 s', PR('clFreeze', 'open', 'freeze', { r: 30, t: 1.2, k: 0.8 }), 'Standout: stops the target cold'], ['Pulses 25% wider', tS('pr', 1.25), 'More area'], ['Ice Burst: kills in the pulse hit and freeze enemies within 70 for 0.8 s', PR('clIce', 'kill', 'freeze', { r: 70, t: 0.8, k: 0.8, cd: 0.4 }), 'Standout: freezes spread through the crowd']],
+  starprism: [['Arms 20% longer', tS('armLen', 1.2), 'More area'], ['Spins 30% faster', tS('spinR', 1.3), 'More sweeps per second'], ['Flash: every 1.5 s each prism flashes rays twice as long', tF({ prismFlash: true }), 'Standout: hits far around the star'], ['Beams burn 1.5 s', BURN(1.5, 0.4), 'Damage keeps going'], ['Eight beams', tF({ arms: 8, armK: 0.7 }), 'Standout: a full star']],
+  anchorprism: [['Anchors 1 s longer', (d) => { d.anchor += 1; }, 'Holds ground longer'], ['Beams chill 25%', CHILL(0.25, 0.5), 'Pins enemies in the spin'], ['Pulse Anchor: while anchored it pulses a 70 px ring every 0.5 s', tF({ anchorPulse: true }), 'Standout: the anchor becomes a turret'], ['Arms 20% longer', tS('armLen', 1.2), 'More area'], ['Drop Prism: reloading anchors a spinning prism at your feet', PR('apDrop', 'reload', 'spawn', { kind: 'prism', atYou: true }), 'Standout: protection where you stand']],
+  longarms: [['Arms burn 1.5 s', BURN(1.5, 0.4), 'Damage keeps going'], ['Arms 20% longer', tS('armLen', 1.2), 'More area'], ['Arc Tips: hits past 160 from you arc to 2 enemies', PR('laArc', 'far', 'zap', { n: 2, k: 1, bk: 0.6, cd: 0.4 }), 'Standout: reach past the arms'], ['+25% vs tough enemies', tH({ vsTough: 0.25 }), 'Late-wave value'], ['Counter-Spin: a second set of arms spins the other way', tF({ counterSpin: true }), 'Standout: double the sweeps']],
+  crossrift: [['Tears 20% longer', tS('range', 1.2), 'Longer cuts'], ['Snap chills 30%', CHILL(0.3, 1), 'Stasis'], ['Third Tear: every 3rd cast adds a straight tear', PR('crThird', 'nth', 'spawn', { nth: 3, kind: 'rift', atYou: true, dist: 110, len: 220 }), 'Standout: three cuts per cast'], ['+30% vs tough enemies', tH({ vsTough: 0.3 }), 'Late-wave value'], ['Tear Open: kills rip a small tear across the dead enemy', PR('crKill', 'kill', 'spawn', { kind: 'rift', len: 120, turn: Math.PI / 2, cd: 0.3 }), 'Standout: kills cut the enemies beside them']],
+  echorift: [['Echo hits 80% (from 60%)', tF({ echoK: 0.8 }), 'Stronger second snap'], ['First snap chills 30%', CHILL(0.3, 1), 'Enemies are still on the line for the echo'], ['Third Snap: the tear snaps a third time', tF({ snaps3: true }), 'Standout: three hits per tear'], ['+30% vs slowed enemies', tH({ vsSlow: 0.3 }), 'Its chill pays off'], ['Rift Cross: reloading opens 4 tears in a + around you', PR('erCross', 'reload', 'spawn', { kind: 'rift', n: 4, around: true, atYou: true, dist: 90, len: 160 }), 'Standout: cuts every side']],
+  riftscar: [['Scar lasts 1 s longer', tF({ scarT: 3 }), 'Longer control'], ['Scar slows 60% (from 45%)', tF({ scarA: 0.6 }), 'Stronger control'], ['Searing Scar: the scar also burns what stands on it', tF({ scarDps: true }), 'Standout: the slowed line deals damage'], ['+25% vs slowed enemies', tH({ vsSlow: 0.25 }), 'Combo with the scar'], ['Resnap: every 4 s its open scars snap again', PR('rsSnap', 'timer', 'resnap', { every: 4, k: 1.5 }), 'Standout: scars hit twice']],
+  triplemirror: [['Bolts pierce 1 enemy', tF({ mirP: 1 }), 'Hits the second row'], ['Crossing point 2.5x (from 2x)', tF({ crossK: 2.5 }), 'Rewards the focus'], ['Wide Mirror: every 3rd shot adds a wide crossing pair', PR('tmWide', 'nth', 'spawn', { nth: 3, kind: 'mirror' }), 'Standout: two crossfires per shot'], ['Enemies hit twice in 0.3 s take +25%', tH({ pair: 0.25 }), 'The crossing pays off'], ['Shatter Glass: kills burst into 4 shards in an X', PR('tmX', 'kill', 'xshards', { k: 0.8, bk: 0.6, range: 110, cd: 0.2 }), 'Standout: kills spread hits']],
+  focalburst: [['Burst 30% wider', tF({ focalR: 1.3 }), 'Covers more'], ['Burst chills 30%', tF({ focalSlow: 0.3 }), 'Control at the focus'], ['Far Flare: hits past 160 trigger an extra 50 px blast', PR('fbFar', 'far', 'blast', { r: 50, k: 1.2, cd: 0.4 }), 'Standout: long shots explode'], ['+25% vs slowed enemies', tH({ vsSlow: 0.25 }), 'Combo with its chill'], ['Focus Ring: every 4 s 6 blasts go off in a ring around you', PR('fbRing', 'timer', 'blastRing', { every: 4, n: 6, r: 40, k: 1.5, dist: 90 }), 'Standout: clears around you']],
+  longfocus: [['Focus 20% farther', tF({ focusK: 1.8 }), 'Longer reach'], ['+30% to enemies past 160', tH({ vsFar: [160, 0.3] }), 'Rewards the long focus'], ['Piercing Focus: hitting a tough enemy fires a lance through it', PR('lfLance', 'tough', 'beam', { k: 2.5, len: 320, wd: 7, cd: 0.8 }), 'Standout: answers armour'], ['Bolts pierce 1 more enemy', tF({ mirP: 1 }), 'More hits'], ['Focus Spray: every 4th shot throws 5 shards forward from the focus', PR('lfSpray', 'nth', 'shards', { nth: 4, n: 5, k: 1, bk: 0.6, spread: 0.7, range: 140 }), 'Standout: hits past the focus']],
+  chainmines: [['Chain reach +40%', tF({ chainD: 112 }), 'Longer chains'], ['Each link +30% (from 20%)', tF({ chainK: 1.3 }), 'Chains build harder'], ['Reseed: kills drop a fresh armed mine', PR('cmSeed', 'kill', 'spawn', { kind: 'mine', cd: 0.4 }), 'Standout: the field refills itself'], ['4 mines per lob', tF({ n: 4 }), 'More coverage'], ['Minefield: reloading scatters 6 mines around you', PR('cmField', 'reload', 'spawn', { kind: 'mine', n: 6, around: true, atYou: true, dist: 70 }), 'Standout: instant defence']],
+  frostmines: [['Freeze 1.1 s (from 0.8 s)', tF({ frostT: 1.1 }), 'Longer freeze'], ['+40% vs frozen and chilled enemies', tH({ vsSlow: 0.4 }), 'Big damage on frozen'], ['Cold Snap: getting hit freezes enemies within 90 for 1 s', PR('fmSnap', 'hurt', 'freeze', { r: 90, t: 1 }), 'Standout: escape tool'], ['4 mines per lob', tF({ n: 4 }), 'More coverage'], ['Frost Field: mines that hit a tough enemy leave a 2 s field that slows 60%', PR('fmField', 'tough', 'zone', { r: 60, t: 2, dps: 0.1, slow: 0.6, zcol: 'rgba(160,230,255,0.14)', cd: 1 }), 'Standout: holds the big ones']],
+  heavymine: [['Blast 20% bigger', tF({ heavyR: 2.4 }), 'Covers more'], ['Arms 50% faster and triggers from 50% farther', tF({ armK: 0.5, trigR: 33 }), 'Catches enemies sooner'], ['Cluster: the blast scatters 3 small mines', tF({ heavySplit: true }), 'Standout: one mine becomes four'], ['+30% vs tough enemies', tH({ vsTough: 0.3 }), 'Late-wave value'], ['Mega Mine: every 3rd mine has a double blast', tF({ megaMine: 3 }), 'Standout: a huge regular boom']],
+  twinhalo: [['Second ring follows 30% sooner', tF({ haloGap: 0.22 }), 'Tighter double hit'], ['Rings 20% bigger', tS('R0', 1.2), 'Catch more'], ['Third Ring: every 3rd shot adds a third ring', PR('thThird', 'nth', 'spawn', { nth: 3, kind: 'halo', atYou: true }), 'Standout: three rings'], ['Enemies hit by 2 rings in 0.3 s take +25%', tH({ pair: 0.25 }), 'The overlap pays'], ['Halo Cross: every 5 s it throws 4 halos in a +', PR('thCross', 'timer', 'spawn', { every: 5, kind: 'halo', n: 4, around: true, atYou: true }), 'Standout: covers every side']],
+  bloomhalo: [['Bloom 20% wider', tS('R0', 1.2), 'Covers more'], ['Bloom burns 1.5 s', BURN(1.5, 0.4), 'Damage keeps going'], ['Seed: kills bloom a small halo where they die', PR('bhSeed', 'kill', 'spawn', { kind: 'halo', rk: 0.6, lk: 0.5, cd: 0.3 }), 'Standout: blooms spread'], ['+25% vs burning enemies', tH({ vsBurn: 0.25 }), 'Combo with its burn'], ['Sun Pulse: every 4 s a 150 px ring blooms around you', PR('bhSun', 'timer', 'ring', { every: 4, r: 150, k: 2, burn: 1.5 }), 'Standout: regular area clear']],
+  echohalo: [['Echo rings 80% size (from 60%)', tF({ echoHK: 0.8 }), 'Bigger echoes'], ['Echoes travel 30% farther', tF({ echoHL: 0.78 }), 'Reach more'], ['Double Echo: echoes echo once more', tF({ echo2: true }), 'Standout: three rings per shot'], ['Rings chill 15%', CHILL(0.15, 1), 'Control'], ['Far Echo: hits past 160 throw out a fresh echo ring', PR('ehFar', 'far', 'spawn', { kind: 'halo', rk: 0.6, lk: 0.6, cd: 0.6 }), 'Standout: covers the far side']],
+  supernova: [['Nova throws 9 sparks', tF({ novaN: 9 }), 'Fewer gaps'], ['Nova sparks reach 30% farther', tF({ novaR: 1.3 }), 'More area'], ['Midburst: the star also bursts halfway', tF({ novaMid: true }), 'Standout: two novas per star'], ['Sparks burn', tF({ ember: true }), 'Damage keeps going'], ['Starling: kills launch a small drifting star', PR('snStar', 'kill', 'spawn', { kind: 'flare', lk: 0.4, cd: 0.6 }), 'Standout: more stars in big waves']],
+  twinstars: [['Stars 50% farther apart', tF({ starSep: 0.3 }), 'Cover more lanes'], ['Sparks 20% more often', tS('every', 0.83), 'More sparks'], ['Trio: every 3rd cast adds a third star', PR('tsTrio', 'nth', 'spawn', { nth: 3, kind: 'flare', atYou: true }), 'Standout: three stars'], ['Enemies hit by 2 sparks in 0.3 s take +25%', tH({ pair: 0.25 }), 'Overlap pays'], ['Constellation: reloading launches 4 stars in a +', PR('tsPlus', 'reload', 'spawn', { kind: 'flare', n: 4, around: true, atYou: true, lk: 0.6 }), 'Standout: covers every side']],
+  emberstar: [['Burn 1.5 s longer', tF({ emberT: 3 }), 'More damage per spark'], ['+25% vs burning enemies', tH({ vsBurn: 0.25 }), 'Stacks with its burn'], ['Ember Trail: the star drops fire patches as it drifts', tF({ emberTrail: true }), 'Standout: a burning lane'], ['Burning enemies are slowed 15%', tH({ burnSlow: 0.15 }), 'Control'], ['Fire Ring: every 4 s a 2 s ring of fire lights around you', PR('esRing', 'timer', 'zone', { every: 4, r: 90, t: 2, dps: 0.5 }), 'Standout: you stand in safe fire']],
+  forksiphon: [['Tethers 4 enemies', tF({ forkN: 4 }), 'More drain'], ['Fork arc 50% wider', tF({ forkA: 0.6 }), 'Catch more'], ['Fresh Blood: tethering a fresh enemy gives 2 shield', PR('fsShield', 'open', 'shield', { sh: 2, cd: 0.1 }), 'Standout: survival in big waves'], ['+30% to enemies within 75 of you', tH({ vsNear: [75, 0.3] }), 'Rewards the close fight'], ['Overload: every 5th lash shocks all enemies within 160', PR('fsJolt', 'nth', 'jolt', { nth: 5, r: 160, n: 10, k: 1.2, bk: 0.7 }), 'Standout: clears around you']],
+  drainburst: [['Burst every 4th lash', tF({ drainN: 4 }), 'More bursts'], ['Burst 30% wider', tF({ drainR: 52 }), 'More area'], ['Drain Shield: hits that drop an enemy under 25% give 4 shield', PR('dbShield', 'execute', 'shield', { sh: 4, cd: 0.3 }), 'Standout: survival'], ['+30% vs tough enemies', tH({ vsTough: 0.3 }), 'Late-wave value'], ['Leech: getting hit drains enemies around you into shield', PR('dbLeech', 'hurt', 'drain', { r: 110, k: 1 }), 'Standout: counter-sustain']],
+  lifeline: [['Heal cap 4 HP/s', tF({ healCap: 4 }), 'More sustain'], ['Lash 30% longer', tS('range', 1.3), 'Safer reach'], ['Vital Kill: kills heal 2 HP', PR('llHeal', 'kill', 'heal', { hp: 2, cd: 0.25 }), 'Standout: sustain'], ['+30% to enemies within 75', tH({ vsNear: [75, 0.3] }), 'Brawler'], ['Life Pulse: every 5 s heal 1 HP per enemy within 120 (max 8) and hit them', PR('llPulse', 'timer', 'healRing', { every: 5, r: 120, k: 1.5 }), 'Standout: more enemies, more healing']],
+  spikering: [['Ring 40% wider', tF({ ringR: 36 }), 'Covers more'], ['4 spikes in the ring', tF({ ringN: 4 }), 'Fewer gaps'], ['Spike Burst: every 5 s it drops 8 spikes around you', PR('srBurst', 'timer', 'spawn', { every: 5, kind: 'spike', n: 8, around: true, atYou: true, dist: 45 }), 'Standout: a field on demand'], ['Spikes chill 30%', CHILL(0.3, 1), 'Caltrops slow'], ['Thorn Guard: getting hit drops 4 spikes around you', PR('srGuard', 'hurt', 'spawn', { kind: 'spike', n: 4, around: true, atYou: true, dist: 28 }), 'Standout: protection when swarmed']],
+  venomspikes: [['Venom 1.5 s longer', tF({ venomT: 4.5 }), 'More damage'], ['+25% vs poisoned enemies', tH({ vsBurn: 0.25 }), 'Stacks with venom'], ['Seed: poisoned kills drop a fresh spike', PR('vsSeed', 'kill', 'spawn', { kind: 'spike', cd: 0.3 }), 'Standout: the field refills itself'], ['Venom slows 20%', tH({ burnSlow: 0.2 }), 'Control'], ['Venom Cloud: getting hit releases a 2 s cloud that slows and poisons around you', PR('vsCloud', 'hurt', 'zone', { atYou: true, r: 90, t: 2, dps: 0.3, slow: 0.3, zcol: 'rgba(170,255,120,0.14)' }), 'Standout: a poison bubble when swarmed']],
+  lastingspikes: [['Spikes survive 4 hits', tF({ uses: 4 }), 'More value per spike'], ['Spikes last 20 s', tF({ life: 20 }), 'A lasting field'], ['Shock Spikes: each spike hit sends a 34 px shock ring', tF({ spikeRing: true }), 'Standout: spikes hit groups'], ['+30% vs tough enemies', tH({ vsTough: 0.3 }), 'Late-wave value'], ['Scatter: every 3rd drop scatters 3 extra spikes', PR('lsScatter', 'nth', 'spawn', { nth: 3, kind: 'spike', n: 3, around: true, atYou: true, dist: 40 }), 'Standout: the field grows fast']],
+  bigbang: [['Blasts 20% wider', tS('blastK', 1.2), 'Covers more'], ['Blasts slow 30%', CHILL(0.3, 1), 'Control'], ['Fallout: blasts leave a 2 s burning field', tF({ bangField: true }), 'Standout: area denial'], ['+30% vs tough enemies', tH({ vsTough: 0.3 }), 'Late-wave value'], ['Mega Bang: reloading also sets off a 160 px blast around you', PR('bbMega', 'reload', 'blast', { r: 160, k: 2.5 }), 'Standout: clears everything near you']],
+  chainsurge: [['Each link +25% (from 15%)', tF({ chainSK: 0.25 }), 'Chains build harder'], ['Links go off 40% faster', tF({ chainST: 0.05 }), 'Hits before enemies move'], ['Finale: the last charge in a chain blows up 3x the size', tF({ chainBig: true }), 'Standout: a huge finishing blast'], ['Charges fly 25% faster', tS('spd', 1.25), 'Stick before enemies spread out'], ['Replant: kills plant a new charge where they fall', PR('csPlant', 'kill', 'spawn', { kind: 'charge', cd: 0.3 }), 'Standout: chains keep growing']],
+  surgeswarm: [['Three charges per shot', tF({ swarm3: true }), 'More charges'], ['Charges fly 20% faster', tS('spd', 1.2), 'Stick sooner'], ['Contact: a charge sticking into a fresh enemy pops a 40 px blast', PR('ssPop', 'open', 'blast', { r: 40, k: 1, cd: 0.1 }), 'Standout: damage before the detonation'], ['Enemies hit by 2 blasts in 0.3 s take +25%', tH({ pair: 0.25 }), 'Overlap pays'], ['Fuse: every 3 s stuck charges go off early', PR('ssFuse', 'timer', 'detonate', { every: 3 }), 'Standout: steady blasts between reloads']],
+  twindrone: [['Shots pierce 1 enemy', (d) => { d.pierce = (d.pierce || 0) + 1; }, 'Hits lines'], ['Both drones hitting one enemy within 0.3 s deal +30%', tH({ pair: 0.3 }), 'The twins focus fire'], ['Split Shot: hits past 160 split into 2 shards', PR('tdSplit', 'far', 'side', { k: 0.6, bk: 0.7, range: 100, cd: 0.3 }), 'Standout: covers the flanks'], ['Range +25%', tS('range', 1.25), 'Engages sooner'], ['Strafe: every 3 s the drones fire a 7-shot fan', PR('tdStrafe', 'timer', 'fan', { every: 3, n: 7, k: 1, bk: 0.8, spread: 0.7 }), 'Standout: a burst at the nearest crowd']],
+  guarddrone: [['Guard range +30%', tS('range', 1.3), 'Protects a bigger circle'], ['Shots chill 25%', CHILL(0.25, 1), 'Slows what reaches you'], ['Intercept: when you are hit it wipes enemy shots within 120', PR('gdCut', 'hurt', 'cutShots', { r: 120, cd: 2 }), 'Standout: real protection from shooters'], ['Kills heal 1 HP (max 4/s)', tH({ kHeal: 1 }), 'Sustain'], ['Brand: enemies it hits within 75 of you are exposed 2 s', PR('gdBrand', 'near', 'expose1', { t: 2, cd: 0.2 }), 'Standout: your whole loadout shreds what reaches you']],
+  heavydrone: [['Volleys pierce 1 enemy', (d) => { d.pierce = (d.pierce || 0) + 1; }, 'Hits lines'], ['+40% vs tough enemies and bosses', tH({ vsTough: 0.4 }), 'Built for big targets'], ['Shell: every 4th volley is explosive (50 px blast)', PR('hdShell', 'nth', 'blast', { nth: 4, r: 50, k: 1.5 }), 'Standout: area damage'], ['Shots burn 2 s', BURN(2, 0.35), 'Damage keeps going'], ['Wreck: kills set off a 60 px blast', PR('hdWreck', 'kill', 'blast', { r: 60, k: 1.2, cd: 0.2 }), 'Standout: chain reactions']],
+};
+for (const id in V73_TIERS) CRAFT_TIERS[id] = V73_TIERS[id].map(([t, fn, why]) => [t + ', +8% damage', (d) => { fn(d); _dmx(1.08)(d); }, why]);
 
 /* ---------- walk grid, flow field to the player, spatial hash ---------- */
 const WG = { C: 16, x0: 0, y0: 0, W: 0, H: 0, ok: null, dist: null, cells: [], tx: -1, ty: -1, t: 0 };
@@ -2859,6 +3015,7 @@ function hurt(e, amt, src) {
     if (src.armourBonus) amt *= 1 + src.armourBonus;
     if (!src.ignoreArmour && !(src.dot && src.burn && e.burnNoArmour)) amt /= 1 + e.armour * (e.acidT > GS.t ? 0.5 : 1);   // Acid Lob pools halve toughness
   }
+  if (window.__dm !== undefined) window.__dm += Math.min(amt, e.hp);   // test-only meter
   e.hp -= amt;
   if (src && src.hitAmp) e.brkT = 3;
   if (hk) hkAfter(e, amt, hk, e.hp <= 0);
@@ -3355,7 +3512,7 @@ function updateBullets(dt) {
         const s = Math.hypot(b.vx, b.vy), fx = b.vx / s, fy = b.vy / s, rx = e.x - b.x, ry = e.y - b.y, along = rx * fx + ry * fy, side = Math.abs(-rx * fy + ry * fx);
         if (along > e.r + 2 || along < -step - e.r - 2 - (b.grind ? 30 : 0) || side > b.w / 2 + e.r) return; d = 0;
       } else { d = segDist(ox, oy, b.x, b.y, e.x, e.y); if (d > e.r + rad) return; }
-      HKC = b.hk || null; HKW = b.w || null; onBoltHit(b, e); HKC = null; HKW = null;
+      HKC = b.hk || null; HKW = b.wpn || (b.w && typeof b.w === 'object' ? b.w : null); onBoltHit(b, e); HKC = null; HKW = null;
     });
     if (MINES.length && !b.dead) boltHitsMine(b, ox, oy, rad);
   }
@@ -3462,6 +3619,7 @@ function updateWeapons(dt) {
   GS.stillT = still ? GS.stillT + dt : 0; if (hasPerk('over') && GS.stillT >= 2) GS.overReady = true;
   for (const w of GS.weapons) {
     const d = weaponDef(w), mag = magOf(d);
+    if (d.hk && d.hk.procs) procWeapon(w, d, 'timer', dt);   // v73 timed path effects (also for orbit / aura weapons)
     if (d.aura) { auraTick(w, d, dt); weaponSfx(w.id, w.craft); continue; }
     if (d.type === 'x_orbit') { w.ammo = mag; w.rl = 0; continue; }   // v72: blades always out, nothing to fire or reload
     // regenerated ammo trickles in even mid-fight
@@ -3469,7 +3627,7 @@ function updateWeapons(dt) {
     if (w.rl > 0) { w.rl -= dt; if (w.rl <= 0) { w.rl = 0; w.ammo = mag; if (upPerk('reload')) w.rlBoostT = GS.t + 2; if (!d.spinHold) w.spin = 0; } continue; }
     if (d.trail && GS.t - (w.firedT || -9) < 0.3) dropTrail(w, d);
     w.cd -= dt; if (d.spin && (!d.spinHold || GS.t - (w.lastShot || 0) > d.spinHold)) w.spin = Math.max(0, w.spin - dt * 0.5);
-    if (w.burstLeft > 0) { w.bt -= dt; if (w.bt <= 0 && w.ammo > 0) { w.bt = 0.06; w.burstLeft--; fireWeapon(w, d, w.aim); w.ammo--; if (!w.ammo) { w.rl = reloadOf(d); w.burstLeft = 0; if (d.type === 'x_surge') surgeDetonate(w, d); } } continue; }
+    if (w.burstLeft > 0) { w.bt -= dt; if (w.bt <= 0 && w.ammo > 0) { w.bt = 0.06; w.burstLeft--; fireWeapon(w, d, w.aim); w.ammo--; if (!w.ammo) { w.rl = reloadOf(d); procWeapon(w, d, 'reload', P.x, P.y, w.aim || 0); w.burstLeft = 0; if (d.type === 'x_surge') surgeDetonate(w, d); } } continue; }
     if (w.cd > 0) continue;
     if (GS.deck === null && GS.dead) continue;
     const range = d.range * S.rangeMul, origin = shooterPos();
@@ -3480,14 +3638,16 @@ function updateWeapons(dt) {
     let rate = d.rate * S.rateMul; if (d.spin) { w.spin = Math.min(3, w.spin + 1 / rate * 2 * (d.spinUp || 1)); w.lastShot = GS.t; rate *= 1 + (d.spinMax || 0.5) * Math.min(1, w.spin / 3); }
     if (w.finT > GS.t) rate *= 1.3;
     if (w.rlBoostT > GS.t) rate *= 1.15;
+    if (w.hasteT > GS.t) rate *= w.hasteK || 1.25;
     rate = speedDR(rate / d.rate) * d.rate;   // v68 (Chase): no ceiling; stacked fire-rate bonuses get diminishing returns
     w.spdMul = speedDR(rate / d.rate);   // the same DR'd multiplier drives spin / orbit speed
     w.aim = Math.atan2(tgt.y - origin.y, tgt.x - origin.x);
     if (d.burst) { w.burstLeft = d.burst; w.bt = 0; w.cd = 1 / rate; continue; }
     w.cd += 1 / rate; if (w.cd < 0) w.cd = 0; fireWeapon(w, d, w.aim, tgt); w.ammo--;
     w.shotN++;
+    procWeapon(w, d, 'nth', tgt.x, tgt.y, w.aim);
     if (hasPerk('echo') && w.shotN % 4 === 0) fireWeapon(w, d, w.aim + 0.05, tgt, true);
-    if (w.ammo <= 0) { w.ammo = 0; w.rl = reloadOf(d); if (d.type === 'x_surge') surgeDetonate(w, d); }
+    if (w.ammo <= 0) { w.ammo = 0; w.rl = reloadOf(d); procWeapon(w, d, 'reload', P.x, P.y, w.aim || 0); if (d.type === 'x_surge') surgeDetonate(w, d); }
   }
 }
 function shooterPos() { return { x: P.x, y: P.y }; } // on the Upper Deck you walk around, so shots and the camera follow you there too
@@ -3548,7 +3708,7 @@ function fireWeapon0(w, d, a, tgt, echo) {
         SH.query(o.x, o.y, range, (e) => { hurt(e, dm, {}); if (d.slow) applySlow(e, d.slow, d.slowT || 1.5); if (freeze) { applyFreeze(e, d.freezeT || 0.75); if (d.frzAmp) e.frzAmp = Math.max(e.frzAmp || 0, d.frzAmp); if (d.shatter) e.shatter = true; } if (d.burnDps) applyBurn(e, d.burn, d.burnDps * scale); });
       };
       ring(); if (d.doubleRing) setTimeoutGame(ring, 0.2);
-      if (d.hail) { const a0 = w.pulseN * 0.3; for (let i = 0; i < d.hail; i++) { const ang = a0 + i / d.hail * TAU, [sd] = rollDmg(d.shardDmg, scale); bolt({ x: o.x + Math.cos(ang) * 16, y: o.y + Math.sin(ang) * 16, a: ang, spd, dmg: sd, range: d.hailRange * S.rangeMul, r: 3, col, pierce: pierce + (d.shardPierce || 0), slow: d.slow, slowT: d.slowT, freezeHit: d.shardFreeze, scale }); } }
+      if (d.hail) { const a0 = w.pulseN * 0.3; for (let i = 0; i < d.hail; i++) { const ang = a0 + i / d.hail * TAU, [sd] = rollDmg(d.shardDmg, scale); bolt({ x: o.x + Math.cos(ang) * 16, y: o.y + Math.sin(ang) * 16, a: ang, spd, dmg: sd, range: d.hailRange * S.rangeMul, r: 3, col, pierce: pierce + (d.shardPierce || 0), slow: d.slow, slowT: d.slowT, freezeHit: d.shardFreeze, scale, hk: d.hk, w }); } }
       break;
     }
     case 'arc': {
@@ -3633,6 +3793,7 @@ function updateDrone(dt) {
   const D = GS.drone; if (!D) return; const d = droneDef(D), n = d.twin ? 2 : 1;
   if (!D.bots || D.bots.length !== n) D.bots = Array.from({ length: n }, (_, i) => ({ x: P.x + (i ? -24 : 24), y: P.y - 20, vx: 0, vy: 0, cd: i * 0.15, ang: -Math.PI / 2, bank: 0, pitch: 0, kick: 0, ph: Math.random() * TAU, spin: 0, vant: 0, vx0: 0, vy0: 0 }));
   const range = d.range, leash = range * 1.8, sc = mountScale(), heavy = d.model === 'heavy';
+  if (d.hk && d.hk.procs) procWeapon(D, d, 'timer', dt);
   /* spring-damper flight: stiffness/damping per chassis give each drone its own personality (light wings dart, heavy hauls, guard hugs you) */
   const K = d.guard ? 26 : heavy ? 9 : d.twin ? 20 : 14, C = d.guard ? 9 : heavy ? 5.2 : d.twin ? 7 : 6.2, VMAX = heavy ? 300 : d.twin ? 520 : 420;
   D.bots.forEach((b, i) => {
@@ -3665,8 +3826,9 @@ function updateDrone(dt) {
     b.cd -= dt;
     if (tgt && b.cd <= 0 && Math.hypot(tgt.x - b.x, tgt.y - b.y) <= range * 1.05 && Math.abs(da) < 0.5) {
       b.cd = 1 / d.rate; const a = Math.atan2(tgt.y - b.y, tgt.x - b.x), r = 2.6 * (d.size || 1);
-      const fire = (o) => bolt({ x: b.x + Math.cos(a) * 9 - Math.sin(a) * o, y: b.y + Math.sin(a) * 9 + Math.cos(a) * o, a, spd: heavy ? 520 : 640, dmg: d.dmg * sc * (d.pierce ? 1 : 1), range: range * 1.1, r, col: d.col || '#d9f2ff', ghost: true, scale: sc, pierce: d.pierce || 0, hk: d.hk });
+      const fire = (o) => bolt({ x: b.x + Math.cos(a) * 9 - Math.sin(a) * o, y: b.y + Math.sin(a) * 9 + Math.cos(a) * o, a, spd: heavy ? 520 : 640, dmg: d.dmg * sc * (d.pierce ? 1 : 1), range: range * 1.1, r, col: d.col || '#d9f2ff', ghost: true, scale: sc, pierce: d.pierce || 0, hk: d.hk, wpn: D });
       if (heavy) { fire(-3); fire(3); } else fire(0);
+      if (i === 0 && d.hk && d.hk.procs) { D.shotN = (D.shotN || 0) + 1; D.aim = a; procWeapon(D, d, 'nth', tgt.x, tgt.y, a); }
       weaponSfx('drone'); b.kick = heavy ? 1 : 0.55; b.vx -= Math.cos(a) * (heavy ? 70 : 28); b.vy -= Math.sin(a) * (heavy ? 70 : 28); // recoil pushes the airframe back, spring settles it
     }
     if (b.cd < 0) b.cd = 0;
@@ -3691,6 +3853,8 @@ function playerHit(dmg, src) {
   GS.shieldT = 5;
   if (GS.shield > 0) { const a = Math.min(GS.shield, dmg); GS.shield -= a; dmg -= a; if (GS.shield <= 0 && upPerk('shield')) { SH.query(P.x, P.y, 130, (e) => { if (!e.dead) applySlow(e, 0.4, 1.5); }); FX.push({ type: 'pulse', x: P.x, y: P.y, r: 130, col: '#bfe8ff', t: 0, life: 0.45 }); } }
   GS.hp -= dmg; GS.hurtT = 0.25; sfx('hurt');
+  for (const w of GS.weapons) { const wd = weaponDef(w); if (wd.hk && wd.hk.procs) procWeapon(w, wd, 'hurt', P.x, P.y, w.aim || 0); }
+  if (GS.drone) { const dd = droneDef(GS.drone); if (dd.hk && dd.hk.procs) procWeapon(GS.drone, dd, 'hurt', P.x, P.y, GS.drone.aim || 0); }
   if (hasPerk('vanish') && GS.hp > 0 && GS.hp < GS.stats.maxHp * 0.25 && GS.vanishCd <= 0) { GS.vanishT = 1; GS.vanishCd = 60; toast('Vanish'); }
   if (GS.hp <= 0) {
     if (hasPerk('second') && !GS.secondUsed) { GS.secondUsed = true; GS.hp = GS.stats.maxHp / 2; toastBig('Second Wind', '#ffffff'); FX.push({ type: 'pulse', x: P.x, y: P.y, r: 160, col: '#ffffff', t: 0, life: 0.6 }); return; }
@@ -3705,7 +3869,7 @@ function playerHit(dmg, src) {
    cleared on wave end and run reset (resetBossFx), never written into run saves. Per-weapon state lives in a
    WeakMap (XW), not on the saved weapon object. */
 const XO = [], XO_CAP = 320;
-const XO_PER = { disc: 8, mortar: 10, stake: 10, scythe: 12, pool: 8, lance: 8, prism: 6, rift: 8, mirror: 12, pmine: 18, halo: 3, flare: 3, spike: 14, charge: 16, line: 10 };
+const XO_PER = { disc: 8, mortar: 10, stake: 10, scythe: 12, pool: 8, lance: 8, prism: 6, rift: 8, mirror: 12, pmine: 18, halo: 6, flare: 4, spike: 14, charge: 16, line: 10 };
 const XW = new WeakMap();
 const XSRC = Object.freeze({});
 let XCTX = null, XW_CUR = null;   // v72: the weapon def / weapon whose live object is being processed (tier hooks read it)
@@ -3736,7 +3900,7 @@ function xFire0(w, d, a, tgt, scale, o, range, spd) {
   switch (d.type) {
     case 'x_beam': {
       const len = range * (d.lenK || 1), offs = d.twinBeam ? [-9, 9] : [0], k = d.twinBeam ? 0.65 : 1;
-      if (d.heat) { if (tgt && tgt.id === st.heatId) st.heat = Math.min(1.5, st.heat + 0.08); else { st.heat = 0; st.heatId = tgt ? tgt.id : 0; } }
+      if (d.heat) { if (tgt && tgt.id === st.heatId) st.heat = Math.min(d.heatMax || 1.5, st.heat + 0.08 * (d.heatRate || 1)); else { st.heat *= d.heatKeep || 0; st.heatId = tgt ? tgt.id : 0; } }
       for (const off of offs) {
         const x0 = o.x - sa * off, y0 = o.y + ca * off, x1 = x0 + ca * len, y1 = y0 + sa * len;
         xLine(x0, y0, x1, y1, d.bw, (e) => xHit(e, xRoll(d.dmg, scale) * k * (1 + (d.heat ? st.heat : 0)), d.ignoreArmour ? xIgn : XSRC));
@@ -3752,11 +3916,11 @@ function xFire0(w, d, a, tgt, scale, o, range, spd) {
     case 'x_slash': {
       const R = range, half = d.full ? Math.PI : d.arc / 2, k = d.full ? 0.75 : 1, sparks = [];
       xCircle(o.x, o.y, R, (e) => { const ea = Math.atan2(e.y - o.y, e.x - o.x); if (!d.full && angDiff(ea, a) > half + e.r / Math.max(20, Math.hypot(e.x - o.x, e.y - o.y))) return;
-        const far = d.reach && Math.hypot(e.x - o.x, e.y - o.y) > R * 0.66; xHit(e, xRoll(d.dmg, scale) * k * (far ? 1.4 : 1)); if (sparks.length < 2) sparks.push([e.x, e.y]); });
+        const far = d.reach && Math.hypot(e.x - o.x, e.y - o.y) > R * 0.66; xHit(e, xRoll(d.dmg, scale) * k * (far ? d.reachK || 1.4 : 1)); if (sparks.length < 2) sparks.push([e.x, e.y]); });
       for (const m of MINES) if (!m.pop && Math.hypot(m.x - o.x, m.y - o.y) < R + MINE.r && (d.full || angDiff(Math.atan2(m.y - o.y, m.x - o.x), a) < half)) { m.pop = true; if (sparks.length < 2) sparks.push([m.x, m.y]); }
       const st = xs(w); st.slDir = -(st.slDir || -1); for (const q of XO) if (q.k === 'fx' && q.f === 'slash' && q.w === w && q.t >= (q.full ? 0.22 : 0.2)) q.dead = true; // v54: alternate left-to-right / right-to-left (and spin direction for Full Circle)
       xFx({ f: 'slash', w, x: o.x, y: o.y, r: R, a, half, dir: st.slDir, full: !!d.full, reach: !!d.reach, col, sparks, life: d.full ? 0.4 : 0.3 });
-      if (d.cutter) bolt({ x: o.x + ca * 16, y: o.y + sa * 16, a, spd: 430, dmg: xRoll(d.dmg, scale) * 0.7, range: range * 3, r: 3, col, wave: true, crescent: true, w0: 34, w1: 56, w: 34, gl: 0, scale, pierce: 0 });
+      if (d.cutter) bolt({ x: o.x + ca * 16, y: o.y + sa * 16, a, spd: 430, dmg: xRoll(d.dmg, scale) * 0.7, range: range * 3 * (d.cutK || 1), r: 3, col, wave: true, crescent: true, w0: 34 * (d.cutW || 1), w1: 56 * (d.cutW || 1), w: 34, gl: 0, scale, pierce: 0 });
       break;
     }
     case 'x_mortar': case 'x_acid': {
@@ -3773,35 +3937,35 @@ function xFire0(w, d, a, tgt, scale, o, range, spd) {
     }
     case 'x_orbit': break;   // v72: the ring no longer flings out on a shot
     case 'x_rail': {
-      const len = range * d.len, shots = d.burst3 ? [-0.07, 0, 0.07] : [0], k = d.burst3 ? 0.45 : 1;
+      const len = range * d.len, shots = d.burst3 ? [-0.07 * (d.burstS || 1), 0, 0.07 * (d.burstS || 1)] : [0], k = d.burst3 ? d.burstK || 0.45 : 1;
       for (const da of shots) {
         const aa = a + da, [x1, y1] = xEnd(o, aa, len);
         xLine(o.x, o.y, x1, y1, d.burst3 ? 4 : 7, (e) => xHit(e, xRoll(d.dmg, scale) * k));
         xMinesLine(o.x, o.y, x1, y1, 7);
         xFx({ f: 'beam', x0: o.x, y0: o.y, x1, y1, wd: d.burst3 ? 3 : 6, col, life: 0.3 });
-        if (d.ion) xAdd({ k: 'line', w, x0: o.x, y0: o.y, x1, y1, life: 1.5, dmg: xRoll(d.dmg, scale) * 0.08, tick: 0, col });
-        if (d.split) for (const s of [-0.6, 0.6]) { const [x2, y2] = [x1 + Math.cos(aa + s) * range * 0.8, y1 + Math.sin(aa + s) * range * 0.8]; xLine(x1, y1, x2, y2, 5, (e) => xHit(e, xRoll(d.dmg, scale) * 0.6)); xFx({ f: 'beam', x0: x1, y0: y1, x1: x2, y1: y2, wd: 4, col, life: 0.25 }); }
+        if (d.ion) xAdd({ k: 'line', w, x0: o.x, y0: o.y, x1, y1, wd: d.ionW || 6, life: d.ionT || 1.5, dmg: xRoll(d.dmg, scale) * 0.08, tick: 0, col });
+        if (d.split) for (const s of [-(d.splitA || 0.6), d.splitA || 0.6]) { const [x2, y2] = [x1 + Math.cos(aa + s) * range * 0.8 * (d.splitL || 1), y1 + Math.sin(aa + s) * range * 0.8 * (d.splitL || 1)]; xLine(x1, y1, x2, y2, 5, (e) => xHit(e, xRoll(d.dmg, scale) * 0.6)); xFx({ f: 'beam', x0: x1, y0: y1, x1: x2, y1: y2, wd: 4, col, life: 0.25 }); }
       }
       break;
     }
     case 'x_scythe': {
-      const L = range * (d.reapK || 1), pairs = d.quad ? [d.amp, d.amp * 0.5] : [d.amp];
+      const L = range * (d.reapK || 1), pairs = d.quad ? [d.amp, d.amp * (d.innerK || 0.5)] : [d.amp];
       for (const amp of pairs) for (const side of [-1, 1]) xAdd({ k: 'scythe', w, d, x0: o.x, y0: o.y, a, side, amp, L, s: 0, spd, scale, col, hit: new Set(), x: o.x, y: o.y, curve: 'reap', r: 11, pierce: 999 });
       break;
     }
     case 'x_mirror': {
-      const F = xAimDist(o, a, tgt, range) * (d.longFocus ? 1.5 : 1), L = Math.max(60, F) * 1.15, pierce = S.pierce + (d.longFocus ? 2 : 0);
+      const F = xAimDist(o, a, tgt, range) * (d.longFocus ? d.focusK || 1.5 : 1), L = Math.max(60, F) * 1.15, pierce = S.pierce + (d.longFocus ? 2 : 0) + (d.mirP || 0);
       for (const side of d.tripleM ? [-1, 0, 1] : [-1, 1]) xAdd({ k: 'mirror', w, d, x0: o.x, y0: o.y, a, side, amp: d.amp, L, F: Math.max(60, F), s: 0, spd, scale, col, hit: new Set(), x: o.x, y: o.y, curve: 'focus', r: 5, pierce, burstDone: false });
       break;
     }
     case 'x_whip': {
-      for (const da of d.twinLash ? [-0.3, 0.3] : [0]) {
+      for (const da of d.twinLash ? [-(d.lashA || 0.3), d.lashA || 0.3] : [0]) {
         const aa = a + da, len = range, [x1, y1] = xEnd(o, aa, len);
         xLine(o.x, o.y, x1, y1, 6, (e) => { const along = (e.x - o.x) * Math.cos(aa) + (e.y - o.y) * Math.sin(aa), tip = along > len * 0.75;
           let dm = d.dmg * scale; if (tip) dm *= S.critMul; else if (Math.random() < S.crit) dm *= S.critMul;   // the tip always crits
-          xHit(e, dm); if (d.barbed) applyBurn(e, 2, dm * 0.3); });
+          xHit(e, dm); if (d.barbed) applyBurn(e, d.barbT || 2, dm * 0.3); });
         xMinesLine(o.x, o.y, x1, y1, 6);
-        if (d.crack) xBlast(x1, y1, 30, xRoll(d.dmg, scale) * 0.8, col);
+        if (d.crack) xBlast(x1, y1, d.crackR || 30, xRoll(d.dmg, scale) * 0.8, col);
         xFx({ f: 'whip', x0: o.x, y0: o.y, x1, y1, col, life: 0.15, ph: Math.random() * 6 });
       }
       break;
@@ -3809,51 +3973,52 @@ function xFire0(w, d, a, tgt, scale, o, range, spd) {
     case 'x_lance': { xAdd({ k: 'lance', w, d, x: o.x, y: o.y, a, spd, s: 0, range, scale, col, stuck: null, ox: 0, oy: 0, pt: 0, life: 99 }); break; }
     case 'x_prism': { xAdd({ k: 'prism', w, d, x: o.x, y: o.y, a, spd, life: range / spd + (d.anchor || 0), move: range / spd, rot: a, tick: 0, scale, col }); break; }
     case 'x_rift': {
-      for (const da of d.cross ? [-0.45, 0.45] : [0]) { const [x1, y1] = xEnd(o, a + da, range); xAdd({ k: 'rift', w, d, x0: o.x, y0: o.y, x1, y1, delay: d.delay, snaps: d.echo ? 2 : 1, life: d.delay + (d.echo ? 0.5 : 0) + (d.scar ? 2 : 0) + 0.2, scale, col, tick: 0, n: 0 }); }
+      for (const da of d.cross ? [-0.45, 0.45] : [0]) { const [x1, y1] = xEnd(o, a + da, range); xAdd({ k: 'rift', w, d, x0: o.x, y0: o.y, x1, y1, delay: d.delay, snaps: d.echo ? (d.snaps3 ? 3 : 2) : 1, life: d.delay + (d.echo ? (d.snaps3 ? 1 : 0.5) : 0) + (d.scar ? d.scarT || 2 : 0) + 0.2, scale, col, tick: 0, n: 0 }); }
       break;
     }
     case 'x_pmine': {
       const dist = xAimDist(o, a, tgt, range * 0.8), n = d.n;
       for (let i = 0; i < n; i++) { const da = n > 1 ? (i / (n - 1) - 0.5) * 0.7 : 0, x = o.x + Math.cos(a + da) * dist, y = o.y + Math.sin(a + da) * dist;
-        xAdd({ k: 'pmine', w, d, x0: o.x, y0: o.y, x, y, fly: 0.35, arm: 0.65, life: 10, scale, col, amp: 1, boom: -1 }); }
+        st.mineN = (st.mineN || 0) + 1; xAdd({ k: 'pmine', w, d, x0: o.x, y0: o.y, x, y, fly: 0.35, arm: 0.65 * (d.armK || 1), life: 10, scale, col, amp: 1, boom: -1, mega: d.megaMine && st.mineN % d.megaMine === 0 }); }
       break;
     }
     case 'x_halo': {
       const mk = (R0, life, echo, x, y) => xAdd({ k: 'halo', w, d, x, y, a, spd, R0, life, echo, scale, col, hit: new Map(), r: R0 });
       mk(d.R0, range / spd, !!d.echoHalo, o.x, o.y);
-      if (d.twinHalo) setTimeoutGame(() => { if (GS.phase !== 'over') mk(d.R0, range / spd, !!d.echoHalo, P.x, P.y); }, 0.32);
+      if (d.twinHalo) setTimeoutGame(() => { if (GS.phase !== 'over') mk(d.R0, range / spd, !!d.echoHalo, P.x, P.y); }, d.haloGap || 0.32);
       break;
     }
-    case 'x_flare': { for (const da of d.twinStar ? [-0.2, 0.2] : [0]) xAdd({ k: 'flare', w, d, x: o.x, y: o.y, a: a + da, spd, life: range / spd, em: 0, rot: 0, scale, col }); break; }
+    case 'x_flare': { for (const da of d.twinStar ? [-(d.starSep || 0.2), d.starSep || 0.2] : [0]) xAdd({ k: 'flare', w, d, x: o.x, y: o.y, a: a + da, spd, life: range / spd, em: 0, rot: 0, scale, col }); break; }
     case 'x_siphon': {
       const [x1, y1] = xEnd(o, a, range); let list = [];
-      if (d.fork) { xCircle(o.x, o.y, range, (e) => { if (angDiff(Math.atan2(e.y - o.y, e.x - o.x), a) < 0.4) list.push(e); }); list.sort((p, q) => Math.hypot(p.x - o.x, p.y - o.y) - Math.hypot(q.x - o.x, q.y - o.y)); list = list.slice(0, 3); }
+      if (d.fork) { xCircle(o.x, o.y, range, (e) => { if (angDiff(Math.atan2(e.y - o.y, e.x - o.x), a) < (d.forkA || 0.4)) list.push(e); }); list.sort((p, q) => Math.hypot(p.x - o.x, p.y - o.y) - Math.hypot(q.x - o.x, q.y - o.y)); list = list.slice(0, d.forkN || 3); }
       else { let best = null, bd = 1e9; xLine(o.x, o.y, x1, y1, 10, (e) => { const dd = Math.hypot(e.x - o.x, e.y - o.y); if (dd < bd) { bd = dd; best = e; } }); if (best) list = [best]; }
       st.lashN++;
       for (const e of list) {
         const dm = xRoll(d.dmg, scale) * (d.fork ? 0.7 : 1), got = xHit(e, dm) || 0;
-        if (d.heal) { if (GS.t - st.healT > 1) { st.healT = GS.t; st.healAcc = 0; } const h = Math.min(got * 0.02, 3 - st.healAcc); if (h > 0) { st.healAcc += h; GS.hp = Math.min(S.maxHp, GS.hp + h); } }
+        if (d.heal) { if (GS.t - st.healT > 1) { st.healT = GS.t; st.healAcc = 0; } const h = Math.min(got * 0.02, (d.healCap || 3) - st.healAcc); if (h > 0) { st.healAcc += h; GS.hp = Math.min(S.maxHp, GS.hp + h); } }
         else { const cap = Math.max(S.shieldMax, S.maxHp * 0.12); GS.shield = Math.min(cap, (GS.shield || 0) + got * d.siphon); }
         xFx({ f: 'tether', x0: o.x, y0: o.y, x1: e.x, y1: e.y, col, life: 0.14 });
-        if (d.drainBurst && st.lashN % 5 === 0) xBlast(e.x, e.y, 40, xRoll(d.dmg, scale) * 1.5, col);
+        if (d.drainBurst && st.lashN % (d.drainN || 5) === 0) xBlast(e.x, e.y, d.drainR || 40, xRoll(d.dmg, scale) * 1.5, col);
       }
       break;
     }
     case 'x_spike': {
-      const pts = d.ring3 ? [0, 1, 2].map((i) => [P.x + Math.cos(i * TAU / 3 + a) * 26, P.y + Math.sin(i * TAU / 3 + a) * 26]) : [[P.x + rnd(-6, 6), P.y + rnd(-6, 6)]];
+      const rn = d.ringN || 3, pts = d.ring3 ? Array.from({ length: rn }, (_, i) => [P.x + Math.cos(i * TAU / rn + a) * (d.ringR || 26), P.y + Math.sin(i * TAU / rn + a) * (d.ringR || 26)]) : [[P.x + rnd(-6, 6), P.y + rnd(-6, 6)]];
       for (const [x, y] of pts) if (walkable(x, y)) xAdd({ k: 'spike', w, d, x, y, life: d.life, uses: d.uses, cd: 0, scale, col });
       break;
     }
-    case 'x_surge': { for (const da of d.swarm2 ? [-0.12, 0.12] : [0]) xAdd({ k: 'charge', w, d, x: o.x, y: o.y, a: a + da, spd, s: 0, range, scale, col, stuck: null, ox: 0, oy: 0, det: -1, amp: 1, life: 14 }); break; }
+    case 'x_surge': { for (const da of d.swarm3 ? [-0.16, 0, 0.16] : d.swarm2 ? [-0.12, 0.12] : [0]) xAdd({ k: 'charge', w, d, x: o.x, y: o.y, a: a + da, spd, s: 0, range, scale, col, stuck: null, ox: 0, oy: 0, det: -1, amp: 1, life: 14 }); break; }
   }
 }
 /* Surge Detonator: every charge of this weapon goes off together (or one after another with Chain Surge) when it reloads */
 function surgeDetonate(w, d) {
-  let i = 0; for (const o of XO) if (!o.dead && o.k === 'charge' && o.w === w && o.det < 0) { o.det = d.chainSurge ? i * 0.08 : 0; o.amp = d.chainSurge ? 1 + 0.15 * i : 1; i++; }
+  let i = 0, last = null; for (const o of XO) if (!o.dead && o.k === 'charge' && o.w === w && o.det < 0) { o.det = d.chainSurge ? i * (d.chainST || 0.08) : 0; o.amp = d.chainSurge ? 1 + (d.chainSK || 0.15) * i : 1; o.big = 0; last = o; i++; }
+  if (d.chainBig && last && i > 1) last.big = 1;
 }
 function xExpire(o) {
   if (o.dead) return; o.dead = true;
-  if (o.k === 'stake' && o.d.overload) for (const p of o.links) { xLine(o.x, o.y, p.x, p.y, 6, (e) => xHit(e, xRoll(o.d.dmg, o.scale) * 2.5)); xFx({ f: 'beam', x0: o.x, y0: o.y, x1: p.x, y1: p.y, wd: 6, col: '#ffffff', life: 0.2 }); }
+  if (o.k === 'stake' && o.d.overload) for (const p of o.links) { xLine(o.x, o.y, p.x, p.y, 6, (e) => { xHit(e, xRoll(o.d.dmg, o.scale) * 2.5); if (o.d.overSlow) applySlow(e, o.d.overSlow, 1.5); }); xFx({ f: 'beam', x0: o.x, y0: o.y, x1: p.x, y1: p.y, wd: 6, col: '#ffffff', life: 0.2 }); }
 }
 function xCurvePos(o) {
   const f = o.s / o.L, ca = Math.cos(o.a), sa = Math.sin(o.a);
@@ -3929,8 +4094,8 @@ function updateExt(dt) {
         o.spin += dt * 14 * spinMulOf(o.w);
         let vx, vy;
         if (o.out) {
-          if (o.s >= o.range) { if (o.hover > 0) { o.hover -= dt; o.ht = (o.ht || 0) - dt; if (o.ht <= 0) { o.ht = 0.2; o.hit.clear(); } vx = 0; vy = 0; }
-            else { o.out = false; o.hit.clear(); if (o.d.splinter) for (let i = 0; i < o.d.splinter; i++) bolt({ x: o.x, y: o.y, a: o.a + i * TAU / o.d.splinter, spd: 420, dmg: xRoll(o.d.dmg, o.scale) * 0.5, range: 110, r: 2.5, col: o.col, pierce: 0, scale: o.scale }); vx = 0; vy = 0; } }
+          if (o.s >= o.range) { if (o.hover > 0) { o.hover -= dt; o.ht = (o.ht || 0) - dt; if (o.ht <= 0) { o.ht = o.d.hoverTick || 0.2; o.hit.clear(); } vx = 0; vy = 0; }
+            else { o.out = false; o.hit.clear(); if (o.d.splinter) for (let i = 0; i < o.d.splinter; i++) bolt({ x: o.x, y: o.y, a: o.a + i * TAU / o.d.splinter, spd: 420, dmg: xRoll(o.d.dmg, o.scale) * 0.5, range: o.d.splR || 110, r: 2.5, col: o.col, pierce: o.d.splP || 0, scale: o.scale }); vx = 0; vy = 0; } }
           else { const sp = o.spd * (0.3 + 0.7 * (1 - o.s / o.range)); vx = Math.cos(o.a) * sp; vy = Math.sin(o.a) * sp; o.s += sp * dt; }
         } else { const dx = P.x - o.x, dy = P.y - o.y, dd = Math.hypot(dx, dy) || 1; if (dd < 18) { o.dead = true; break; } const sp = o.spd * 1.1; vx = dx / dd * sp; vy = dy / dd * sp; }
         o.x += vx * dt; o.y += vy * dt;
@@ -3943,10 +4108,10 @@ function updateExt(dt) {
         if (o.t < o.T) break;
         o.dead = true; const d = o.d, S = GS.stats;
         if (o.acid) { xBlast(o.tx, o.ty, 26, xRoll(d.dmg, o.scale), o.col); xAdd({ k: 'pool', w: o.w, d, x: o.tx, y: o.ty, r: d.pr, life: d.plife, dps: d.pool * o.scale * S.burnMul, tick: 0, col: o.col, chainOk: true }); break; }
-        const r = d.blast * S.blastMul, pts = d.triple ? [0, 1, 2].map((i) => [o.tx + Math.cos(i * TAU / 3) * 30, o.ty + Math.sin(i * TAU / 3) * 30]) : [[o.tx, o.ty]], k = d.triple ? 0.6 : 1;
+        const r = d.blast * S.blastMul, pts = d.triple ? [0, 1, 2].map((i) => [o.tx + Math.cos(i * TAU / 3) * (d.triR || 30), o.ty + Math.sin(i * TAU / 3) * (d.triR || 30)]) : [[o.tx, o.ty]], k = d.triple ? 0.6 : 1;
         for (const [x, y] of pts) xBlast(x, y, r, xRoll(d.dmg, o.scale) * k, o.col);
-        if (d.napalm) addZone(o.tx, o.ty, r * 0.8, 3, xRoll(d.dmg, o.scale) * 0.25 * S.burnMul, d.napSlow || 0, 'rgba(255,150,80,0.16)');
-        if (d.quake) { xCircle(o.tx, o.ty, r, (e) => applySlow(e, 0.5, 1.5)); const tx = o.tx, ty = o.ty, dm = xRoll(d.dmg, o.scale) * 0.4, c = o.col; setTimeoutGame(() => xBlast(tx, ty, r * 1.35, dm, c), 0.4); }
+        if (d.napalm) addZone(o.tx, o.ty, r * 0.8 * (d.napR || 1), d.napT || 3, xRoll(d.dmg, o.scale) * 0.25 * S.burnMul, d.napSlow || 0, 'rgba(255,150,80,0.16)');
+        if (d.quake) { xCircle(o.tx, o.ty, r, (e) => applySlow(e, 0.5, d.quakeT || 1.5)); const tx = o.tx, ty = o.ty, dm = xRoll(d.dmg, o.scale) * 0.4, c = o.col; setTimeoutGame(() => xBlast(tx, ty, r * 1.35 * (d.quakeK || 1), dm, c), 0.4); }
         sfx('boom');
         break;
       }
@@ -3954,21 +4119,21 @@ function updateExt(dt) {
         if (o.t >= o.life) { xExpire(o); break; }
         o.links = o.links.filter((p) => !p.dead);
         o.tick -= dt; if (o.tick > 0) break; o.tick = 0.25;
-        for (const p of o.links) xLine(o.x, o.y, p.x, p.y, 5, (e) => { xHit(e, xRoll(o.d.dmg, o.scale)); if (o.d.net) applySlow(e, 0.4, 0.5); });
+        for (const p of o.links) xLine(o.x, o.y, p.x, p.y, 5, (e) => { xHit(e, xRoll(o.d.dmg, o.scale)); if (o.d.net) applySlow(e, o.d.netA || 0.4, 0.5); });
         break;
       }
-      case 'line': { if (o.t >= o.life) { o.dead = true; break; } o.tick -= dt; if (o.tick > 0) break; o.tick = 0.25; xLine(o.x0, o.y0, o.x1, o.y1, 6, (e) => xHit(e, o.dmg, { dot: true })); break; }
+      case 'line': { if (o.t >= o.life) { o.dead = true; break; } o.tick -= dt; if (o.tick > 0) break; o.tick = 0.25; xLine(o.x0, o.y0, o.x1, o.y1, o.wd || 6, (e) => xHit(e, o.dmg, { dot: true })); break; }
       case 'scythe': case 'mirror': {
         const [px, py] = xCurvePos(o); o.s += o.spd * dt; if (o.s >= o.L) { o.dead = true; break; }
         const [nx, ny] = xCurvePos(o); o.x = nx; o.y = ny; const src = { vx: nx - px || 1e-3, vy: ny - py };
         xCircle(o.x, o.y, o.r, (e) => {
           if (o.dead || o.hit.has(e)) return; o.hit.add(e);
           let dm = xRoll(o.d.dmg, o.scale);
-          if (o.k === 'mirror' && Math.abs(o.s - o.F) < 22) dm *= 2;   // crossing point: double
-          xHit(e, dm, src); if (o.d.bleed) applyBurn(e, 2, dm * 0.35);
+          if (o.k === 'mirror' && Math.abs(o.s - o.F) < 22) dm *= o.d.crossK || 2;   // crossing point: double
+          xHit(e, dm, src); if (o.d.bleed) applyBurn(e, o.d.bleedT || 2, dm * 0.35);
           if (o.k === 'mirror') { if (o.pierce > 0) o.pierce--; else o.dead = true; }
         });
-        if (o.k === 'mirror' && o.d.focalBurst && !o.burstDone && o.s >= o.F && o.side === 1) { o.burstDone = true; xBlast(o.x, o.y, 36, xRoll(o.d.dmg, o.scale) * 1.2, o.col); }
+        if (o.k === 'mirror' && o.d.focalBurst && !o.burstDone && o.s >= o.F && o.side === 1) { o.burstDone = true; const fr = 36 * (o.d.focalR || 1); xBlast(o.x, o.y, fr, xRoll(o.d.dmg, o.scale) * 1.2, o.col); if (o.d.focalSlow) xCircle(o.x, o.y, fr, (e) => applySlow(e, o.d.focalSlow, 1)); }
         if (o.k === 'scythe') xMinesCircle(o.x, o.y, o.r);
         break;
       }
@@ -3976,7 +4141,7 @@ function updateExt(dt) {
         if (o.t >= o.life) { o.dead = true; break; }
         o.tick -= dt; if (o.tick > 0) break; o.tick = 0.25;
         xCircle(o.x, o.y, o.r, (e) => { e.acidT = GS.t + 0.4; xHit(e, o.dps * 0.25, { dot: true }); if (o.d.sticky) applySlow(e, o.d.stickyA || 0.35, 0.5);
-          if (e.dead && o.d.chain && o.chainOk) { let n = 0; for (const q of XO) if (!q.dead && q.k === 'pool' && q.w === o.w) n++; if (n < 6) xAdd({ k: 'pool', w: o.w, d: o.d, x: e.x, y: e.y, r: o.r * 0.6, life: 2, dps: o.dps, tick: 0.25, col: o.col, chainOk: false }); } });
+          if (e.dead && o.d.chain && o.chainOk) { let n = 0; for (const q of XO) if (!q.dead && q.k === 'pool' && q.w === o.w) n++; if (n < (o.d.chainMax || 6)) xAdd({ k: 'pool', w: o.w, d: o.d, x: e.x, y: e.y, r: o.r * (o.d.chainR || 0.6), life: 2, dps: o.dps, tick: 0.25, col: o.col, chainOk: false }); } });
         break;
       }
       case 'lance': {
@@ -3991,10 +4156,10 @@ function updateExt(dt) {
           if (o.stuck) { if (o.stuck.dead) { o.stuck = null; o.fixed = true; } else { o.x = o.stuck.x + o.ox; o.y = o.stuck.y + o.oy; } }
           if (o.t >= o.life) { o.dead = true; break; }
           o.pt -= dt; if (o.pt <= 0) { o.pt = d.every;
-            xCircle(o.x, o.y, d.pr, (e) => { xHit(e, xRoll(d.pulse, o.scale)); if (d.cryo) applySlow(e, 0.4, 0.6); });
+            xCircle(o.x, o.y, d.pr, (e) => { xHit(e, xRoll(d.pulse, o.scale)); if (d.cryo) applySlow(e, d.cryoA || 0.4, 0.6); });
             xMinesCircle(o.x, o.y, d.pr);
             xFx({ f: 'ring', x: o.x, y: o.y, r: d.pr, col: o.col, life: 0.25 });
-            if (d.chainZap) { let best = null, bd = 1e9; xCircle(o.x, o.y, 110, (e) => { const dd = Math.hypot(e.x - o.x, e.y - o.y); if (dd > d.pr + e.r && dd < bd) { bd = dd; best = e; } }); if (best) { xHit(best, xRoll(d.pulse, o.scale) * 0.6); FX.push({ type: 'zap', pts: [[o.x, o.y], [best.x, best.y]], col: o.col, t: 0, life: 0.16 }); } }
+            if (d.chainZap) { const zr = d.zapR || 110, cand = []; xCircle(o.x, o.y, zr, (e) => { const dd = Math.hypot(e.x - o.x, e.y - o.y); if (dd > d.pr + e.r) cand.push([dd, e]); }); cand.sort((p, q) => p[0] - q[0]); for (const [, best] of cand.slice(0, d.zapN || 1)) { xHit(best, xRoll(d.pulse, o.scale) * 0.6); FX.push({ type: 'zap', pts: [[o.x, o.y], [best.x, best.y]], col: o.col, t: 0, life: 0.16 }); } }
           }
         }
         break;
@@ -4010,32 +4175,36 @@ function updateExt(dt) {
           const nS = Math.max(1, Math.min(12, Math.ceil(Math.abs(span) * d.armLen / 10)));
           const seen = new Set();
           for (let q = nS - 1; q >= 0; q--) { const back = span * q / nS;
-            for (let i = 0; i < d.arms; i++) { const aa = o.rot - back + i * TAU / d.arms, x1 = o.x + Math.cos(aa) * d.armLen, y1 = o.y + Math.sin(aa) * d.armLen; xLine(o.x, o.y, x1, y1, 4, (e) => { if (seen.has(e)) return; seen.add(e); xHit(e, xRoll(d.dmg, o.scale) * (d.armK || 1)); }); xMinesLine(o.x, o.y, x1, y1, 4); } }
+            for (let i = 0; i < d.arms; i++) { const aa = o.rot - back + i * TAU / d.arms, x1 = o.x + Math.cos(aa) * d.armLen, y1 = o.y + Math.sin(aa) * d.armLen; xLine(o.x, o.y, x1, y1, 4, (e) => { if (seen.has(e)) return; seen.add(e); xHit(e, xRoll(d.dmg, o.scale) * (d.armK || 1)); }); xMinesLine(o.x, o.y, x1, y1, 4); }
+            if (d.counterSpin) { const seen2 = new Set(); for (let i = 0; i < d.arms; i++) { const aa = -(o.rot - back) * 1.1 + i * TAU / d.arms + 0.4, x1 = o.x + Math.cos(aa) * d.armLen * 0.8, y1 = o.y + Math.sin(aa) * d.armLen * 0.8; xLine(o.x, o.y, x1, y1, 4, (e) => { if (seen2.has(e)) return; seen2.add(e); xHit(e, xRoll(d.dmg, o.scale) * (d.armK || 1) * 0.8); }); } } }
+          if (d.prismFlash && GS.t - (o.flT || -9) > 1.5) { o.flT = GS.t; o.flash = GS.t; for (let i = 0; i < d.arms; i++) { const aa = o.rot + i * TAU / d.arms, x1 = o.x + Math.cos(aa) * d.armLen * 2, y1 = o.y + Math.sin(aa) * d.armLen * 2; xLine(o.x, o.y, x1, y1, 5, (e) => xHit(e, xRoll(d.dmg, o.scale) * (d.armK || 1) * 2)); xFx({ f: 'beam', x0: o.x, y0: o.y, x1, y1, wd: 3, col: o.col, life: 0.18 }); } }
+          if (d.anchorPulse && o.t >= o.move && GS.t - (o.apT || -9) > 0.5) { o.apT = GS.t; xCircle(o.x, o.y, 70, (e) => xHit(e, xRoll(d.dmg, o.scale) * 1.5)); xFx({ f: 'ring', x: o.x, y: o.y, r: 70, col: o.col, life: 0.25 }); }
           break; }
       }
       case 'rift': {
         const d = o.d;
-        if (o.n < o.snaps && o.t >= o.delay + o.n * 0.5) { const k = o.n ? 0.6 : 1; o.n++; xLine(o.x0, o.y0, o.x1, o.y1, 8, (e) => xHit(e, xRoll(d.dmg, o.scale) * k)); xMinesLine(o.x0, o.y0, o.x1, o.y1, 8); xFx({ f: 'beam', x0: o.x0, y0: o.y0, x1: o.x1, y1: o.y1, wd: 7, col: '#ffffff', life: 0.18 }); o.snapT = o.t; }
-        if (d.scar && o.n >= o.snaps) { o.tick -= dt; if (o.tick <= 0) { o.tick = 0.25; xLine(o.x0, o.y0, o.x1, o.y1, 8, (e) => applySlow(e, 0.45, 0.5)); } }
+        if (o.n < o.snaps && o.t >= o.delay + o.n * 0.5) { const k = o.n ? d.echoK || 0.6 : 1; o.n++; xLine(o.x0, o.y0, o.x1, o.y1, 8, (e) => xHit(e, xRoll(d.dmg, o.scale) * k)); xMinesLine(o.x0, o.y0, o.x1, o.y1, 8); xFx({ f: 'beam', x0: o.x0, y0: o.y0, x1: o.x1, y1: o.y1, wd: 7, col: '#ffffff', life: 0.18 }); o.snapT = o.t; }
+        if (d.scar && o.n >= o.snaps) { o.tick -= dt; if (o.tick <= 0) { o.tick = 0.25; xLine(o.x0, o.y0, o.x1, o.y1, 8, (e) => { applySlow(e, d.scarA || 0.45, 0.5); if (d.scarDps) xHit(e, xRoll(d.dmg, o.scale) * 0.06, { dot: true }); }); } }
         if (o.t >= o.life) o.dead = true;
         break;
       }
       case 'pmine': {
         const d = o.d; if (o.t >= o.life) { o.dead = true; break; }
         let boom = o.boom >= 0 && (o.boom -= dt) <= 0;
-        if (!boom && o.t >= o.arm && o.boom < 0) { let near = false; xCircle(o.x, o.y, 22, () => { near = true; }); if (near) boom = true; }
+        if (!boom && o.t >= o.arm && o.boom < 0) { let near = false; xCircle(o.x, o.y, d.trigR || 22, () => { near = true; }); if (near) boom = true; }
         if (boom) {
-          o.dead = true; const r = d.blast * GS.stats.blastMul * (d.heavy ? 2 : 1), dm = xRoll(d.dmg, o.scale) * (d.heavy ? 3 : 1) * o.amp;
-          xBlast(o.x, o.y, r, dm, o.col); if (d.frost) xCircle(o.x, o.y, r, (e) => applyFreeze(e, 0.8));
-          if (d.chain) for (const q of XO) if (!q.dead && q.k === 'pmine' && q.w === o.w && q.boom < 0 && q.t >= q.arm && Math.hypot(q.x - o.x, q.y - o.y) < 80) { q.boom = 0.08; q.amp = o.amp * 1.2; }
+          o.dead = true; const r = d.blast * GS.stats.blastMul * (d.heavy ? d.heavyR || 2 : 1) * (o.mega ? 1.5 : 1), dm = xRoll(d.dmg, o.scale) * (d.heavy ? 3 : 1) * o.amp * (o.mega ? 2 : 1) * (o.mini ? 0.35 : 1);
+          xBlast(o.x, o.y, o.mini ? r * 0.4 : r, dm, o.col); if (d.frost) xCircle(o.x, o.y, r, (e) => applyFreeze(e, d.frostT || 0.8));
+          if (d.heavySplit && !o.mini) for (let i = 0; i < 3; i++) { const aa = i * TAU / 3 + Math.random(); xAdd({ k: 'pmine', w: o.w, d, x0: o.x, y0: o.y, x: o.x + Math.cos(aa) * r * 0.8, y: o.y + Math.sin(aa) * r * 0.8, fly: 0.3, arm: 0.35, life: 6, scale: o.scale, col: o.col, amp: 1, boom: -1, mini: true }); }
+          if (d.chain) for (const q of XO) if (!q.dead && q.k === 'pmine' && q.w === o.w && q.boom < 0 && q.t >= q.arm && Math.hypot(q.x - o.x, q.y - o.y) < (d.chainD || 80)) { q.boom = 0.08; q.amp = o.amp * (d.chainK || 1.2); }
           sfx('boom');
         }
         break;
       }
       case 'halo': {
         const life = o.life; if (o.t >= life) {
-          o.dead = true; const R = o.d.bloom ? o.R0 * 1.7 : 30; xCircle(o.x, o.y, R, (e) => xHit(e, xRoll(o.d.burst, o.scale) * (o.R0 < o.d.R0 ? 0.6 : 1))); xMinesCircle(o.x, o.y, R); xFx({ f: 'ring', x: o.x, y: o.y, r: R, col: o.col, life: 0.3, soft: 1 }); // one thin, soft collapse ring, no blast glow
-          if (o.echo) xAdd({ k: 'halo', w: o.w, d: o.d, x: o.x, y: o.y, a: o.a, spd: o.spd, R0: o.R0 * 0.6, life: life * 0.6, echo: false, scale: o.scale, col: o.col, hit: new Map(), r: o.R0 * 0.6 });
+          o.dead = true; const R = o.d.bloom ? o.R0 * 1.7 : 30; xCircle(o.x, o.y, R, (e) => xHit(e, xRoll(o.d.burst, o.scale) * (o.R0 < o.d.R0 * 0.99 ? 0.6 : 1))); xMinesCircle(o.x, o.y, R); xFx({ f: 'ring', x: o.x, y: o.y, r: R, col: o.col, life: 0.3, soft: 1 }); // one thin, soft collapse ring, no blast glow
+          if (o.echo) xAdd({ k: 'halo', w: o.w, d: o.d, x: o.x, y: o.y, a: o.a, spd: o.spd, R0: o.R0 * (o.d.echoHK || 0.6), life: life * (o.d.echoHL || 0.6), echo: !!(o.d.echo2 && !o.gen), gen: (o.gen || 0) + 1, scale: o.scale, col: o.col, hit: new Map(), r: o.R0 * 0.6 });
           break; }
         o.x += Math.cos(o.a) * o.spd * dt; o.y += Math.sin(o.a) * o.spd * dt;
         const f = o.t / life; o.r = o.d.bloom ? o.R0 * 1.7 * f : o.R0 * (1 - f);
@@ -4043,7 +4212,9 @@ function updateExt(dt) {
         break;
       }
       case 'flare': {
-        const d = o.d; if (o.t >= o.life) { o.dead = true; if (d.nova && xSparkRoom(o.w, 8)) for (let i = 0; i < 7; i++) xSpark(o, i * TAU / 7, 2); break; }
+        const d = o.d; if (o.t >= o.life) { o.dead = true; if (d.nova && xSparkRoom(o.w, 8)) { const nn = d.novaN || 7; for (let i = 0; i < nn; i++) xSpark(o, i * TAU / nn, 2, d.novaR); } break; }
+        if (d.novaMid && !o.mid && o.t >= o.life * 0.5) { o.mid = true; if (xSparkRoom(o.w, 6)) { const nn = d.novaN || 7; for (let i = 0; i < nn; i++) xSpark(o, i * TAU / nn + 0.3, 1.4, d.novaR); } }
+        if (d.emberTrail) { o.et = (o.et || 0) - dt; if (o.et <= 0) { o.et = 0.45; addZone(o.x, o.y, 26, 1.6, xRoll(d.dmg, o.scale) * 0.8 * GS.stats.burnMul, 0, 'rgba(255,150,80,0.14)'); } }
         o.x += Math.cos(o.a) * o.spd * dt; o.y += Math.sin(o.a) * o.spd * dt;
         o.em -= dt; if (o.em <= 0) { o.em = d.every; o.rot += Math.PI / 4; if (xSparkRoom(o.w, 4)) for (let i = 0; i < 4; i++) xSpark(o, o.rot + i * TAU / 4, 3); }
         break;
@@ -4051,13 +4222,13 @@ function updateExt(dt) {
       case 'spike': {
         const d = o.d; if (o.t >= o.life || o.uses <= 0) { o.dead = true; break; }
         o.cd -= dt; if (o.cd > 0) break;
-        let hit = false; xCircle(o.x, o.y, 14, (e) => { if (hit) return; hit = true; const dm = xRoll(d.dmg, o.scale); xHit(e, dm); if (d.venom) applyBurn(e, 3, dm * 0.3); });
-        if (hit) { o.uses--; o.cd = 0.3; xFx({ f: 'ring', x: o.x, y: o.y, r: 16, col: o.col, life: 0.2 }); }
+        let hit = false; xCircle(o.x, o.y, 14, (e) => { if (hit) return; hit = true; const dm = xRoll(d.dmg, o.scale); xHit(e, dm); if (d.venom) applyBurn(e, d.venomT || 3, dm * 0.3); });
+        if (hit) { o.uses--; o.cd = 0.3; if (d.spikeRing) { xCircle(o.x, o.y, 34, (e) => xHit(e, xRoll(d.dmg, o.scale) * 0.5)); xFx({ f: 'ring', x: o.x, y: o.y, r: 34, col: o.col, life: 0.22 }); } xFx({ f: 'ring', x: o.x, y: o.y, r: 16, col: o.col, life: 0.2 }); }
         break;
       }
       case 'charge': {
         const d = o.d;
-        if (o.det >= 0) { o.det -= dt; if (o.det <= 0) { o.dead = true; xBlast(o.x, o.y, d.blast * GS.stats.blastMul * (d.blastK || 1), xRoll(d.blastDmg, o.scale) * o.amp, o.col); sfx('boom'); } break; }
+        if (o.det >= 0) { o.det -= dt; if (o.det <= 0) { o.dead = true; const br = d.blast * GS.stats.blastMul * (d.blastK || 1) * (o.big ? 1.7 : 1); xBlast(o.x, o.y, br, xRoll(d.blastDmg, o.scale) * o.amp * (o.big ? 1.5 : 1), o.col); if (d.bangField) addZone(o.x, o.y, br * 0.7, 2, xRoll(d.blastDmg, o.scale) * 0.25 * GS.stats.burnMul, 0, 'rgba(255,150,80,0.14)'); sfx('boom'); } break; }
         if (o.t > o.life) { o.dead = true; break; }
         if (o.stuck) { if (o.stuck.dead) o.stuck = null; else { o.x = o.stuck.x + o.ox; o.y = o.stuck.y + o.oy; } break; }
         if (o.s >= o.range) break;   // hovering at full reach
@@ -4075,7 +4246,7 @@ function updateExt(dt) {
 /* Flare Star sparks: few and strong (each carries 2-3x the old spark damage), hard-capped per weapon so late waves stay light */
 const FLARE_SPARK_CAP = 24;
 function xSparkRoom(w, n) { let c = 0; for (const b of BUL) if (b.xfw === w && !b.dead) c++; return c + n <= FLARE_SPARK_CAP; }
-function xSpark(o, ang, mul) { const d = o.d; bolt({ xfw: o.w, x: o.x, y: o.y, a: ang, spd: 300, dmg: xRoll(d.dmg, o.scale) * (mul || 1), range: d.sparkR, r: 2.5, col: o.col, pierce: 0, scale: o.scale, burn: d.ember ? 1.5 : 0, burnDps: d.ember ? d.dmg * o.scale * 0.6 : 0 }); }
+function xSpark(o, ang, mul, rk) { const d = o.d; bolt({ xfw: o.w, x: o.x, y: o.y, a: ang, spd: 300, dmg: xRoll(d.dmg, o.scale) * (mul || 1), range: d.sparkR * (rk || 1), r: 2.5, col: o.col, pierce: 0, scale: o.scale, burn: d.ember ? d.emberT || 1.5 : 0, burnDps: d.ember ? d.dmg * o.scale * 0.6 : 0 }); }
 function xWaveEnd() { XO.length = 0; }
 function xReset() { XO.length = 0; }
 
