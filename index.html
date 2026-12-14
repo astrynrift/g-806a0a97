@@ -2458,7 +2458,7 @@ Object.assign(V72_TIERS, {
 const V72_CLASSIC = ['blaster', 'spread', 'rapid', 'sniper', 'rocket', 'wave', 'flame', 'pellet', 'frost', 'arc'];
 for (const id in V72_TIERS) {
   const base = (CRAFTS[id] || {}).from, ride = !V72_CLASSIC.includes(base);
-  CRAFT_TIERS[id] = ride ? V72_TIERS[id].map(([t, fn, why]) => [t, (d) => { fn(d); _dmx(1.08)(d); }, why]) : V72_TIERS[id];
+  CRAFT_TIERS[id] = ride ? V72_TIERS[id].map(([t, fn, why]) => [t + ', +8% damage', (d) => { fn(d); _dmx(1.08)(d); }, why]) : V72_TIERS[id];
 }
 
 /* ---------- walk grid, flow field to the player, spatial hash ---------- */
