@@ -1906,7 +1906,6 @@ Object.assign(WEAPONS, {
   needlewhip: { name: 'Needle Whip', icon: 'xwhip', price: 200, desc: 'A snappy lash along your aim; the very tip always crits', type: 'x_whip', dmg: 9, rate: 1.5, mag: 15, reload: 1.6, range: RANGE.shortmed, col: '#ffd36e', crafts: ['twinlash', 'barbedwhip', 'snapcrack'] },
   pulselance: { name: 'Pulse Lance', icon: 'xlance', price: 270, desc: 'A spear that sticks into the first enemy or wall, then pulses shockwaves for 2 s', type: 'x_lance', dmg: 12, pulse: 8, rate: 0.7, mag: 6, reload: 2, range: RANGE.medlong, spd: 640, pr: 42, every: 0.4, stick: 2, col: '#7fe3ff', crafts: ['longburn', 'chainpulse', 'cryolance'] },
   crossprism: { name: 'Crossfire Prism', icon: 'xprism', price: 300, desc: 'A slow crystal drifts ahead, spinning four beams in a glowing +', type: 'x_prism', dmg: 4, rate: 0.5, mag: 5, reload: 2.2, range: RANGE.long, spd: 110, arms: 4, armLen: 62, spinR: 2.4, col: '#c9f2ff', crafts: ['starprism', 'anchorprism', 'longarms'] },
-  riftslash: { name: 'Rift Slash', icon: 'xrift', price: 290, desc: 'Throws a thin blade of light; where it lands a rift tears open, cuts everything along it and snaps shut', type: 'x_rift', dmg: 21, bladeK: 0.4, tearLen: 110, spd: 600, rate: 0.7, mag: 6, reload: 2, range: RANGE.long, col: '#d79bff', crafts: ['crossrift', 'echorift', 'riftscar'] },
   mirrorshot: { name: 'Mirror Shot', icon: 'xmirror', price: 210, desc: 'Two bolts split outward and meet again ahead; double damage where they cross', type: 'x_mirror', dmg: 9, rate: 1.2, mag: 12, reload: 1.6, range: RANGE.medlong, spd: 560, amp: 34, col: '#a6ffef', crafts: ['triplemirror', 'focalburst', 'longfocus'] },
   scattermines: { name: 'Scatter Mines', icon: 'xmines', price: 230, desc: 'Lobs 3 small mines ahead that arm fast and blast enemies who step near', type: 'x_pmine', dmg: 18, rate: 0.6, mag: 6, reload: 2.2, range: RANGE.med, n: 3, blast: 46, lob: true, col: '#ffcf6b', crafts: ['chainmines', 'frostmines', 'heavymine'] },
   haloring: { name: 'Halo Ring', icon: 'xhalo', price: 220, desc: 'A hollow ring flies out and shrinks to a point, bursting as it collapses', type: 'x_halo', dmg: 8, burst: 20, rate: 0.5, mag: 8, reload: 2, range: RANGE.medlong, spd: 162, R0: 42, col: '#fff0a8', crafts: ['twinhalo', 'bloomhalo', 'echohalo'] },
@@ -1952,9 +1951,6 @@ Object.assign(CRAFTS, {
   starprism: { from: 'crossprism', name: 'Star Prism', price: 500, desc: 'Six beams in a star, 75% each', arms: 6, armK: 0.75 },
   anchorprism: { from: 'crossprism', name: 'Anchor Prism', price: 470, desc: 'Stops at full reach and keeps spinning for 2 s more', anchor: 2 },
   longarms: { from: 'crossprism', name: 'Long Arms', price: 480, desc: 'Beams are 60% longer and spin slower', armLen: 99, spinR: 1.5 },
-  crossrift: { from: 'riftslash', name: 'Cross Rift', price: 500, desc: 'The tear opens as an X: two slashes crossing, 90% each', cross: true },
-  echorift: { from: 'riftslash', name: 'Echo Rift', price: 480, desc: 'The tear snaps a second time 0.36 s later for 60%', echo: true },
-  riftscar: { from: 'riftslash', name: 'Rift Scar', price: 460, desc: 'After it snaps, a faint scar slows enemies on it for 2 s', scar: true },
   triplemirror: { from: 'mirrorshot', name: 'Triple Mirror', price: 430, desc: 'A third bolt flies straight down the middle to the focus', tripleM: true },
   focalburst: { from: 'mirrorshot', name: 'Focal Burst', price: 460, desc: 'A small blast goes off where the bolts cross', focalBurst: true },
   longfocus: { from: 'mirrorshot', name: 'Long Focus', price: 440, desc: 'The focus sits 50% farther out and the bolts pierce 2 enemies', longFocus: true },
@@ -2033,7 +2029,7 @@ const TIER_SIG = {
   frost: ['slowT', 1.4, 'Chill lasts 40% longer'], arc: ['jumpR', 1.25, 'Arc jumps 25% farther'], focusbeam: ['bw', 1.25, 'The beam is 25% thicker'], returndisc: ['spd', 1.2, 'Discs fly 20% faster'],
   slashblade: ['arc', 1.15, 'Slash arc 15% wider'], lobmortar: ['blast', 1.25, 'Blast radius +25%'], tripwire: ['life', 1.4, 'Wires last 40% longer'], orbitalring: ['range', 1.2, 'Reach +20%'],
   chargerail: ['len', 1.2, 'The rail reaches 20% farther'], twinscythe: ['spd', 1.2, 'Scythes fly 20% faster'], acidlob: ['plife', 1.4, 'Acid pools last 40% longer'], needlewhip: ['range', 1.2, 'The whip reaches 20% farther'],
-  pulselance: ['pr', 1.25, 'Pulses are 25% wider'], crossprism: ['armLen', 1.2, 'Prism arms 20% longer'], riftslash: ['range', 1.2, 'Blades fly 20% farther'], mirrorshot: ['spd', 1.2, 'Shots fly 20% faster'],
+  pulselance: ['pr', 1.25, 'Pulses are 25% wider'], crossprism: ['armLen', 1.2, 'Prism arms 20% longer'], mirrorshot: ['spd', 1.2, 'Shots fly 20% faster'],
   scattermines: ['blast', 1.25, 'Mine blasts +25% radius'], haloring: ['range', 1.2, 'Halos reach 20% farther'], flarestar: ['sparkR', 1.25, 'Sparks reach 25% farther'], siphonlash: ['siphon', 1.3, 'Siphons 30% more'],
   spikedrop: ['life', 1.4, 'Spikes last 40% longer'], surgedet: ['blast', 1.25, 'Blast radius +25%'], drone: ['range', 1.2, 'Targets from 20% farther away'],
 };
@@ -2230,7 +2226,6 @@ function procFx(pr, x, y, a, d, w, e) {
     case 'blastRing': for (let i = 0; i < (pr.n || 6); i++) { const aa = a + i / (pr.n || 6) * TAU, px = P.x + Math.cos(aa) * (pr.dist || 90), py = P.y + Math.sin(aa) * (pr.dist || 90); pArea(px, py, r, (o) => { pHit(o, pw); stat(o); }); pFx({ type: 'blast', x: px, y: py, r, col, life: 0.3 }); } break;
     case 'lineblasts': for (let i = 1; i <= 3; i++) { const px = P.x + Math.cos(a) * (pr.len || 150) * i / 3, py = P.y + Math.sin(a) * (pr.len || 150) * i / 3; pArea(px, py, r, (o) => { pHit(o, pw); stat(o); }); pFx({ type: 'blast', x: px, y: py, r, col, life: 0.28 }); } break;
     case 'poolFlash': for (const q of XO) if (!q.dead && q.k === 'pool' && q.w === w) { xCircle(q.x, q.y, q.r, (o) => pHit(o, q.dps * (pr.mul || 3) * 0.25)); xFx({ f: 'ring', x: q.x, y: q.y, r: q.r, col, life: 0.3 }); } break;
-    case 'resnap': for (const q of XO) if (!q.dead && q.k === 'rift' && q.w === w && q.n >= q.snapT.length && q.t >= q.end) xRiftResnap(q, pw); break;
     case 'expire': for (const q of XO) if (!q.dead && q.k === 'stake' && q.w === w) xExpire(q); break;
     case 'detonate': for (const q of XO) if (!q.dead && q.k === 'charge' && q.w === w && q.stuck && q.det < 0) { q.det = 0; q.amp = pr.mul || 1; } break;
     // spawn more of the weapon's own live objects
@@ -2243,7 +2238,6 @@ function procFx(pr, x, y, a, d, w, e) {
           case 'mine': xAdd({ k: 'pmine', w, d: dd, x0: x, y0: y, x: sx2, y: sy2, fly: 0.3, arm: 0.5, life: 8, scale: sc, col, amp: 1, boom: -1 }); break;
           case 'halo': xAdd({ k: 'halo', w, d: dd, x: sx2, y: sy2, a: aa, spd: dd.spd, R0: dd.R0 * (pr.rk || 1), life: dd.range / dd.spd * (pr.lk || 1), echo: false, scale: sc, col, hit: new Map(), r: dd.R0 }); break;
           case 'flare': xAdd({ k: 'flare', w, d: dd, x: sx2, y: sy2, a: aa, spd: dd.spd, life: dd.range / dd.spd * (pr.lk || 1), em: 0, rot: 0, scale: sc, col }); break;
-          case 'rift': xRiftOpen(w, dd, sx2, sy2, aa, sc, col, { plain: true, len: pr.len || 90, k: 0.8 }); break;
           case 'lance': xAdd({ k: 'lance', w, d: dd, x: P.x, y: P.y, a: aa, spd: dd.spd, s: 0, range: dd.range, scale: sc, col, stuck: null, ox: 0, oy: 0, pt: 0, life: 99 }); break;
           case 'prism': xAdd({ k: 'prism', w, d: dd, x: sx2, y: sy2, a: aa, spd: 0, life: 3, move: 0, rot: aa, tick: 0, scale: sc, col }); break;
           case 'scythe': for (const side of [-1, 1]) xAdd({ k: 'scythe', w, d: dd, x0: P.x, y0: P.y, a: aa, side, amp: dd.amp, L: dd.range * (dd.reapK || 1), s: 0, spd: dd.spd, scale: sc, col, hit: new Set(), x: P.x, y: P.y, curve: 'reap', r: 11, pierce: 999 }); break;
@@ -2524,9 +2518,6 @@ Object.assign(V72_TIERS, {
   starprism: [['Beams chill 15%', CHILL(0.15, 0.5), 'Control'], ['Arms 20% longer', tS('armLen', 1.2), 'More area'], ['Anchor: stops at full reach and spins 2 s more', tF({ anchor: 2 }), 'Standout: a spinning star that holds ground'], ['Beams shred toughness', SHRED(1), 'Opens armour'], ['Eight beams', tF({ arms: 8, armK: 0.7 }), 'Standout: full star']],
   anchorprism: [['Anchors 1 s longer', (d) => { d.anchor += 1; }, 'Holds ground longer'], ['Beams chill 25%', CHILL(0.25, 0.5), 'Pins enemies in the spin'], ['Star: six beams', tF({ arms: 6, armK: 0.8 }), 'Standout: more beams spinning'], ['Beams shred toughness', SHRED(1), 'Opens armour'], ['Long Arms: beams 60% longer', tF({ armLen: 99 }), 'Standout: huge spinning area']],
   longarms: [['Arms burn for 1.5 s', BURN(1.5, 0.4), 'Damage keeps going'], ['Arms chill 20%', CHILL(0.2, 0.5), 'Control'], ['Star: six arms', tF({ arms: 6, armK: 0.8 }), 'Standout: more arms'], ['Arms shred toughness', SHRED(1), 'Opens armour'], ['Anchor: stops at full reach and spins 2 s more', tF({ anchor: 2 }), 'Standout: holds ground']],
-  crossrift: [['Snap chills 30% for 1 s', CHILL(0.3, 1), 'Control'], ['Snap shreds toughness for 2 s', SHRED(2), 'Opens armour'], ['Echo: tears snap again 0.5 s later for 60%', tF({ echo: true }), 'Standout: two snaps per X'], ['Kills throw a spark', tH({ kZap: [2, 0.15] }), 'Clears clumps'], ['Scar: the X slows enemies on it for 2 s', tF({ scar: true }), 'Standout: lingering control']],
-  echorift: [['Snaps chill 30%', CHILL(0.3, 1), 'Control'], ['First snap shreds, so the echo hits harder', SHRED(1.5), 'Combo with itself and others'], ['Cross: two tears in an X', tF({ cross: true }), 'Standout: double tears'], ['Snaps expose for 1.5 s', tH({ expose: 1.5 }), 'Team debuff'], ['Scar: slows enemies on it for 2 s', tF({ scar: true }), 'Standout: lingering control']],
-  riftscar: [['Scar shreds toughness', SHRED(1), 'Opens armour on the line'], ['Snap hits chilled enemies +25%', tH({ vsSlow: 0.25 }), 'Combo with its scar'], ['Echo: snaps again 0.5 s later', tF({ echo: true }), 'Standout: a second snap on the slowed line'], ['Kills spark', tH({ kZap: [2, 0.15] }), 'Clears clumps'], ['Cross: two tears in an X', tF({ cross: true }), 'Standout: two scars']],
   triplemirror: [['Bolts chill 15%', CHILL(0.15, 1), 'Control'], ['Bolts shred toughness', SHRED(1.5), 'Opens armour'], ['Focal Burst: a blast where the bolts cross', tF({ focalBurst: true }), 'Standout: area at the focus'], ['Kills refund 1 round', tH({ kAmmo: 1 }), 'Fewer reloads'], ['Long Focus: focus 50% farther, bolts pierce 2', tF({ longFocus: true }), 'Standout: long piercing crossfire']],
   focalburst: [['Bursts chill 30%', CHILL(0.3, 1), 'Control at the focus'], ['Bolts shred toughness', SHRED(1.5), 'Opens armour'], ['Triple: a third bolt down the middle', tF({ tripleM: true }), 'Standout: more hits at the focus'], ['Burst kills set off another blast', tH({ kBurst: [40, 0.2] }), 'Chain reactions'], ['Long Focus: focus 50% farther, bolts pierce 2', tF({ longFocus: true }), 'Standout: reach']],
   longfocus: [['Bolts shred toughness', SHRED(1.5), 'Opens armour'], ['Far hits (past 140) +30%', tH({ vsFar: [140, 0.3] }), 'Rewards the long focus'], ['Triple: a third bolt down the middle', tF({ tripleM: true }), 'Standout: more hits'], ['Bolts chill 20%', CHILL(0.2, 1), 'Control'], ['Focal Burst: a blast where the bolts cross', tF({ focalBurst: true }), 'Standout: area at the focus']],
@@ -2601,9 +2592,6 @@ const V73_TIERS = {
   starprism: [['Arms 20% longer', tS('armLen', 1.2), 'More area'], ['Spins 30% faster', tS('spinR', 1.3), 'More sweeps per second'], ['Flash: every 1.5 s each prism flashes rays twice as long', tF({ prismFlash: true }), 'Standout: hits far around the star'], ['Beams burn 1.5 s', BURN(1.5, 0.4), 'Damage keeps going'], ['Eight beams', tF({ arms: 8, armK: 0.7 }), 'Standout: a full star']],
   anchorprism: [['Anchors 1 s longer', (d) => { d.anchor += 1; }, 'Holds ground longer'], ['Beams chill 25%', CHILL(0.25, 0.5), 'Pins enemies in the spin'], ['Pulse Anchor: while anchored it pulses a 70 px ring every 0.5 s', tF({ anchorPulse: true }), 'Standout: the anchor becomes a turret'], ['Arms 20% longer', tS('armLen', 1.2), 'More area'], ['Drop Prism: reloading anchors a spinning prism at your feet', PR('apDrop', 'reload', 'spawn', { kind: 'prism', atYou: true }), 'Standout: protection where you stand']],
   longarms: [['Arms burn 1.5 s', BURN(1.5, 0.4), 'Damage keeps going'], ['Arms 20% longer', tS('armLen', 1.2), 'More area'], ['Arc Tips: hits past 160 from you arc to 2 enemies', PR('laArc', 'far', 'zap', { n: 2, k: 1, bk: 0.6, cd: 0.4 }), 'Standout: reach past the arms'], ['+25% vs tough enemies', tH({ vsTough: 0.25 }), 'Late-wave value'], ['Counter-Spin: a second set of arms spins the other way', tF({ counterSpin: true }), 'Standout: double the sweeps']],
-  crossrift: [['Tears 20% longer', tS('tearLen', 1.2), 'Longer cuts'], ['Snap chills 30%', CHILL(0.3, 1), 'Stasis'], ['Third Slash: the X gains a third slash through its centre', tF({ third: true, look3: true }), 'Standout: three cuts per rift'], ['+30% vs tough enemies', tH({ vsTough: 0.3 }), 'Late-wave value'], ['Tear Open: kills inside the X rip a small tear across the dead enemy', (d) => { d.look5 = true; PR('crKill', 'kill', 'spawn', { kind: 'rift', len: 120, turn: Math.PI / 2, cd: 0.3 })(d); }, 'Standout: kills cut the enemies beside them']],
-  echorift: [['Echo hits 80% (from 60%)', tF({ echoK: 0.8 }), 'Stronger second snap'], ['First snap chills 30%', CHILL(0.3, 1), 'Enemies are still on the tear for the echo'], ['Third Snap: the tear snaps a third time', tF({ snaps3: true, look3: true }), 'Standout: three hits per tear'], ['+30% vs slowed enemies', tH({ vsSlow: 0.3 }), 'Its chill pays off'], ['Chain Tear: the last snap throws a small blade out of each end of the tear, opening a half-size tear where it lands', tF({ chain: true, look5: true }), 'Standout: one rift becomes three']],
-  riftscar: [['Scar lasts 1 s longer', tF({ scarT: 3 }), 'Longer control'], ['Scar slows 60% (from 45%)', tF({ scarA: 0.6 }), 'Stronger control'], ['Searing Scar: the scar also burns what stands on it', tF({ scarDps: true, look3: true }), 'Standout: the slowed line deals damage'], ['+25% vs slowed enemies', tH({ vsSlow: 0.25 }), 'Combo with the scar'], ['Resnap: every 4 s its open scars snap again', (d) => { d.look5 = true; PR('rsSnap', 'timer', 'resnap', { every: 4, k: 1.5 })(d); }, 'Standout: scars hit twice']],
   triplemirror: [['Bolts pierce 1 enemy', tF({ mirP: 1 }), 'Hits the second row'], ['Crossing point 2.5x (from 2x)', tF({ crossK: 2.5 }), 'Rewards the focus'], ['Wide Mirror: every 3rd shot adds a wide crossing pair', PR('tmWide', 'nth', 'spawn', { nth: 3, kind: 'mirror' }), 'Standout: two crossfires per shot'], ['Enemies hit twice in 0.3 s take +25%', tH({ pair: 0.25 }), 'The crossing pays off'], ['Shatter Glass: kills burst into 4 shards in an X', PR('tmX', 'kill', 'xshards', { k: 0.8, bk: 0.6, range: 110, cd: 0.2 }), 'Standout: kills spread hits']],
   focalburst: [['Burst 30% wider', tF({ focalR: 1.3 }), 'Covers more'], ['Burst chills 30%', tF({ focalSlow: 0.3 }), 'Control at the focus'], ['Far Flare: hits past 160 trigger an extra 50 px blast', PR('fbFar', 'far', 'blast', { r: 50, k: 1.2, cd: 0.4 }), 'Standout: long shots explode'], ['+25% vs slowed enemies', tH({ vsSlow: 0.25 }), 'Combo with its chill'], ['Focus Ring: every 4 s 6 blasts go off in a ring around you', PR('fbRing', 'timer', 'blastRing', { every: 4, n: 6, r: 40, k: 1.5, dist: 90 }), 'Standout: clears around you']],
   longfocus: [['Focus 20% farther', tF({ focusK: 1.8 }), 'Longer reach'], ['+30% to enemies past 160', tH({ vsFar: [160, 0.3] }), 'Rewards the long focus'], ['Piercing Focus: hitting a tough enemy fires a lance through it', PR('lfLance', 'tough', 'beam', { k: 2.5, len: 320, wd: 7, cd: 0.8 }), 'Standout: answers armour'], ['Bolts pierce 1 more enemy', tF({ mirP: 1 }), 'More hits'], ['Focus Spray: every 4th shot throws 5 shards forward from the focus', PR('lfSpray', 'nth', 'shards', { nth: 4, n: 5, k: 1, bk: 0.6, spread: 0.7, range: 140 }), 'Standout: hits past the focus']],
@@ -2630,9 +2618,6 @@ const V73_TIERS = {
   heavydrone: [['Volleys pierce 1 enemy', (d) => { d.pierce = (d.pierce || 0) + 1; }, 'Hits lines'], ['+40% vs tough enemies and bosses', tH({ vsTough: 0.4 }), 'Built for big targets'], ['Shell: every 4th volley is explosive (50 px blast)', PR('hdShell', 'nth', 'blast', { nth: 4, r: 50, k: 1.5 }), 'Standout: area damage'], ['Shots burn 2 s', BURN(2, 0.35), 'Damage keeps going'], ['Wreck: kills set off a 60 px blast', PR('hdWreck', 'kill', 'blast', { r: 60, k: 1.2, cd: 0.2 }), 'Standout: chain reactions']],
 };
 for (const id in V73_TIERS) CRAFT_TIERS[id] = V73_TIERS[id].map(([t, fn, why]) => [t + ', +8% damage', (d) => { fn(d); _dmx(1.08)(d); }, why]);
-/* v87: the three Rift Slash paths get a steeper damage ladder so every tier is clearly stronger than the one before (the utility tiers T2/T4 carry more of it) */
-const RIFT_DMX = { crossrift: [1.14, 1.15, 1.1, 1.12, 1.2], echorift: [1.1, 1.2, 1.1, 1.12, 1.2], riftscar: [1.15, 1.2, 1.08, 1.12, 1.2] };
-for (const id of ['crossrift', 'echorift', 'riftscar']) CRAFT_TIERS[id] = V73_TIERS[id].map(([t, fn, why], i) => [t + ', +' + Math.round((RIFT_DMX[id][i] - 1) * 100) + '% damage', (d) => { fn(d); _dmx(RIFT_DMX[id][i])(d); }, why]);
 
 /* ---------- walk grid, flow field to the player, spatial hash ---------- */
 const WG = { C: 16, x0: 0, y0: 0, W: 0, H: 0, ok: null, dist: null, cells: [], tx: -1, ty: -1, t: 0 };
@@ -3888,7 +3873,7 @@ function playerHit(dmg, src, raw) {
    cleared on wave end and run reset (resetBossFx), never written into run saves. Per-weapon state lives in a
    WeakMap (XW), not on the saved weapon object. */
 const XO = [], XO_CAP = 320;
-const XO_PER = { disc: 8, mortar: 10, stake: 10, scythe: 12, pool: 8, lance: 8, prism: 6, rift: 8, riftb: 10, mirror: 12, pmine: 18, halo: 6, flare: 4, spike: 14, charge: 16, line: 10 };
+const XO_PER = { disc: 8, mortar: 10, stake: 10, scythe: 12, pool: 8, lance: 8, prism: 6, mirror: 12, pmine: 18, halo: 6, flare: 4, spike: 14, charge: 16, line: 10 };
 const XW = new WeakMap();
 const XSRC = Object.freeze({});
 let XCTX = null, XW_CUR = null;   // v72: the weapon def / weapon whose live object is being processed (tier hooks read it)
@@ -3991,10 +3976,6 @@ function xFire0(w, d, a, tgt, scale, o, range, spd) {
     }
     case 'x_lance': { xAdd({ k: 'lance', w, d, x: o.x, y: o.y, a, spd, s: 0, range, scale, col, stuck: null, ox: 0, oy: 0, pt: 0, life: 99 }); break; }
     case 'x_prism': { xAdd({ k: 'prism', w, d, x: o.x, y: o.y, a, spd, life: range / spd + (d.anchor || 0), move: range / spd, rot: a, tick: 0, scale, col }); break; }
-    case 'x_rift': {   // v87: a thin crescent blade of light flies straight out; where it lands (enemy or max range) a rift tear opens (see xRiftOpen)
-      xAdd({ k: 'riftb', w, d, x: o.x + ca * 14, y: o.y + sa * 14, a, spd: spd * 1.18, s: 0, range, scale, col, mini: false });
-      break;
-    }
     case 'x_pmine': {
       const dist = xAimDist(o, a, tgt, range * 0.8), n = d.n;
       for (let i = 0; i < n; i++) { const da = n > 1 ? (i / (n - 1) - 0.5) * 0.7 : 0, x = o.x + Math.cos(a + da) * dist, y = o.y + Math.sin(a + da) * dist;
@@ -4044,23 +4025,6 @@ function xCurvePos(o) {
   const off = o.curve === 'reap' ? o.side * o.amp * Math.sin(f * Math.PI * 4 / 3) : o.side * o.amp * Math.sin(Math.min(1, o.s / o.F) * Math.PI) * (o.s > o.F ? -0.35 : 1);
   return [o.x0 + ca * o.s - sa * off, o.y0 + sa * o.s + ca * off];
 }
-/* ---------- v87: Rift Slash. A blade of light flies straight (no homing); where it lands a short crisp tear opens, cuts everything along it and snaps shut ---------- */
-const RIFT_OPEN = 0.08, RIFT_CYC = 0.3, RIFT_GAP = 0.36;
-function riftSegs(x, y, ang, L) { return [x - Math.cos(ang) * L / 2, y - Math.sin(ang) * L / 2, x + Math.cos(ang) * L / 2, y + Math.sin(ang) * L / 2]; }
-function xRiftOpen(w, d, x, y, a, scale, col, opt) {
-  opt = opt || {}; const mini = !!opt.mini, plain = !!opt.plain;
-  const L = (opt.len || (d.tearLen || 110)) * (mini ? 0.55 : 1), b = a + Math.PI / 2 + 0.4;
-  const cross = d.cross && !plain, third = cross && d.third;
-  const angs = cross ? (third ? [b - Math.PI / 3, b, b + Math.PI / 3] : [b - Math.PI / 4, b + Math.PI / 4]) : [b];
-  const kk = (opt.k || 1) * (mini ? 0.85 : 1) * (cross ? (third ? 0.7 : 0.9) : 1);
-  const n = plain || mini ? 1 : d.echo ? (d.snaps3 ? 3 : 2) : 1, snapT = []; for (let i = 0; i < n; i++) snapT.push(RIFT_OPEN + i * RIFT_GAP);
-  const end = snapT[n - 1] + RIFT_CYC;
-  const o = xAdd({ k: 'rift', w, d, x, y, segs: angs.map((q) => riftSegs(x, y, q, L)), ang: b, kk, snapT, vis: snapT.slice(), n: 0, scale, col, mini, plain, end, life: end + (d.scar && !plain ? d.scarT || 2 : 0) + 0.05, tick: 0, shut: 0, L });
-  if (o && !(opt.quiet)) riftSfx('open');
-  return o;
-}
-function xRiftHit(o, k, fn) { for (const g of o.segs) xLine(g[0], g[1], g[2], g[3], 7, fn); for (const g of o.segs) xMinesLine(g[0], g[1], g[2], g[3], 7); }
-function xRiftResnap(o, pw) { xRiftHit(o, 1, (e) => pHit(e, pw)); o.vis.push(o.t); o.end = Math.max(o.end, o.t + RIFT_CYC); riftSfx('open'); }
 /* ---------- per-frame update ---------- */
 /* v68 (Chase): spin / orbit speed follows the weapon's fire-rate multiplier (shop Fire Rate, Clarity Can, finisher,
    craft/tier rate bonuses) after the same diminishing returns, with no cap. */
@@ -4217,39 +4181,6 @@ function updateExt(dt) {
           if (d.anchorPulse && o.t >= o.move && GS.t - (o.apT || -9) > 0.5) { o.apT = GS.t; xCircle(o.x, o.y, 70, (e) => xHit(e, xRoll(d.dmg, o.scale) * 1.5)); xFx({ f: 'ring', x: o.x, y: o.y, r: 70, col: o.col, life: 0.25 }); }
           break; }
       }
-      case 'riftb': {   // the flying blade: straight, no homing; lands on the first enemy it touches, a wall, or at max range
-        const d = o.d, step = o.spd * dt, n = Math.max(1, Math.ceil(step / 8)), sd = step / n; let hitE = null, wall = false;
-        for (let i = 0; i < n && !hitE && !wall; i++) {
-          const nx = o.x + Math.cos(o.a) * sd, ny = o.y + Math.sin(o.a) * sd;
-          if (!passable(nx, ny)) { wall = true; break; }
-          o.x = nx; o.y = ny; o.s += sd;
-          xCircle(o.x, o.y, 5, (e) => { if (!hitE) hitE = e; });
-          if (o.s >= o.range) break;
-        }
-        xMinesCircle(o.x, o.y, 7);
-        if (hitE || wall || o.s >= o.range) {
-          o.dead = true; const hx = hitE ? hitE.x : o.x, hy = hitE ? hitE.y : o.y;
-          if (hitE && !o.mini) xHit(hitE, xRoll(d.dmg, o.scale) * (d.bladeK || 0.4));
-          xRiftOpen(o.w, d, hx, hy, o.a, o.scale, o.col, { mini: o.mini });
-        }
-        break;
-      }
-      case 'rift': {
-        const d = o.d;
-        while (o.n < o.snapT.length && o.t >= o.snapT[o.n]) {   // the snap: everything on the tear is cut
-          const k = o.n ? (d.echoK || 0.6) : 1; o.n++;
-          xRiftHit(o, k, (e) => xHit(e, xRoll(d.dmg, o.scale) * k * o.kk));
-          if (o.n > 1) riftSfx('open');
-        }
-        if (!o.shut && o.n >= o.snapT.length && o.t >= o.end - 0.1) {
-          o.shut = 1; riftSfx('shut');
-          if (d.chain && !o.mini && !o.plain && o.segs.length) { const g = o.segs[o.segs.length - 1], aa = Math.atan2(g[3] - g[1], g[2] - g[0]);   // Chain Tear (Echo T5): a small blade leaves each end of the tear
-            for (const [bx, by, ba] of [[g[2], g[3], aa], [g[0], g[1], aa + Math.PI]]) xAdd({ k: 'riftb', w: o.w, d, x: bx, y: by, a: ba, spd: 520, s: 0, range: 120, scale: o.scale, col: o.col, mini: true }); }
-        }
-        if (d.scar && !o.plain && o.n >= o.snapT.length && o.t >= o.end) { o.tick -= dt; if (o.tick <= 0) { o.tick = 0.25; xRiftHit(o, 1, (e) => { applySlow(e, d.scarA || 0.45, 0.5); if (d.scarDps) xHit(e, xRoll(d.dmg, o.scale) * 0.06, { dot: true }); }); } }
-        if (o.t >= o.life) o.dead = true;
-        break;
-      }
       case 'pmine': {
         const d = o.d; if (o.t >= o.life) { o.dead = true; break; }
         let boom = o.boom >= 0 && (o.boom -= dt) <= 0;
@@ -4312,57 +4243,6 @@ function xSpark(o, ang, mul, rk) { const d = o.d; bolt({ xfw: o.w, x: o.x, y: o.
 function xWaveEnd() { XO.length = 0; }
 function xReset() { XO.length = 0; }
 
-/* v87 Rift Slash drawing: few strokes, sharp white cores, light additive glow, no shadowBlur */
-const riftCyc = (u) => u <= 0 ? 0 : u < 0.1 ? 1 - Math.pow(1 - u / 0.1, 2) : u < 0.2 ? 1 : u < RIFT_CYC ? Math.pow(1 - (u - 0.2) / 0.1, 2) : 0;
-function drawRiftBlade(ctx, o) {
-  if (!onScreen(o.x, o.y, 60)) return; const s = V.s, dpr = V.dpr, d = o.d, big = d.look5 ? 2 : d.look3 ? 1 : 0, m = o.mini ? 0.62 : 1;
-  const R = (11 + big * 2) * s * m, th = (3.6 + big * 0.8) * s * m, ca = Math.cos(o.a), sa = Math.sin(o.a), X = sx(o.x), Y = sy(o.y), cx = X - ca * R * 0.72, cy = Y - sa * R * 0.72, N = 10;
-  const crescent = (R0, th0) => { ctx.beginPath(); for (let i = 0; i <= N; i++) { const u = i / N * 2 - 1, an = o.a + u * 1.05; ctx.lineTo(cx + Math.cos(an) * R0, cy + Math.sin(an) * R0); } for (let i = N; i >= 0; i--) { const u = i / N * 2 - 1, an = o.a + u * 1.05, r2 = R0 - th0 * (1 - u * u); ctx.lineTo(cx + Math.cos(an) * r2, cy + Math.sin(an) * r2); } ctx.closePath(); };
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  const tl = (26 + big * 10) * s * m;   // thin light streak behind the blade
-  ctx.globalAlpha = 0.5; ctx.strokeStyle = o.col; ctx.lineWidth = 1.6 * dpr; ctx.beginPath(); ctx.moveTo(X - ca * tl, Y - sa * tl); ctx.lineTo(X - ca * R * 0.3, Y - sa * R * 0.3); ctx.stroke();
-  ctx.globalAlpha = 0.28; ctx.strokeStyle = o.col; ctx.lineWidth = th * 1.7; crescent(R, th); ctx.stroke();
-  if (big) { ctx.globalAlpha = 0.35; crescent(R * 0.8, th * 0.7); ctx.translate(-ca * R * 0.5, -sa * R * 0.5); ctx.strokeStyle = o.col; ctx.lineWidth = 1.2 * dpr; ctx.stroke(); ctx.translate(ca * R * 0.5, sa * R * 0.5); }
-  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; crescent(R, th); ctx.fill(); ctx.restore();
-}
-function drawRiftTear(ctx, o) {
-  const t = o.t, s = V.s, dpr = V.dpr, d = o.d; if (!onScreen(o.x, o.y, o.L * 0.8 + 40)) return;
-  let g = 0; for (const v of o.vis) g = Math.max(g, riftCyc(t - v));
-  const first = clamp(t / RIFT_OPEN, 0, 1), grow = 1 - Math.pow(1 - first, 3), look3 = !!d.look3, look5 = !!d.look5;
-  const fadeScar = d.scar && !o.plain && t > o.end ? Math.max(0, 1 - (t - o.end) / Math.max(0.5, d.scarT || 2)) : 0;
-  let hair = 0;   // the thin bright line: draws out from the centre, and flickers in just before each later snap
-  if (t < RIFT_OPEN + 0.02) hair = 1 - Math.max(0, (t - RIFT_OPEN) / 0.02); else for (const v of o.vis) { const u = v - t; if (u > 0 && u < 0.1) hair = Math.max(hair, 1 - u / 0.1); }
-  const warm = look3 && d.scar, rim = warm ? '#ffb070' : o.col;
-  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (const gq of o.segs) {
-    const mx = (gq[0] + gq[2]) / 2, my = (gq[1] + gq[3]) / 2, hx = (gq[2] - gq[0]) / 2 * (t < RIFT_OPEN ? grow : 1), hy = (gq[3] - gq[1]) / 2 * (t < RIFT_OPEN ? grow : 1);
-    const X0 = sx(mx - hx), Y0 = sy(my - hy), X1 = sx(mx + hx), Y1 = sy(my + hy), len = Math.hypot(X1 - X0, Y1 - Y0) || 1, nx = -(Y1 - Y0) / len, ny = (X1 - X0) / len;
-    if (hair > 0.02) {
-      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 * hair; ctx.strokeStyle = o.col; ctx.lineWidth = 4 * dpr; ctx.beginPath(); ctx.moveTo(X0, Y0); ctx.lineTo(X1, Y1); ctx.stroke();
-      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = hair; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4 * dpr; ctx.beginPath(); ctx.moveTo(X0, Y0); ctx.lineTo(X1, Y1); ctx.stroke();
-    }
-    if (g > 0.01) {   // the gap: a narrow lens with a tiny dark void inside and a white edge
-      const w = g * 4.6 * s * (o.mini ? 0.7 : 1), ex = (X1 - X0) * 0.5, ey = (Y1 - Y0) * 0.5, cxm = (X0 + X1) / 2, cym = (Y0 + Y1) / 2;
-      const lens = (ww) => { ctx.beginPath(); ctx.moveTo(X0, Y0); ctx.quadraticCurveTo(cxm + nx * ww * 2, cym + ny * ww * 2, X1, Y1); ctx.quadraticCurveTo(cxm - nx * ww * 2, cym - ny * ww * 2, X0, Y0); ctx.closePath(); };
-      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.3 * g; ctx.strokeStyle = rim; ctx.lineWidth = 5 * dpr; lens(w); ctx.stroke();
-      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.96; ctx.fillStyle = look5 ? '#0b0518' : '#06030f'; lens(w * 0.8); ctx.fill();
-      ctx.globalAlpha = g; ctx.strokeStyle = look3 ? '#ffffff' : '#f4e6ff'; ctx.lineWidth = 1.3 * dpr; lens(w); ctx.stroke();
-      if (look3) { ctx.globalAlpha = 0.8 * g; ctx.strokeStyle = rim; ctx.lineWidth = 1 * dpr; lens(w * 1.55); ctx.stroke(); }   // T3: a second, coloured edge
-      if (look5) {   // T5: short forked cracks at both tips and a bright core
-        ctx.globalAlpha = 0.9 * g; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.1 * dpr; ctx.beginPath();
-        const aT = Math.atan2(Y1 - Y0, X1 - X0); for (const [px, py, base] of [[X0, Y0, aT + Math.PI], [X1, Y1, aT]]) for (const dv of [-0.5, 0.5]) { ctx.moveTo(px, py); ctx.lineTo(px + Math.cos(base + dv) * 8 * s, py + Math.sin(base + dv) * 8 * s); }
-        ctx.stroke(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5 * g; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cxm, cym, 3 * s, 0, TAU); ctx.fill();
-      }
-      // tiny bright tips
-      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = g; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(X0, Y0, 1.6 * dpr, 0, TAU); ctx.arc(X1, Y1, 1.6 * dpr, 0, TAU); ctx.fill();
-    }
-    if (fadeScar > 0.01 && g < 0.01) {   // the scar: one faint hairline that fades out
-      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (look3 ? 0.5 : 0.32) * fadeScar; ctx.strokeStyle = rim; ctx.lineWidth = (look3 ? 1.8 : 1.2) * dpr; ctx.beginPath(); ctx.moveTo(X0, Y0); ctx.lineTo(X1, Y1); ctx.stroke();
-      if (look5) { ctx.globalAlpha = 0.7 * fadeScar; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(X0, Y0, 1.5 * dpr, 0, TAU); ctx.arc(X1, Y1, 1.5 * dpr, 0, TAU); ctx.fill(); }
-    }
-  }
-  ctx.restore();
-}
 /* ---------- drawing (main canvas, after the hazards, before enemy shots) ---------- */
 function drawExt(ctx) {
   const dpr = V.dpr, s = V.s; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -4453,8 +4333,6 @@ function drawExt(ctx) {
         ctx.globalAlpha = 1; ctx.save(); ctx.translate(X, Y); ctx.rotate(o.rot); ctx.fillStyle = hexa(o.col, 0.35); ctx.strokeStyle = o.col; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.moveTo(0, -8 * s); ctx.lineTo(6 * s, 0); ctx.lineTo(0, 8 * s); ctx.lineTo(-6 * s, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
         break;
       }
-      case 'rift': drawRiftTear(ctx, o); break;
-      case 'riftb': drawRiftBlade(ctx, o); break;
       case 'pmine': {
         const fly = clamp(o.t / o.fly, 0, 1), x = o.x0 + (o.x - o.x0) * fly, y = o.y0 + (o.y - o.y0) * fly - Math.sin(fly * Math.PI) * 26, armed = o.t >= o.arm, X = sx(x), Y = sy(y), R = (o.d.heavy ? 8 : 5) * s;
         ctx.globalAlpha = armed ? 1 : 0.55; ctx.strokeStyle = o.col; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.rect(X - R, Y - R, R * 2, R * 2); ctx.stroke(); ctx.fillStyle = armed && Math.floor(o.t * 3) % 2 ? '#ffffff' : o.col; ctx.beginPath(); ctx.arc(X, Y, R * 0.4, 0, TAU); ctx.fill();
@@ -6379,7 +6257,6 @@ const ICONS = {
   xwhip: '<path d="M3 12c3-4 5 4 8 0s5 4 8 0"/><circle cx="20.5" cy="12" r="1.5"/>',
   xlance: '<path d="M4 20L15 9"/><path d="M15 9l2-5 3 3-5 2z"/><circle cx="17" cy="7" r="5" stroke-dasharray="2 3"/>',
   xprism: '<path d="M12 9l3 3-3 3-3-3z"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',
-  xrift: '<path d="M4 20L20 4" stroke-dasharray="3 2"/><path d="M8 16l-2-2M16 8l2 2"/>',
   xmirror: '<path d="M4 12q8-8 16 0M4 12q8 8 16 0"/><circle cx="20" cy="12" r="1.6"/>',
   xmines: '<rect x="3" y="14" width="5" height="5"/><rect x="9.5" y="10" width="5" height="5"/><rect x="16" y="14" width="5" height="5"/>',
   xhalo: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4" stroke-dasharray="2 2"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
@@ -6807,11 +6684,11 @@ function sfx(k, d) { if (window.__sfxLog) window.__sfxLog.push([k, GS && +GS.pha
 const WSFX_FAM = {
   prism: 'bolt', firepulse: 'pulse', static: 'zap', lightrod: 'beam', rattle: 'rapid', scatter: 'scatter', burstl: 'shell', cinder: 'lob', thud: 'lob',
   focusbeam: 'beam', returndisc: 'disc', slashblade: 'slash', lobmortar: 'lob', tripwire: 'wire', orbitalring: 'orbit', chargerail: 'rail', twinscythe: 'scythe',
-  acidlob: 'acid', needlewhip: 'whip', pulselance: 'lance', crossprism: 'prismx', riftslash: 'rift', mirrorshot: 'mirror', scattermines: 'mine', haloring: 'halo',
+  acidlob: 'acid', needlewhip: 'whip', pulselance: 'lance', crossprism: 'prismx', mirrorshot: 'mirror', scattermines: 'mine', haloring: 'halo',
   flarestar: 'flare', siphonlash: 'siphon', spikedrop: 'spike', surgedet: 'surge',
 };
 const WSFX_GAP = { bolt: 0.05, pulse: 0.1, zap: 0.08, beam: 0.11, rapid: 0.07, scatter: 0.08, shell: 0.09, lob: 0.09, disc: 0.08, slash: 0.09, wire: 0.08, orbit: 0.09,
-  rail: 0.1, scythe: 0.08, acid: 0.09, whip: 0.08, lance: 0.09, prismx: 0.09, rift: 0.09, riftopen: 0.05, riftshut: 0.05, mirror: 0.06, mine: 0.09, halo: 0.1, flare: 0.09, siphon: 0.08, spike: 0.08, surge: 0.08, drone: 0.09, aura: 0.9 };
+  rail: 0.1, scythe: 0.08, acid: 0.09, whip: 0.08, lance: 0.09, prismx: 0.09, mirror: 0.06, mine: 0.09, halo: 0.1, flare: 0.09, siphon: 0.08, spike: 0.08, surge: 0.08, drone: 0.09, aura: 0.9 };
 const WSFX_LAST = {};
 function wsfxSweep(t0, dur, f0, f1, g, type, atk) { const o = AC.createOscillator(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur); const a = AC.createGain(); a.gain.setValueAtTime(0.0001, t0); a.gain.exponentialRampToValueAtTime(g, t0 + (atk || 0.006)); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(a); a.connect(SFXB || MASTER); o.start(t0); o.stop(t0 + dur + 0.02); }
 function wsfxNoise(t0, dur, f0, f1, q, g, type) { const fl = nz(t0, dur, f0, q, g, type); if (f1) fl.frequency.exponentialRampToValueAtTime(f1, t0 + dur); }
@@ -6835,9 +6712,6 @@ function wsfxPlay(fam, t) {
     case 'whip': wsfxNoise(t, 0.08, 1200, 3800, 2, 0.06); break;
     case 'lance': wsfxSweep(t, 0.14, 700, 260, 0.05); nz(t, 0.08, 2800, 1, 0.035); break;
     case 'prismx': nz(t, 0.035, 3400, 2.5, 0.05); wsfxSweep(t, 0.09, 1200, 900, 0.025); break;
-    case 'rift': wsfxNoise(t, 0.11, 1900, 6200, 2.4, 0.06); wsfxNoise(t + 0.01, 0.06, 5200, 3000, 4, 0.035); break;   // v87: quick clean airy zing as the blade leaves
-    case 'riftopen': nz(t, 0.02, 5600, 3.2, 0.1); wsfxNoise(t, 0.09, 1400, 5400, 2.2, 0.07); break;                      // the tear: a sharp little crack with a short ripping rise
-    case 'riftshut': nz(t, 0.025, 4200, 3, 0.07); wsfxNoise(t, 0.05, 3400, 1500, 2.5, 0.04); break;                       // the snap shut
     case 'mirror': nz(t, 0.035, 3200, 1.2, 0.06); nz(t + 0.04, 0.03, 3200, 1.2, 0.035); break;
     case 'mine': nz(t, 0.04, 1600, 1.6, 0.06); wsfxSweep(t, 0.07, 260, 140, 0.035); break;
     case 'halo': wsfxSweep(t, 0.2, 480, 220, 0.05, 'sine', 0.02); nz(t, 0.12, 2200, 0.8, 0.025); break;   // gentle soft pulse
@@ -6850,10 +6724,6 @@ function wsfxPlay(fam, t) {
   }
 }
 // id: base weapon id (or 'drone'); returns the family played, or null when the weapon keeps its original sound
-function riftSfx(kind) {   // v87: the rift tear's own sounds (self-made noise only)
-  const fam = kind === 'open' ? 'riftopen' : 'riftshut'; if (window.__wf) window.__wf.push(['riftslash', fam, fam]);
-  if (!AC || !SAVE.sound || AC.state !== 'running') return; const t = AC.currentTime; if (t - (WSFX_LAST[fam] || -9) < WSFX_GAP[fam]) return; WSFX_LAST[fam] = t; wsfxPlay(fam, t);
-}
 function weaponSfx(id, craft) {
   const fam = id === 'drone' ? 'drone' : craft === 'widechill' ? 'aura' : WSFX_FAM[id]; if (!fam) return null;
   if (window.__wf) window.__wf.push([id, craft || null, fam]);
@@ -7450,6 +7320,13 @@ function continueRun() {
   { const tb = (n) => { let s2 = 0; for (let i = 0; i < Math.min(5, n || 0); i++) s2 += TIER_COSTS[i]; return s2; };
     for (const w of GS.weapons || []) if (w && w.btier) { GS.shards += tb(w.btier); w.btier = 0; }
     if (GS.drone && GS.drone.btier) { GS.shards += tb(GS.drone.btier); GS.drone.btier = 0; } }
+  // v88 (Chase): Rift Slash and its crafts were removed. A save holding one drops it and gets back everything spent on it (weapon, craft and tiers); the starter Blaster fills an empty loadout
+  { const gone = (w) => !w || !WEAPONS[w.id] || w.id === 'riftslash' || (w.craft && !CRAFTS[w.craft]);
+    if (Array.isArray(GS.weapons) && GS.weapons.some(gone)) {
+      GS.weapons = GS.weapons.filter((w) => !gone(w));
+      if (GS.spent) { const k = 'w_riftslash'; GS.shards += GS.spent[k] || 0; delete GS.spent[k]; }
+      if (!GS.weapons.length) GS.weapons.push(mkWeapon('blaster'));
+    } }
   if (typeof GS.cores !== 'number') GS.cores = 0;
   if (typeof GS.hatchUses !== 'number') GS.hatchUses = 0;
   if (typeof GS.warpUses !== 'number') GS.warpUses = 0;
