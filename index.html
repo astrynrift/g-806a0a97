@@ -1997,7 +1997,7 @@ function newRun() {
     hp: PLAYER_BASE.hp, shield: 0, shieldT: 0, dead: false, over: false,
     weapons: [mkWeapon('blaster')], spent: { }, mounts: [null, null], drone: null, perks: [],
     buffs: [], vendLock: 0, vendUses: 0, vendBuys: {}, chestAt: 0, warpCd: 0,
-    deck: null, hatchCd: 0, hatchUses: 0, warpUses: 0, kills: 0, cores: 0, coresRun: 0, rpPend: 0, shardsEarned: 0, chest: {}, prism: null, barrier: 0, barrierMax: 0,
+    deck: null, hatchCd: 0, hatchUses: 0, warpUses: 0, kills: 0, cores: 0, coresRun: 0, rpPend: 0, shardsEarned: 0, chest: {}, prism: null, loot: [], lootCarry: 0, fhead: 0, fountN: 0, fountT: 0, echo: false, echoSpot: null, parN: 0,
     res: {},
     secondUsed: false, vanishCd: 0, vanishT: 0, stillT: 0, overReady: false, chainN: 0,
     bossAppear: 0, sovAppear: 0, stats: null, active: null, opens: 0, cpu: [], tw: { L: { own: false }, R: { own: false } },
@@ -2062,7 +2062,7 @@ function computeStats() {
   s.def = Math.min(0.9, up('def')); s.regen = PLAYER_BASE.regen + up('regen');
   s.shieldMax = s.maxHp * up('shield'); s.thorns = up('thorns');
   s.magMul = 1 + up('mag'); s.reloadCut = up('reload'); s.regAmmo = up('regammo');
-  s.golden = (1 + up('golden')) * buffMul('gold'); s.guard = Math.min(0.6, buffMul('guard') - 1);
+  s.golden = (1 + up('golden')) * buffMul('gold');
   s.shotSpd = 1; s.rangeMul = speedDR(1 + up('range'));   // v68: uncapped, diminishing returns only
   s.speed = PLAYER_BASE.speed * (1 + up('step')) * buffMul('speed');
   s.discount = 0; s.refund = SELL_BASE;
@@ -2661,7 +2661,7 @@ function updatePrism(dt) {
   if (!J.ready && GS.t >= J.end) { J.ready = true; J.popT = GS.t; sfx('pzpop'); const st = prismStation(); if (st && FX.length < 400) FX.push({ type: 'pulse', x: st.x, y: st.y, r: 70, col: '#b48cff', t: 0, life: 0.45 }); toast('The Prism is done: walk into the light to grab your weapon'); }
   if (J.ready && !GS.deck) { const st = prismStation(); if (!st) { prismGrab(); return; } const g = prismGrabSpot(st); if (GS.t - J.popT > 0.35 && Math.hypot(P.x - g.x, P.y - g.y) < P.r + PRISM.grabR) prismGrab(); }
 }
-/* live drawing: working beam + progress arc, the popped-out weapon light, chest looks (T3 / T5), the Aegis barrier ring */
+/* live drawing: working beam + progress arc, the popped-out weapon light, chest looks (T3 / T5). */
 function drawPrismLive(ctx, t) {
   const s = V.s, st = prismStation(), J = GS.prism;
   if (st && J && onScreen(st.x, st.y, 200 * s)) {
@@ -2687,72 +2687,10 @@ function drawPrismLive(ctx, t) {
     }
     ctx.restore();
   }
-  drawChestLook(ctx, t);
-  if (GS.barrier > 0 && !GS.deck) { const X = sx(P.x), Y = sy(P.y), k = clamp(GS.barrier / Math.max(1, GS.barrierMax || 1), 0, 1); ctx.save(); ctx.globalAlpha = 0.35 + 0.4 * k; ctx.strokeStyle = '#5eead4'; ctx.lineWidth = 2 * V.dpr; ctx.beginPath(); ctx.arc(X, Y, (P.r + 9) * V.s, 0, TAU); ctx.stroke(); ctx.globalAlpha = 0.12 * k; ctx.fillStyle = '#5eead4'; ctx.fill(); ctx.restore(); }
+  drawChestLook(ctx, t); drawFortuneGauge(ctx, t);
 }
 
-/* ---------- Treasury: chest paths ---------- */
-const CHEST_COSTS = [500, 1200, 3000, 7000, 16000];
-const CHEST_PATHS = [
-  { id: 'hoard', name: 'Hoard', col: '#ffc94a', icon: 'sun', role: 'Economy', tiers: [
-    ['Deep Pockets', 'The chest also holds 2× the current wave-clear bonus'],
-    ['Quick Latch', 'The chest refills in 90 s instead of 120 s'],
-    ["Dragon's Gold", 'The chest holds 4× the wave-clear bonus, and opening it starts Gold Rush: +25% Shards from kills for 30 s'],
-    ['Royal Mint', 'The chest holds 6× the wave-clear bonus and refills in 70 s'],
-    ['Midas Vault', 'The chest holds 9× the wave-clear bonus and refills in 55 s. Gold Rush is +50% for 40 s'] ] },
-  { id: 'bulwark', name: 'Bulwark', col: '#5eead4', icon: 'shield', role: 'Defense', tiers: [
-    ['Mending Cache', 'Opening the chest heals 35% of your max health'],
-    ['Warding Lid', 'Opening also gives Ward: take 25% less damage for 15 s'],
-    ['Aegis Chest', 'Heal 60%, Ward 30% for 25 s, and a barrier worth 40% of your max health soaks hits first'],
-    ['Frost Seal', 'Opening also freezes every enemy within 320 of you for 2 s. Heal 80%, Ward 35% for 30 s, barrier 60%'],
-    ['Undying Vault', 'Heal 100%, Ward 40% for 35 s, barrier 80%. While the chest is ready, a hit that would kill you opens it by itself instead'] ] },
-  { id: 'arsenal', name: 'Arsenal', col: '#c084fc', icon: 'burst', role: 'Utility', tiers: [
-    ['Ammo Cache', 'Opening reloads every weapon and gives +20% fire rate for 15 s'],
-    ['Lucky Draw', 'Opening also hands you a free Speed Soda plus a free Clarity Can or Big Bite'],
-    ['War Chest', 'The boost becomes Overdrive: +30% fire rate and +30% damage for 25 s. Hatch and Portal cooldowns drop by 60 s'],
-    ['Armory Cache', 'Overdrive is +35% / +35% for 30 s, and Lucky Draw hands out both Clarity Can and Big Bite'],
-    ["Pandora's Box", 'Overdrive is +50% / +50% for 40 s, a ring of 32 prism shards bursts out from you, and Hatch and Portal cooldowns reset'] ] },
-];
-const chT = (id) => (GS.chest && GS.chest[id]) || 0;
-function chestLock(id) { // BTD6 rule: at most two paths, and only one of them past Tier 2
-  const t = chT(id); if (t >= 5) return 'MAX';
-  const others = CHEST_PATHS.filter((p) => p.id !== id).map((p) => chT(p.id)), used = others.filter((x) => x > 0).length;
-  if (t === 0 && used >= 2) return 'Two paths already';
-  if (t >= 2 && others.some((x) => x > 2)) return 'Locked at Tier 2';
-  return '';
-}
-function buyChestTier(id) { if (chestLock(id)) return false; const t = chT(id), c = CHEST_COSTS[t]; if (!canPay(c)) return false; pay(c, 'chest'); if (!GS.chest) GS.chest = {}; GS.chest[id] = t + 1; refreshStats(); if (id === 'hoard' && GS.chestAt > GS.t + chestEvery()) GS.chestAt = GS.t + chestEvery(); return true; }
-function chestEvery() { const h = chT('hoard'); return h >= 5 ? 55 : h >= 4 ? 70 : h >= 2 ? 90 : CHEST.every; }
-function chestAmount() { const h = chT('hoard'), k = h >= 5 ? 9 : h >= 4 ? 6 : h >= 3 ? 4 : h >= 1 ? 2 : 0; return CHEST.base + k * waveClearBonus(Math.max(1, GS.wave)); }
-function addBuff(id, stat, mul, secs, icon) { const b = GS.buffs.find((x) => x.id === id); if (b) { b.end = Math.max(b.end, GS.t + secs); b.mul = Math.max(b.mul, mul); } else GS.buffs.push({ id, stat, mul, end: GS.t + secs, icon }); }
-function vendFree(id) { const it = VEND.find((x) => x.id === id); if (it) addBuff(it.id, it.stat, it.mul, it.secs, it.icon); }
-function openChest(auto) {
-  if (!chestReady()) return 0;
-  const n = Math.round(chestAmount()); earn(n); GS.chestAt = GS.t + chestEvery();
-  const h = chT('hoard'), b = chT('bulwark'), a = chT('arsenal'), S = GS.stats;
-  if (h >= 3) addBuff('gold', 'gold', h >= 5 ? 0.5 : 0.25, h >= 5 ? 40 : 30, 'sun');
-  if (b >= 1) { const heal = [0, 0.35, 0.35, 0.6, 0.8, 1][b]; GS.hp = Math.min(S.maxHp, GS.hp + S.maxHp * heal); }
-  if (b >= 2) { const w = [0, 0, [0.25, 15], [0.3, 25], [0.35, 30], [0.4, 35]][b]; addBuff('ward', 'guard', w[0], w[1], 'shield'); }
-  if (b >= 3) { GS.barrierMax = S.maxHp * [0, 0, 0, 0.4, 0.6, 0.8][b]; GS.barrier = Math.max(GS.barrier || 0, GS.barrierMax); }
-  if (b >= 4) { SH.query(P.x, P.y, 340, (e) => { if (!e.dead && Math.hypot(e.x - P.x, e.y - P.y) <= 320 + e.r) applyFreeze(e, 2); }); if (FX.length < 400) FX.push({ type: 'pulse', x: P.x, y: P.y, r: 320, col: '#bff6ff', t: 0, life: 0.55 }); }
-  if (a >= 1) { for (const w of GS.weapons) { w.ammo = magOf(weaponDef(w)); w.rl = 0; } }
-  if (a >= 1 && a < 3) addBuff('ovr', 'rate', 0.2, 15, 'rate');
-  if (a >= 3) { const o = [0, 0, 0, [0.3, 25], [0.35, 30], [0.5, 40]][a]; addBuff('ovr', 'rate', o[0], o[1], 'rate'); addBuff('ovd', 'dmg', o[0], o[1], 'burst'); }
-  if (a >= 2) { vendFree('soda'); if (a >= 4) { vendFree('clar'); vendFree('bite'); } else vendFree(Math.random() < 0.5 ? 'clar' : 'bite'); }
-  if (a >= 3) { if (a >= 5) { GS.hatchCd = Math.min(GS.hatchCd, GS.t); GS.warpCd = Math.min(GS.warpCd, GS.t); } else { GS.hatchCd = Math.max(GS.t, GS.hatchCd - 60); GS.warpCd = Math.max(GS.t, GS.warpCd - 60); } }
-  if (a >= 5) pandoraNova();
-  refreshStats(); sfx('chest', { h, b, a });
-  if (auto) toastBig('Undying Vault', '#5eead4');
-  return n;
-}
-function pandoraNova() {
-  let best = 10; for (const w of GS.weapons) { if (w.inPrism) continue; const d = weaponDef(w); best = Math.max(best, d.dmg || d.dps || 0); }
-  const dm = best * GS.stats.dmgMul * 3, k = prismIdx();
-  for (let i = 0; i < 32; i++) { const a = i * TAU / 32; bolt({ x: P.x + Math.cos(a) * 16, y: P.y + Math.sin(a) * 16, a, spd: 560, dmg: dm, range: 300, r: 3, col: PRISM_PAL[(k + i) % 6], pierce: 2, ghost: true, scale: 1, pzc: true, pz: 2 }); }
-  if (FX.length < 400) FX.push({ type: 'pulse', x: P.x, y: P.y, r: 120, col: '#c084fc', t: 0, life: 0.4 });
-}
-/* Undying Vault: while the chest is ready, a lethal hit opens it instead */
-function chestSaves() { if (chT('bulwark') < 5 || !chestReady()) return false; GS.hp = 1; openChest(true); return true; }
+/* ---------- Treasury: chest paths now live in 11f-chest.js (v96) ---------- */
 /* the Treasury's look: T3 adds a path crest and a second trim line, T5 a crown and one slow orbiting glint. Live layer, a few strokes. */
 function drawChestLook(ctx, t) {
   const p = CHEST_PATHS.find((q) => chT(q.id) >= 3); if (!p) return;
@@ -2763,9 +2701,9 @@ function drawChestLook(ctx, t) {
   ctx.globalAlpha = 0.8; ctx.lineWidth = 1.3; rr(ctx, -W / 2 + 6, -H / 2 + 6, W - 12, H - 12, Math.min(W, H) * 0.12); ctx.stroke();
   ctx.rotate(-(st.r || 0)); ctx.globalAlpha = 1; ctx.lineWidth = 1.6;
   const cy = -u * 1.05;   // crest sits above the chest icon
-  if (p.id === 'hoard') { for (const [x, y] of [[-u * 0.32, cy + u * 0.1], [u * 0.32, cy + u * 0.1], [0, cy - u * 0.12]]) { circ(ctx, x, y, u * 0.17); ctx.globalAlpha = 0.35; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); } }
-  else if (p.id === 'bulwark') { ctx.beginPath(); ctx.moveTo(0, cy - u * 0.32); ctx.lineTo(u * 0.28, cy - u * 0.2); ctx.lineTo(u * 0.24, cy + u * 0.06); ctx.quadraticCurveTo(u * 0.16, cy + u * 0.26, 0, cy + u * 0.34); ctx.quadraticCurveTo(-u * 0.16, cy + u * 0.26, -u * 0.24, cy + u * 0.06); ctx.lineTo(-u * 0.28, cy - u * 0.2); ctx.closePath(); ctx.globalAlpha = 0.3; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); }
-  else { ln(ctx, -u * 0.3, cy - u * 0.3, u * 0.3, cy + u * 0.3); ln(ctx, u * 0.3, cy - u * 0.3, -u * 0.3, cy + u * 0.3); circ(ctx, 0, cy, u * 0.1); ctx.fill(); }
+  if (p.id === 'crates') { rr(ctx, -u * 0.26, cy - u * 0.2, u * 0.52, u * 0.4, u * 0.08); ctx.globalAlpha = 0.3; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); ln(ctx, -u * 0.26, cy - u * 0.04, u * 0.26, cy - u * 0.04); ln(ctx, 0, cy - u * 0.2, 0, cy - u * 0.04); }
+  else if (p.id === 'chase') { circ(ctx, u * 0.1, cy, u * 0.2); ctx.globalAlpha = 0.3; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); ln(ctx, -u * 0.5, cy - u * 0.08, -u * 0.2, cy - u * 0.08); ln(ctx, -u * 0.42, cy + u * 0.1, -u * 0.2, cy + u * 0.1); }
+  else { circ(ctx, 0, cy, u * 0.26); ctx.stroke(); ctx.beginPath(); ctx.arc(0, cy, u * 0.26, -Math.PI / 2, -Math.PI / 2 + TAU * 0.7); ctx.lineWidth = 3; ctx.stroke(); ctx.lineWidth = 1.6; circ(ctx, 0, cy, u * 0.08); ctx.fill(); }
   if (T >= 5) {
     const y0 = cy - u * 0.62; ctx.beginPath(); ctx.moveTo(-u * 0.5, y0 + u * 0.2); ctx.lineTo(-u * 0.5, y0 - u * 0.12); ctx.lineTo(-u * 0.25, y0 + u * 0.04); ctx.lineTo(0, y0 - u * 0.26); ctx.lineTo(u * 0.25, y0 + u * 0.04); ctx.lineTo(u * 0.5, y0 - u * 0.12); ctx.lineTo(u * 0.5, y0 + u * 0.2); ctx.closePath(); ctx.globalAlpha = 0.35; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
     const a = GS.t * 0.9, R = Math.max(W, H) * 0.5 + 6; ctx.fillStyle = '#ffffff'; circ(ctx, Math.cos(a) * R, Math.sin(a) * R * (H / W), 1.8); ctx.fill(); ctx.globalAlpha = 0.4; ctx.fillStyle = p.col; circ(ctx, Math.cos(a) * R, Math.sin(a) * R * (H / W), 4); ctx.fill();
@@ -2777,6 +2715,283 @@ function drawChestLook(ctx, t) {
 const rpTotal = () => (SAVE.rp || 0) + (GS && GS.rpPend || 0);
 function rpEarn(n) { GS.coresRun += n; GS.cores += n; GS.rpPend = (GS.rpPend || 0) + n; }
 function rpBank() { if (!GS || !GS.rpPend) return; SAVE.rp = (SAVE.rp || 0) + GS.rpPend; GS.rpPend = 0; persist(); }
+
+/* ---------- v96 (Chase 2026-12-15): Treasury chest paths, rebuilt. Every path is ONLY about gaining Shards, and none pays for kills.
+   CRATES  (explore)      money crates drop on the map, marked by light beams
+   CHASE   (catch loot)   orbs and golden runners that move; you cut them off
+   FORTUNE (choose when)  the chest fills while it waits; no randomness anywhere
+   Every payout is a multiple of the wave-clear bonus (U) at the moment the chest opens, so it keeps its worth late in a run.
+   Loot lives in GS.loot (plain objects, saved with the run). Nothing homes in on you and nothing knocks anything back.
+   Uncollected loot is never lost: what expires, pops on a wall or is cut by the cap pays HALF into the next chest opening. ---------- */
+const CHEST_COSTS = [500, 1200, 3000, 7000, 16000];
+const LK = {   // tuning table (units: U = waveClearBonus(wave) when the chest opens)
+  crate: 2, trailN: 8, trailEach: 0.125, gold: 4, echo: 1.5, vault: 1, thrownEach: 2,
+  orb: 2.5, orbSplit: 1.5, runner: 2.5, runnerDrop: 0.12, runnerDropGap: 1.6, parade: 1.3,
+  fillMax: 3, fullBonus: 3, fountEach: 0.2, fountMax: 12, fountGap: 1.5, grand: 4, fortSecs: 90, fortCarry: 0.4, fortEvery4: 100,
+  orbSpd: 80, splitSpd: 70, runSpd: 132, crateLife: 150, orbLife: 30, runLife: 40, shardLife: 70, loopBonus: 5, loop: 1.25, halfBack: 0.5,
+  cap: 24, shardCap: 56,
+};
+const lx = (n) => String(+n.toFixed(3)) + '\u00d7';
+const CHEST_PATHS = [
+  { id: 'crates', name: 'Crates', col: '#ffc94a', icon: 'chest', role: 'Explore', tiers: [
+    ['Supply Drop', 'Opening the chest drops a money crate somewhere on the map, marked with a light beam. It pays ' + lx(LK.crate) + ' the wave-clear bonus'],
+    ['Shard Trail', 'A trail of ' + LK.trailN + ' small Shards leads from the chest toward the crate, ' + lx(LK.trailN * LK.trailEach) + ' the wave-clear bonus in all, so following it pays on the way'],
+    ['Gold Stash', 'A second crate lands, a gold crate worth ' + lx(LK.gold) + '. Both crates have beams'],
+    ['Echo Crate', 'Grabbing a crate makes the next drop worth 50% more, and a marker shows where its first crate will land'],
+    ['Vault Drop', 'The first crate becomes a vault worth ' + lx(LK.vault) + '. Walking into it throws out 3 crates, worth ' + lx(LK.thrownEach) + ' each, across the map'] ] },
+  { id: 'chase', name: 'Chase', col: '#5eead4', icon: 'bolt', role: 'Catch loot', tiers: [
+    ['Rolling Orb', 'Opening the chest sends a glowing orb rolling across the map, worth ' + lx(LK.orb) + ' the wave-clear bonus. Walk into it to collect it. If it hits a wall you only get half, with the next chest'],
+    ['Split Orb', 'Catching the orb splits it into 2 smaller orbs worth ' + lx(LK.orbSplit) + ' each, rolling off in different directions'],
+    ['Golden Runner', 'A golden crate on legs runs around the map, worth ' + lx(LK.runner) + ', and drops small Shards behind it as it goes. It always runs slower than you'],
+    ['Orb Loop', 'Orbs bounce off walls instead of popping, orbs and runners last 5 s longer, and everything Chase pays is 25% bigger'],
+    ['Treasure Parade', '3 golden runners set off at once in different directions. Each one you catch is worth 30% more than the last'] ] },
+  { id: 'fortune', name: 'Fortune', col: '#c084fc', icon: 'sun', role: 'Timing', tiers: [
+    ['Slow Fill', 'From the moment it is ready, the chest also fills with extra Shards, up to ' + lx(LK.fillMax) + ' the wave-clear bonus after ' + LK.fortSecs + ' s. It starts refilling as soon as it is ready, so waiting costs you no openings'],
+    ['Full Chest Bonus', 'Opening a completely full chest pays an extra ' + lx(LK.fullBonus) + ' the wave-clear bonus on top'],
+    ['Shard Fountain', 'While the chest sits full, it tosses a small Shard out every ' + LK.fountGap + ' s, up to ' + LK.fountMax + ' per fill, for you to walk over'],
+    ['Saved Fortune', 'Opening a full chest carries 40% of the fill into the next chest, and the next chest is ready ' + LK.fortEvery4 + ' s later instead of 120 s'],
+    ['Grand Fortune', 'Opening a full chest also drops a gold crate worth ' + lx(LK.grand) + ' right next to the chest'] ] },
+];
+const chT = (id) => (GS.chest && GS.chest[id]) || 0;
+function chestLock(id) { // BTD6 rule: at most two paths, and only one of them past Tier 2
+  const t = chT(id); if (t >= 5) return 'MAX';
+  const others = CHEST_PATHS.filter((p) => p.id !== id).map((p) => chT(p.id)), used = others.filter((x) => x > 0).length;
+  if (t === 0 && used >= 2) return 'Two paths already';
+  if (t >= 2 && others.some((x) => x > 2)) return 'Locked at Tier 2';
+  return '';
+}
+function buyChestTier(id) {
+  if (chestLock(id)) return false; const t = chT(id), c = CHEST_COSTS[t]; if (!canPay(c)) return false;
+  pay(c, 'chest'); if (!GS.chest) GS.chest = {}; GS.chest[id] = t + 1; refreshStats();
+  if (id === 'fortune' && t === 0 && chestReady()) GS.chestAt = GS.t;   // the fill starts when you buy it, not from some old ready time
+  return true;
+}
+const LOOT_U40 = waveClearBonus(40);
+function lootU() { const w = waveClearBonus(Math.max(1, GS.wave)); return w <= LOOT_U40 ? w : LOOT_U40 + (w - LOOT_U40) * 0.6; }   // past wave 40 the loot unit grows at 60% of the wave-clear bonus, so late payouts stay a share of income instead of outgrowing it
+const chestSt = () => GS_ST.find((s) => s.key === 'treasury');
+function chestEvery() { return CHEST.every; }
+/* Fortune: the fill runs from the moment the chest is ready */
+function fortFill() { if (!chT('fortune')) return 0; return clamp((GS.t - GS.chestAt + (GS.fhead || 0)) / LK.fortSecs, 0, 1); }
+function chestAmount() { const F = chT('fortune'), U = lootU(), f = fortFill(); let n = CHEST.base; if (F >= 1) n += f * LK.fillMax * U; if (F >= 2 && f >= 0.999) n += LK.fullBonus * U; return n; }
+function openChest() {
+  if (!chestReady()) return 0;
+  const F = chT('fortune'), full = F >= 1 && fortFill() >= 0.999, U = lootU();
+  let n = Math.round(chestAmount());
+  earn(n);
+  if (GS.lootCarry >= 1) { const c = Math.round(GS.lootCarry); GS.lootCarry = 0; earn(c); toast('+' + fmtN(c) + ' Shards left from loot you missed'); }
+  if (F >= 1) {   // the refill clock runs from the moment the chest was READY, so waiting up to a full cycle costs nothing; past that the extra wait is lost (and two openings are always 8 s apart), so openings cannot be banked
+    const ev = (F >= 4 && full) ? LK.fortEvery4 : CHEST.every;
+    GS.chestAt = Math.max(GS.chestAt + ev, GS.t + 8); GS.fhead = (F >= 4 && full) ? LK.fortCarry * LK.fortSecs : 0;
+  } else GS.chestAt = GS.t + CHEST.every;
+  GS.fountN = 0; GS.fountT = 0; GS.opens = (GS.opens || 0) + 1; GS.parN = 0;
+  guard('drop', () => dropLoot(F, full, U));
+  refreshStats(); sfx('chest');
+  return n;
+}
+/* ---------- loot objects ---------- */
+let LPOP = [];   // floating "+N" numbers (not saved)
+function lootInSafe(x, y) { if (!evStorm()) return true; const g = evGeom(); return Math.hypot(x - g.cx, y - g.cy) <= g.R1 * 0.92; }   // Storm: loot only goes where the safe circle will still be
+function lootSpot(rx, ry, minD, maxD, runway) {
+  const cells = WG.cells, D = WG.dist; let best = null, bs = -1e9;
+  for (let k = 0; k < 60; k++) {
+    const c = cells[(Math.random() * cells.length) | 0]; if (D[c] >= 1 << 29) continue;
+    const x = cellX(c), y = cellY(c), d = Math.hypot(x - rx, y - ry); if (d < minD || d > maxD || !lootInSafe(x, y)) continue;
+    let sc = Math.random(); for (const o of GS.loot) if (o.k !== 'shard' && Math.hypot(o.x - x, o.y - y) < 160) sc -= 1;
+    if (runway) sc += Math.min(1.5, runway(x, y));
+    if (sc > bs) { bs = sc; best = { x, y }; }
+  }
+  if (!best) { const c = nearestWalkable(rx + 200, ry); best = { x: cellX(c), y: cellY(c) }; }
+  return best;
+}
+function lstat(k) { const q = GS.lstat || (GS.lstat = {}); q[k] = (q[k] || 0) + 1; }   // small counters (test and tuning only)
+function lootCarryAdd(v) { GS.lootCarry = (GS.lootCarry || 0) + v * LK.halfBack; }
+function addLoot(o) {
+  const L = GS.loot;
+  if (o.k === 'shard') { let n = 0; for (const q of L) if (q.k === 'shard') n++; if (n >= LK.shardCap) { const i = L.findIndex((q) => q.k === 'shard'); lootCarryAdd(L[i].v); L.splice(i, 1); } }
+  else { let n = 0; for (const q of L) if (q.k !== 'shard') n++; if (n >= LK.cap) { const i = L.findIndex((q) => q.k !== 'shard'); lootCarryAdd(L[i].v); L.splice(i, 1); } }
+  L.push(o); return o;
+}
+function crateAt(k, v, x, y, extra) { const o = addLoot(Object.assign({ k, x, y, v, r: k === 'vault' ? 20 : k === 'gold' ? 15 : 13, t: 0, life: LK.crateLife, drop: 0.55, beam: 1 }, extra || {})); sfx('ldrop'); return o; }
+function shardAt(x, y, v, life) { return addLoot({ k: 'shard', x, y, v, r: 7, t: 0, life: life || LK.shardLife, ph: Math.random() * TAU }); }
+function lootTrail(c, n, each) {   // small Shards along the real walking route from the crate back to the chest
+  const pts = [], dir = [0, 0]; let x = c.x, y = c.y;
+  for (let i = 0; i < 900; i++) { const d = flowDir(x, y, dir); if (!(dir[0] || dir[1])) break; x += dir[0] * 12; y += dir[1] * 12; if (Math.hypot(x - P.x, y - P.y) < 46) break; pts.push([x, y]); }
+  if (pts.length < 6) return;
+  for (let i = 0; i < n; i++) { const p = pts[Math.min(pts.length - 1, Math.floor((i + 0.5) / n * pts.length))]; shardAt(p[0], p[1], each, LK.crateLife); }
+}
+function runway(x, y) { return 0; }
+function orbDir(x, y) {   // roll across the map past you: the longest clear run among directions that point roughly at where you are, so it can be cut off but not caught from behind for free
+  const ap = Math.atan2(P.y - y, P.x - x); let best = ap, bl = -1;
+  for (let k = 0; k < 12; k++) {
+    const a = ap + (Math.random() - 0.5) * 1.6; let l = 0; while (l < 900 && walkable(x + Math.cos(a) * l, y + Math.sin(a) * l) && lootInSafe(x + Math.cos(a) * l, y + Math.sin(a) * l)) l += 16;
+    if (l + Math.random() * 100 > bl) { bl = l; best = a; } }
+  return best;
+}
+function launchOrb(x, y, v, spd, small, a0) {
+  v *= chT('chase') >= 4 ? LK.loop : 1; const a = a0 == null ? orbDir(x, y) : a0, life = LK.orbLife + (chT('chase') >= 4 ? LK.loopBonus : 0);
+  return addLoot({ k: 'orb', x, y, v, r: small ? 9 : 13, t: 0, life, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, small: !!small, ph: Math.random() * TAU });
+}
+function launchRunner(x, y, v) {
+  v *= chT('chase') >= 4 ? LK.loop : 1;
+  return addLoot({ k: 'run', x, y, v, r: 14, t: 0, life: LK.runLife + (chT('chase') >= 4 ? LK.loopBonus : 0), wx: null, wy: 0, wt: 0, rt: 0, dn: 0, dg: LK.runnerDropGap * 0.6, ph: Math.random() * TAU });
+}
+function dropLoot(F, full, U) {
+  const C = chT('crates'), H = chT('chase'), st = chestSt(), ox = st ? st.x : P.x, oy = st ? st.y : P.y;
+  if (C >= 1) {
+    const m = (C >= 4 && GS.echo) ? LK.echo : 1; let a = (C >= 4 && GS.echoSpot && lootInSafe(GS.echoSpot.x, GS.echoSpot.y)) ? GS.echoSpot : lootSpot(ox, oy, 320, 1600);
+    GS.echo = false; GS.echoSpot = null;
+    const c1 = C >= 5 ? crateAt('vault', LK.vault * U * m, a.x, a.y, { th: LK.thrownEach * U * m }) : crateAt('crate', LK.crate * U * m, a.x, a.y);
+    if (C >= 2) lootTrail(c1, LK.trailN, LK.trailEach * U);
+    if (C >= 3) { const b = lootSpot(c1.x, c1.y, 320, 1600); crateAt('gold', LK.gold * U * m, b.x, b.y); }
+  }
+  if (H >= 1) { const s = lootSpot(ox, oy, 320, 1100); launchOrb(s.x, s.y, LK.orb * U, LK.orbSpd, false); }
+  if (H >= 3) { const n = H >= 5 ? 3 : 1; for (let i = 0; i < n; i++) { const s = lootSpot(ox, oy, 450, 1500); launchRunner(s.x, s.y, LK.runner * U); } }
+  if (F >= 5 && full) { for (let i = 0; i < 12; i++) { const a = Math.random() * TAU, d = 60 + Math.random() * 40, x = ox + Math.cos(a) * d, y = oy + Math.sin(a) * d; if (walkable(x, y)) { crateAt('gold', LK.grand * U, x, y); break; } if (i === 11) { crateAt('gold', LK.grand * U, P.x, P.y); } } }
+}
+function lootPop(x, y, v) { if (LPOP.length < 8) LPOP.push({ x, y, t: 0, s: '+' + fmtN(Math.round(v)) }); }
+function lootCollect(o) {
+  lstat(o.k + 'Caught');
+  const C = chT('crates'), H = chT('chase');
+  let v = o.v;
+  if (o.k === 'run' && H >= 5) { v = o.v * Math.pow(LK.parade, GS.parN || 0); GS.parN = (GS.parN || 0) + 1; }
+  earn(v);
+  if (o.k === 'shard') { sfx('lget'); return; }
+  lootPop(o.x, o.y, v);
+  if (o.k === 'crate' || o.k === 'gold' || o.k === 'vault') {
+    if (C >= 4) { GS.echo = true; if (!GS.echoSpot) GS.echoSpot = lootSpot(P.x, P.y, 350, 1600); }
+    if (o.k === 'vault') for (let i = 0; i < 3; i++) { const s = lootSpot(o.x, o.y, 160, 520); crateAt('crate', o.th, s.x, s.y); }
+    sfx('lcrate');
+  } else if (o.k === 'orb') {
+    if (!o.small && H >= 2) { const a = Math.atan2(o.vy, o.vx); launchOrb(o.x, o.y, LK.orbSplit * lootU(), LK.splitSpd, true, a + 1.15); launchOrb(o.x, o.y, LK.orbSplit * lootU(), LK.splitSpd, true, a - 1.15); }
+    sfx('lcrate');
+  } else if (o.k === 'run') sfx('lcrate');
+}
+const _pd = [0, 0];
+function pickWay(o) {
+  const cells = WG.cells, D = WG.dist; let bx = null, by = 0, bs = -1e9;
+  for (let k = 0; k < 10; k++) {
+    const c = cells[(Math.random() * cells.length) | 0]; if (D[c] >= 1 << 29) continue; const x = cellX(c), y = cellY(c), d = Math.hypot(x - o.x, y - o.y);
+    if (d < 220 || d > 640 || !lootInSafe(x, y) || !segWalkable(o.x, o.y, x, y)) continue;
+    const sc = Math.hypot(x - P.x, y - P.y) + Math.random() * 160; if (sc > bs) { bs = sc; bx = x; by = y; }
+  }
+  if (bx == null) { const c = nearestWalkable(o.x + (Math.random() - 0.5) * 300, o.y + (Math.random() - 0.5) * 300); bx = cellX(c); by = cellY(c); }
+  o.wx = bx; o.wy = by; o.wt = 2.4;
+}
+function updateLoot(dt) {
+  if (GS.chestRefund) { toast('Chest paths were rebuilt: ' + fmtN(GS.chestRefund) + ' Shards refunded'); GS.chestRefund = 0; }
+  const F = chT('fortune');
+  if (F >= 3 && chestReady() && fortFill() >= 0.999 && !evBlackout() && GS.fountN < LK.fountMax) {
+    GS.fountT = (GS.fountT || 0) - dt;
+    if (GS.fountT <= 0) { GS.fountT = LK.fountGap; const st = chestSt(); if (st) for (let i = 0; i < 10; i++) { const a = Math.random() * TAU, d = 50 + Math.random() * 70, x = st.x + Math.cos(a) * d, y = st.y + Math.sin(a) * d; if (walkable(x, y)) { shardAt(x, y, LK.fountEach * lootU()); GS.fountN++; break; } } }
+  }
+  for (const p of LPOP) p.t += dt; if (LPOP.length && LPOP[0].t > 1) LPOP = LPOP.filter((p) => p.t < 1);
+  const L = GS.loot; if (!L.length) return;
+  const bounce = chT('chase') >= 4, canGrab = !GS.deck && !GS.over && !(CS && CS.on);
+  let dead = false;
+  for (const o of L) {
+    o.t += dt; if (o.drop > 0) o.drop -= dt;
+    if (o.k === 'orb') {
+      const nx = o.x + o.vx * dt, ny = o.y + o.vy * dt, ok = (x, y) => walkable(x, y) && lootInSafe(x, y);
+      if (ok(nx, ny)) { o.x = nx; o.y = ny; }
+      else if (bounce || !lootInSafe(nx, ny)) { if (ok(nx, o.y)) { o.vy = -o.vy; o.x = nx; } else if (ok(o.x, ny)) { o.vx = -o.vx; o.y = ny; } else { o.vx = -o.vx; o.vy = -o.vy; } }
+      else { lootCarryAdd(o.v); lstat(o.k + 'Popped'); o.dead = true; dead = true; continue; }   // pops on the wall: half goes into the next chest
+    } else if (o.k === 'run') {
+      o.wt -= dt; o.rt -= dt;
+      const dp = Math.hypot(P.x - o.x, P.y - o.y);
+      if (o.wx == null || o.wt <= 0 || Math.hypot(o.wx - o.x, o.wy - o.y) < 26) pickWay(o);
+      else if (dp < 230 && o.rt <= 0) { o.rt = 0.6; pickWay(o); }
+      let ax = o.wx - o.x, ay = o.wy - o.y; const l = Math.hypot(ax, ay) || 1; ax /= l; ay /= l;
+      const nx = o.x + ax * LK.runSpd * dt, ny = o.y + ay * LK.runSpd * dt, ok = (x, y) => walkable(x, y) && lootInSafe(x, y);
+      if (ok(nx, ny)) { o.x = nx; o.y = ny; } else if (ok(nx, o.y)) o.x = nx; else if (ok(o.x, ny)) o.y = ny; else o.wt = 0;
+      o.ang = Math.atan2(ay, ax);
+      o.dg -= dt; if (o.dg <= 0 && o.dn < 18) { o.dg = LK.runnerDropGap; o.dn++; shardAt(o.x, o.y, LK.runnerDrop * lootU(), 45); }
+    }
+    if (o.t >= o.life) { lootCarryAdd(o.v); lstat(o.k + 'Expired'); o.dead = true; dead = true; continue; }
+    if (canGrab && Math.hypot(P.x - o.x, P.y - o.y) < P.r + o.r + (o.k === 'shard' ? 4 : 2)) { o.dead = true; dead = true; lootCollect(o); }
+  }
+  if (dead) GS.loot = GS.loot.filter((o) => !o.dead);
+}
+/* ---------- drawing: plain fills and strokes only, nothing blurred ---------- */
+const LCOL = { crate: '#ffc94a', gold: '#ffe27a', vault: '#ffb23d', orb: '#5eead4', run: '#ffe27a', shard: '#ffd36e' };
+function lootSprite(ctx, o, t, s, a) {
+  const X = sx(o.x), Y = sy(o.y) - (o.drop > 0 ? (o.drop / 0.55) ** 2 * 90 * s : 0), col = LCOL[o.k], r = o.r * s;
+  ctx.globalAlpha = a; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (o.k === 'shard') {
+    const k = (o.life - o.t) < 6 ? 0.5 + 0.5 * Math.sin(t * 14) : 1, w = 5 * s * (0.85 + 0.15 * Math.sin(t * 4 + o.ph));
+    ctx.globalAlpha = a * (0.55 + 0.45 * k); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(X, Y - w * 1.3); ctx.lineTo(X + w, Y); ctx.lineTo(X, Y + w * 1.3); ctx.lineTo(X - w, Y); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = a * 0.9; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(X, Y, w * 0.28, 0, TAU); ctx.fill(); return;
+  }
+  if (o.k === 'orb') {
+    ctx.fillStyle = col; ctx.globalAlpha = a * 0.18; ctx.beginPath(); ctx.arc(X, Y, r * 1.9, 0, TAU); ctx.fill();
+    ctx.globalAlpha = a * 0.35; ctx.beginPath(); ctx.arc(X, Y, r, 0, TAU); ctx.fill();
+    ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = 2 * V.dpr; ctx.beginPath(); ctx.arc(X, Y, r, 0, TAU); ctx.stroke();
+    const sp = t * 5 + o.ph; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6 * V.dpr; ctx.beginPath(); ctx.arc(X, Y, r * 0.62, sp, sp + 1.7); ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(X, Y, r * 0.2, 0, TAU); ctx.fill(); return;
+  }
+  const big = o.k === 'vault', gold = o.k === 'gold' || o.k === 'run', h = r;
+  if (o.k === 'run') {   // a golden crate on two quick legs
+    const sw = Math.sin(t * 16 + o.ph) * h * 0.5; ctx.strokeStyle = col; ctx.lineWidth = 2.2 * V.dpr; ctx.beginPath(); ctx.moveTo(X - h * 0.4, Y + h * 0.7); ctx.lineTo(X - h * 0.4 + sw, Y + h * 1.45); ctx.moveTo(X + h * 0.4, Y + h * 0.7); ctx.lineTo(X + h * 0.4 - sw, Y + h * 1.45); ctx.stroke();
+  }
+  ctx.fillStyle = col; ctx.globalAlpha = a * (gold ? 0.5 : 0.32); rr(ctx, X - h, Y - h * 0.85, h * 2, h * 1.7, h * 0.3); ctx.fill();
+  ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = (big ? 2.8 : 2.2) * V.dpr; rr(ctx, X - h, Y - h * 0.85, h * 2, h * 1.7, h * 0.3); ctx.stroke();
+  ctx.lineWidth = 1.5 * V.dpr; ctx.beginPath(); ctx.moveTo(X - h, Y - h * 0.15); ctx.lineTo(X + h, Y - h * 0.15); ctx.moveTo(X, Y - h * 0.85); ctx.lineTo(X, Y - h * 0.15); ctx.stroke();
+  if (big) { ctx.lineWidth = 1.5 * V.dpr; rr(ctx, X - h * 1.25, Y - h * 1.1, h * 2.5, h * 2.2, h * 0.4); ctx.globalAlpha = a * 0.6; ctx.stroke(); }
+  ctx.globalAlpha = a; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(X, Y - h * 0.15, h * 0.17, 0, TAU); ctx.fill();
+}
+function drawLoot(ctx, t) {
+  const L = GS.loot; if (!L.length && !LPOP.length && !GS.echoSpot) return;
+  const s = V.s, masked = evMasked(); ctx.save();
+  if (GS.echoSpot && chT('crates') >= 4 && onScreen(GS.echoSpot.x, GS.echoSpot.y, 60 * s)) {   // Echo Crate: where the next drop's first crate will land
+    const X = sx(GS.echoSpot.x), Y = sy(GS.echoSpot.y), k = 0.6 + 0.4 * Math.sin(t * 4); ctx.globalAlpha = (masked ? evFade(GS.echoSpot.x, GS.echoSpot.y) : 1) * k * 0.9; ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 1.8 * V.dpr; ctx.setLineDash([5 * V.dpr, 5 * V.dpr]); ctx.beginPath(); ctx.arc(X, Y, 18 * s, t * 0.8, t * 0.8 + TAU); ctx.stroke(); ctx.setLineDash([]);
+  }
+  for (const o of L) {
+    if (!onScreen(o.x, o.y, 90 * s)) continue;
+    const a = masked ? evFade(o.x, o.y) : 1; if (a <= 0.01) continue;
+    if (o.beam && !masked) lootBeam(ctx, o, t, s, 1);
+    lootSprite(ctx, o, t, s, a);
+  }
+  ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '800 ' + Math.round(13 * s) + 'px system-ui,sans-serif';
+  for (const p of LPOP) { ctx.globalAlpha = 1 - p.t * p.t; ctx.fillText(p.s, sx(p.x), sy(p.y) - 24 * s - p.t * 30 * s); }
+  ctx.restore(); ctx.globalAlpha = 1;
+}
+function lootBeam(ctx, o, t, s, k) {
+  const X = sx(o.x), Y = sy(o.y), H = (o.k === 'vault' ? 190 : 150) * s, col = LCOL[o.k], w = (o.k === 'vault' ? 6 : 4) * V.dpr;
+  ctx.globalAlpha = 0.26 * k * (0.8 + 0.2 * Math.sin(t * 3 + o.x)); ctx.fillStyle = col; ctx.fillRect(X - w, Y - H, w * 2, H);
+  ctx.globalAlpha = 0.85 * k; ctx.fillStyle = '#ffffff'; ctx.fillRect(X - 0.8 * V.dpr, Y - H, 1.6 * V.dpr, H);
+}
+/* above the darkness: beams stay visible in a Blackout, loot outside the light shows as a dim dot, and off-screen loot gets an edge arrow (the 4 nearest) */
+const _arr = [];
+function drawLootTop(ctx, t) {
+  const L = GS.loot; if (!L.length) return;
+  const s = V.s, masked = evMasked(), d = V.dpr; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  _arr.length = 0;
+  for (const o of L) {
+    if (o.k === 'shard') continue;
+    const on = onScreen(o.x, o.y, 20 * s);
+    if (on) {
+      if (masked) { if (o.beam) lootBeam(ctx, o, t, s, 0.7); else { ctx.globalAlpha = 0.6; ctx.fillStyle = LCOL[o.k]; ctx.beginPath(); ctx.arc(sx(o.x), sy(o.y), 4 * s, 0, TAU); ctx.fill(); } }
+    } else _arr.push(o);
+  }
+  if (_arr.length) {
+    _arr.sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y));
+    for (let i = 0; i < _arr.length && i < 4; i++) {
+      const o = _arr[i], px = V.W / 2 - (GS.camOff || 0) * d, py = V.H / 2, dx = sx(o.x) - px, dy = sy(o.y) - py, a = Math.atan2(dy, dx), m = 26 * d;
+      const kx = dx ? (dx > 0 ? (V.W - m - px) / dx : (m - px) / dx) : 1e9, ky = dy ? (dy > 0 ? (V.H - m - py) / dy : (m - py) / dy) : 1e9, kk = Math.min(kx, ky);
+      const X = px + dx * kk, Y = py + dy * kk, u = 9 * d;
+      ctx.globalAlpha = 0.9; ctx.fillStyle = LCOL[o.k]; ctx.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), X, Y);
+      ctx.beginPath(); ctx.moveTo(u, 0); ctx.lineTo(-u * 0.7, -u * 0.75); ctx.lineTo(-u * 0.35, 0); ctx.lineTo(-u * 0.7, u * 0.75); ctx.closePath(); ctx.fill();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+  }
+  ctx.restore(); ctx.globalAlpha = 1;
+}
+/* Fortune's fill gauge: a thin ring around the chest, full = bright and pulsing */
+function drawFortuneGauge(ctx, t) {
+  if (!chT('fortune') || !chestReady()) return; const st = chestSt(); if (!st || !onScreen(st.x, st.y, 120 * V.s)) return;
+  const f = fortFill(), s = V.s, X = sx(st.x), Y = sy(st.y), R = (Math.max(st.w, st.h) / 2 + 9) * s;
+  ctx.save(); ctx.lineCap = 'round'; ctx.globalAlpha = 0.25; ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 3 * V.dpr; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke();
+  ctx.globalAlpha = f >= 0.999 ? 0.75 + 0.25 * Math.sin(t * 6) : 0.95; ctx.strokeStyle = f >= 0.999 ? '#ffe27a' : '#c084fc'; ctx.beginPath(); ctx.arc(X, Y, R, -Math.PI / 2, -Math.PI / 2 + TAU * f); ctx.stroke(); ctx.restore(); ctx.globalAlpha = 1;
+}
 
 /* ---------- walk grid, flow field to the player, spatial hash ---------- */
 const WG = { C: 16, x0: 0, y0: 0, W: 0, H: 0, ok: null, dist: null, cells: [], tx: -1, ty: -1, t: 0 };
@@ -4031,17 +4246,15 @@ function updateTrail(dt) {
 /* ---------- you get hit ---------- */
 function playerHit(dmg, src, raw) {
   if (GS.deck || GS.over || GS.vanishT > 0 || GS.csGrace > 0) return;
-  if (!raw) dmg *= evDmgMul() * (1 - GS.stats.def) * (1 - (GS.stats.guard || 0));   // v94: Bulwark Ward
+  if (!raw) dmg *= evDmgMul() * (1 - GS.stats.def);
   if (!raw && GS.stats.thorns > 0 && src && !src.dead) { hurt(src, dmg * GS.stats.thorns, {}); if (upPerk('thorns')) applySlow(src, 0.3, 1); FX.push({ type: 'ring', x: P.x, y: P.y, r: P.r + 6, col: '#ffffff', t: 0, life: 0.18 }); }
   GS.shieldT = 5;
-  if (GS.barrier > 0) { const a = Math.min(GS.barrier, dmg); GS.barrier -= a; dmg -= a; }   // v94: Aegis barrier soaks first
-  GS.dmgTaken = (GS.dmgTaken || 0) + dmg;   // test meter: damage after Ward and barrier
+  GS.dmgTaken = (GS.dmgTaken || 0) + dmg;   // test meter
   if (GS.shield > 0) { const a = Math.min(GS.shield, dmg); GS.shield -= a; dmg -= a; if (GS.shield <= 0 && upPerk('shield')) { SH.query(P.x, P.y, 130, (e) => { if (!e.dead) applySlow(e, 0.4, 1.5); }); FX.push({ type: 'pulse', x: P.x, y: P.y, r: 130, col: '#bfe8ff', t: 0, life: 0.45 }); } }
   GS.hp -= dmg; GS.hurtT = 0.25; sfx('hurt');
   for (const w of GS.weapons) { if (w.inPrism) continue; const wd = weaponDef(w); if (wd.hk && wd.hk.procs) procWeapon(w, wd, 'hurt', P.x, P.y, w.aim || 0); }
   if (GS.drone) { const dd = droneDef(GS.drone); if (dd.hk && dd.hk.procs) procWeapon(GS.drone, dd, 'hurt', P.x, P.y, GS.drone.aim || 0); }
   if (hasPerk('vanish') && GS.hp > 0 && GS.hp < GS.stats.maxHp * 0.25 && GS.vanishCd <= 0) { GS.vanishT = 1; GS.vanishCd = 60; toast('Vanish'); }
-  if (GS.hp <= 0 && chestSaves()) return;   // v94: Undying Vault
   if (GS.hp <= 0) {
     if (hasPerk('second') && !GS.secondUsed) { GS.secondUsed = true; GS.hp = GS.stats.maxHp / 2; toastBig('Second Wind', '#ffffff'); FX.push({ type: 'pulse', x: P.x, y: P.y, r: 160, col: '#ffffff', t: 0, life: 0.6 }); return; }
     GS.hp = 0; gameOver();
@@ -4671,7 +4884,6 @@ function twLeft(d, R, dt) {
   if (stepNow - R.step > 4) R.step = stepNow - 4;
   while (R.step < stepNow) {
     R.step++; const i = R.step, n = R.list.length, beat = Math.floor(i / 4), onBeat = i % 4 === 0;
-    if (onBeat && (d.strobe || d.kick)) R.flashT = d.strobe ? 0.14 : 0;
     if (onBeat && d.kick) R.kickT = 0.18;
     if (!n) continue;
     if (d.strobe && !TW_GATE[i % 16]) continue;
@@ -4814,7 +5026,6 @@ function twDrawVolley(ctx, d, R, t) {
     ctx.strokeStyle = 'hsla(' + f.hue + ',100%,82%,' + a + ')'; ctx.lineWidth = Math.max(1.2 * (V.dpr || 1), w); ctx.stroke();
     ctx.beginPath(); ctx.arc(x1, y1, (7 + 12 * k) * s, 0, TAU); ctx.strokeStyle = 'hsla(' + f.hue + ',100%,75%,' + 0.7 * (1 - k) + ')'; ctx.lineWidth = 1.6 * s; ctx.stroke();
   }
-  if (R.flashT > 0) { ctx.beginPath(); ctx.arc(x0, y0, 120 * s, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,' + R.flashT * 1.4 + ')'; ctx.fill(); }
   if (d.kick && R.kickT > 0) { const k = 1 - R.kickT / 0.18; ctx.beginPath(); ctx.arc(x0, y0, (30 + 90 * k) * s, 0, TAU); ctx.strokeStyle = 'rgba(255,140,230,' + 0.55 * (1 - k) + ')'; ctx.lineWidth = 2.5 * s; ctx.stroke(); }
   ctx.globalCompositeOperation = 'source-over';
 }
@@ -5351,10 +5562,11 @@ function renderGame(t) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
   if (masked) { drawShots(ctx, 'pl'); drawFx(ctx, 'pl'); } else { drawShots(ctx); drawFx(ctx); }
   drawLobs(ctx); drawMounts(ctx, t); drawTowers(ctx, t); drawDrone(ctx);
-  if (!masked) drawPortals(ctx);   // v95: spawn portals are drawn on normal waves again (v87 dropped this line); in Blackout they are drawn once, under the darkness, in the masked block above
+  if (!masked) drawPortals(ctx);
+  drawLoot(ctx, t);   // v95: spawn portals are drawn on normal waves again (v87 dropped this line); in Blackout they are drawn once, under the darkness, in the masked block above
   drawPlayerGame(ctx, t);
   drawGroupArrow(ctx, GARR.lastT == null ? 0 : Math.min(0.1, Math.max(0, t - GARR.lastT))); GARR.lastT = t;
-  drawEventsTop(ctx, t);
+  drawEventsTop(ctx, t); drawLootTop(ctx, t);
   if (CS.on) drawCutscene(ctx);
 }
 function drawEnemyBodies(ctx) {
@@ -6776,7 +6988,8 @@ function bodyHtml(st) {
   }
   if (k === 'treasury') {
     const ready = chestReady();
-    let h = row({ id: 'chest', icon: 'chest', name: 'Treasure Chest', desc: (ready ? 'Ready: ' + fmtN(chestAmount()) + ' Shards inside' : 'Refills in ' + fmtTime(GS.chestAt - GS.t)) + ' \u00b7 every ' + chestEvery() + ' s', cls: ready ? 'running' : '', btns: btn({ act: 'chest', label: ready ? 'Open' : 'Wait', ok: ready }) });
+    const fF = chT('fortune') ? fortFill() : 0, nLoot = GS.loot.filter((o) => o.k !== 'shard').length;
+    let h = row({ id: 'chest', icon: 'chest', name: 'Treasure Chest', desc: (ready ? 'Ready: ' + fmtN(chestAmount()) + ' Shards inside' + (chT('fortune') ? (fF >= 0.999 ? ' \u00b7 full' : ' \u00b7 ' + Math.round(fF * 100) + '% full') : '') : 'Refills in ' + fmtTime(GS.chestAt - GS.t)) + ' \u00b7 every ' + chestEvery() + ' s' + (nLoot ? ' \u00b7 ' + nLoot + ' loot out on the map' : '') + (GS.lootCarry >= 1 ? ' \u00b7 +' + fmtN(GS.lootCarry) + ' waiting from missed loot' : ''), cls: ready ? 'running' : '', btns: btn({ act: 'chest', label: ready ? 'Open' : 'Wait', ok: ready }) });
     h += head('Chest paths', 'up to 2 paths \u00b7 only one past Tier 2');
     for (const p of CHEST_PATHS) {
       const t = chT(p.id), lock = chestLock(p.id), now = t ? p.tiers[t - 1] : null;
@@ -6971,7 +7184,7 @@ function sfxApply() { if (SFXB && AC) SFXB.gain.setTargetAtTime(sfxLevel(), AC.c
 function nz(t0, dur, f, q, g, type) { const s = AC.createBufferSource(); s.buffer = NOISE; s.playbackRate.value = 0.7 + Math.random() * 0.6; const fl = AC.createBiquadFilter(); fl.type = type || 'bandpass'; fl.frequency.value = f; fl.Q.value = q; const a = AC.createGain(); a.gain.setValueAtTime(0.0001, t0); a.gain.exponentialRampToValueAtTime(g, t0 + 0.004); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); s.connect(fl); fl.connect(a); a.connect(SFXB || MASTER); s.start(t0, Math.random() * 0.5); s.stop(t0 + dur + 0.02); return fl; }
 function sweep(t0, dur, f0, f1, g, type) { const o = AC.createOscillator(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur); const a = AC.createGain(); a.gain.setValueAtTime(0.0001, t0); a.gain.exponentialRampToValueAtTime(g, t0 + 0.006); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(a); a.connect(SFXB || MASTER); o.start(t0); o.stop(t0 + dur + 0.02); }
 const SFX_GAP = { shot: 0.05, pop: 0.04, crack: 0.06, hurt: 0.12, boom: 0.07, zap: 0.08, flame: 0.12, pulse: 0.1, mount: 0.09, volley: 0.2 };
-Object.assign(SFX_GAP, { pzshot: 0.09, chest: 0.3, pzin: 0.3, pzpop: 0.3, pzgrab: 0.3, tele: 0.15, dart: 0.07, lunge: 0.2, charge: 0.3, slam: 0.3, enrage: 1 });
+Object.assign(SFX_GAP, { lget: 0.04, lcrate: 0.08, ldrop: 0.15, pzshot: 0.09, chest: 0.3, pzin: 0.3, pzpop: 0.3, pzgrab: 0.3, tele: 0.15, dart: 0.07, lunge: 0.2, charge: 0.3, slam: 0.3, enrage: 1 });
 function sfx(k, d) { if (window.__sfxLog) window.__sfxLog.push([k, GS && +GS.phaseT.toFixed(2), k === 'shot' ? (d && d.dmg >= 25 ? 'heavy' : 'light') : '']);
   if (!AC || !SAVE.sound || AC.state !== 'running') return;
   const t = AC.currentTime; if (SFX_GAP[k] && t - (SFX_LAST[k] || 0) < SFX_GAP[k]) return; SFX_LAST[k] = t;
@@ -7024,11 +7237,10 @@ function sfx(k, d) { if (window.__sfxLog) window.__sfxLog.push([k, GS && +GS.pha
       for (let i = 0; i < 5; i++) nz(t + 0.3 + i * 0.16, 0.018, 6500 + i * 500, 6, 0.03); break;   // and a few crackles as it charges
     case 'pzpop': nz(t, 0.06, 1100, 1, 0.2, 'lowpass'); sweep(t, 0.16, 120, 45, 0.16); { const f = nz(t + 0.02, 0.32, 2400, 0.9, 0.08, 'highpass'); f.frequency.exponentialRampToValueAtTime(7000, t + 0.3); } for (let i = 0; i < 6; i++) nz(t + 0.05 + i * 0.035, 0.016, 8000, 6, 0.04); break;
     case 'pzgrab': { const f = nz(t, 0.4, 700, 1.4, 0.09); f.frequency.exponentialRampToValueAtTime(5200, t + 0.36); } sweep(t + 0.3, 0.18, 150, 50, 0.14); nz(t + 0.32, 0.12, 3000, 0.7, 0.06); for (let i = 0; i < 8; i++) nz(t + 0.34 + i * 0.03, 0.015, 7000 + (i % 3) * 900, 6, 0.035); break;
-    case 'chest': { nz(t, 0.02, 3500, 4, 0.12); { const f = nz(t + 0.03, 0.24, 1100, 0.8, 0.07); f.frequency.exponentialRampToValueAtTime(2600, t + 0.25); } sweep(t + 0.02, 0.12, 120, 50, 0.1);   // latch, lid whoosh, thump
-      const o = d || {}; if (o.h >= 3) for (let i = 0; i < 6; i++) nz(t + 0.12 + i * 0.045, 0.016, 6200 + (i % 2) * 1400, 6, 0.04);   // Hoard: bright crackle sprinkle
-      if (o.b >= 3) { nz(t + 0.1, 0.4, 420, 0.7, 0.14, 'lowpass'); sweep(t + 0.1, 0.35, 110, 42, 0.12); }   // Bulwark: deep soft whoomp
-      if (o.a >= 3) { const f = nz(t + 0.1, 0.22, 1500, 3, 0.07); f.frequency.exponentialRampToValueAtTime(6000, t + 0.3); nz(t + 0.3, 0.06, 5200, 4, 0.08); }   // Arsenal: charge-up zap
-      break; }
+    case 'chest': nz(t, 0.02, 3500, 4, 0.12); { const f = nz(t + 0.03, 0.24, 1100, 0.8, 0.07); f.frequency.exponentialRampToValueAtTime(2600, t + 0.25); } sweep(t + 0.02, 0.12, 120, 50, 0.1); break;   // latch, lid whoosh, thump
+    case 'lget': nz(t, 0.025, 5200, 3, 0.035); break;   // v96: small Shard pick-up, a soft dry tick
+    case 'lcrate': nz(t, 0.05, 2600, 1.4, 0.07); { const f = nz(t + 0.02, 0.14, 1400, 1, 0.05); f.frequency.exponentialRampToValueAtTime(3800, t + 0.15); } sweep(t, 0.09, 200, 90, 0.06); break;   // crate / orb / runner caught: soft thump and a short rising whoosh
+    case 'ldrop': { const f = nz(t, 0.3, 3200, 0.8, 0.045); f.frequency.exponentialRampToValueAtTime(500, t + 0.3); } nz(t + 0.26, 0.06, 700, 1, 0.07, 'lowpass'); break;   // a crate falls in: falling whoosh, dull thud
   }
 }
 
@@ -7550,7 +7762,7 @@ function resize() {
 }
 addEventListener('resize', resize);
 function startRun() {
-  csCancel(); newRun(); EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; PORTALS = []; PORTAL_RECENT = []; WV.queue = []; WV.full = null; WV.boss = null; WV.total = 0; WV.killed = 0;
+  csCancel(); newRun(); LPOP = []; EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; PORTALS = []; PORTAL_RECENT = []; WV.queue = []; WV.full = null; WV.boss = null; WV.total = 0; WV.killed = 0;
   P.x = M.spawn.x; P.y = M.spawn.y; const q = resolveCollisions(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; camX = P.x; camY = P.y;
   for (const st of GS_ST) { st.blocked = boxDist(st, P.x, P.y) <= 6; }
   SAVE.runs++; persist(); UI.menuOn = false; menuEl.classList.remove('on'); $('#hint').classList.remove('gone'); clearTimeout(hintTO); hintTO = setTimeout(hideHint, 12000);
@@ -7579,7 +7791,7 @@ function tick(dt) {
   // movement
   { const [ix, iy] = inputVec(); if ((ix || iy) && !GS.moved) { GS.moved = true; hideHint(); } movePlayer(ix * S.speed * dt, iy * S.speed * dt); }
   deckBarrier();
-  guard('enemies', updateEnemies, dt); guard('portals', updatePortals, dt); guard('weapons', updateWeapons, dt); guard('mounts', updateMounts, dt); guard('drone', updateDrone, dt); guard('towers', twUpdate, dt); guard('events', evUpdate, dt); guard('bullets', updateBullets, dt); guard('ext', updateExt, dt); guard('lobs', updateLobs, dt); guard('zones', updateZones, dt); guard('timers', updateTimers, dt); guard('trail', updateTrail, dt); guard('save', rsTick, dt);
+  guard('enemies', updateEnemies, dt); guard('portals', updatePortals, dt); guard('weapons', updateWeapons, dt); guard('mounts', updateMounts, dt); guard('drone', updateDrone, dt); guard('towers', twUpdate, dt); guard('events', evUpdate, dt); guard('bullets', updateBullets, dt); guard('ext', updateExt, dt); guard('lobs', updateLobs, dt); guard('zones', updateZones, dt); guard('loot', updateLoot, dt); guard('timers', updateTimers, dt); guard('trail', updateTrail, dt); guard('save', rsTick, dt);
   for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); if (FX.length > 420) FX = FX.slice(FX.length - 420);
   for (const s of SHARDS_FX) s.t += dt; SHARDS_FX = SHARDS_FX.filter((s) => s.t < s.life);
 }
@@ -7643,7 +7855,7 @@ function init() {
 window.Game = { get AC_() { return AC; }, get LIMITER_() { return LIMITER; }, EVT, evGeom, evBlackout, speedDR, spinMulOf, buyTower, sellTower, buyTowerTier, twActivate, twDef, twCost, twWhy, twOffer, twState, get TW_BTN() { return TW_BTN; }, TWR, get TWBUS() { return TWBUS; },
   get music() { return MUS; }, musicLevel, sfxLevel, get sfxBus() { return SFXB; },
   get GS() { return GS; }, P, M, V, SAVE, WG, get EN() { return EN; }, get BUL() { return BUL; }, get TOWERS() { return TOWERS; }, get ST() { return GS_ST; }, joy, keysDown,
-  startRun, startWave, mkEnemy, prismInsert, prismGrab, buyChestTier, openChest, chestReady, chestAmount, chestEvery, CHEST_PATHS, PRISM, rpTotal, rpBank, get FX() { return FX; }, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
+  startRun, startWave, mkEnemy, prismInsert, prismGrab, buyChestTier, openChest, chestReady, chestAmount, chestEvery, CHEST_PATHS, get LOOT() { return GS.loot; }, fortFill, lootU, LK, chT, chestLock, PRISM, rpTotal, rpBank, get FX() { return FX; }, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
   get CS() { return CS; }, csSkip, csCancel, csIntro, continueRun, rsCapture, weaponDef, WEAPONS, CRAFTS, CRAFT_TIERS, DRONE, buyDroneTier, buyCraftTier, craftItem, droneDef, buyDrone, bodyHtml, endWave, get GARR() { return GARR; }, get XO() { return XO; }, hurt, audioInit, nz, get AC() { return AC; }, set AC(v) { AC = v; }, get SFXB() { return SFXB; }, set SFXB(v) { SFXB = v; }, get SAVE() { return SAVE; }, get WSFX_LAST() { return WSFX_LAST; }, wsfxPlay, weaponSfx, get WSFX_FAM() { return WSFX_FAM; }, get PORTALS() { return PORTALS; }, get WV() { return WV; }, xs, isBossWave, isSovWave, get MINES() { return MINES; }, MINE, INTERMISSION, FIRST_PREP,
   get cols() { return cols; }, get npInfo() { return { voices: MUS && MUS.info ? MUS.info() : null, track: MUS && MUS.track, failed: MUS && MUS.failed || '', state: typeof NP_STATE === 'string' ? NP_STATE : null, ac: AC ? AC.state : null, bus: MUS && MUS.bus ? MUS.bus.gain.value : null, dur: MUS && MUS.buf ? MUS.buf.duration : null, loop: MUS && MUS.src ? [MUS.src.loop, MUS.src.loopStart, MUS.src.loopEnd] : null, fallback: !!(MUS && !MUS.src && !MUS.buf && MUS.lay) }; }, musicApply, renderGame, drawStationsLive, get STA() { return STA; }, get mainCtx() { return mainCtx; }, get camX() { return camX; }, get camY() { return camY; },
   setCam(x, y) { camX = x; camY = y; }, setSpeed(k) { SPEED = k; }, tick, inputVec, get PORTALS() { return PORTALS; }, get WV() { return WV; }, get EBUL() { return EBUL; }, get TELE() { return TELE; }, get HAZ() { return HAZ; }, get SHOCK() { return SHOCK; }, MOVES, playerHit, HITLOG, deckBlocks, get DECK() { return DECK; }, flowDir,
@@ -7728,7 +7940,15 @@ function continueRun() {
   if (typeof GS.cores !== 'number') GS.cores = 0;
   // v94: Research, Interest, Blast Radius and Chill are gone. Refund the Shards an older save spent on those upgrades; Research levels are dropped
   { const old = { interest: [50, 1.13], blast: [60, 1.15], chill: [60, 1.15] }; for (const id in old) { const n = GS.lv && GS.lv[id] || 0; let r = 0; for (let i = 0; i < n; i++) r += Math.round(old[id][0] * Math.pow(old[id][1], i)); if (r) GS.shards += r; if (GS.lv) delete GS.lv[id]; } }
-  GS.res = {}; GS.rpPend = 0; if (!GS.chest) GS.chest = {}; if (GS.prism === undefined) GS.prism = null; if (typeof GS.barrier !== 'number') GS.barrier = 0;
+  GS.res = {}; GS.rpPend = 0; if (!GS.chest) GS.chest = {}; if (GS.prism === undefined) GS.prism = null; 
+  // v96: the chest paths were rebuilt (Hoard / Bulwark / Arsenal -> Crates / Chase / Fortune). A save that bought old tiers gets every Shard back (the tiers cost the same, so the refund is exact) and starts the new paths from zero; old barrier, Ward and Overdrive boosts are dropped
+  { const oc = GS.chest || {}, old = ['hoard', 'bulwark', 'arsenal']; let back = 0; const CC = [500, 1200, 3000, 7000, 16000];
+    for (const id of old) { const n = oc[id] || 0; for (let i = 0; i < n; i++) back += CC[i]; delete oc[id]; }
+    if (back) { GS.shards += back; if (GS.spent) delete GS.spent.chest; GS.chestRefund = back; }
+    GS.chest = oc; delete GS.barrier; delete GS.barrierMax;
+    GS.buffs = (GS.buffs || []).filter((b) => b.id !== 'ward' && b.id !== 'ovr' && b.id !== 'ovd' && b.id !== 'gold');
+    if (!Array.isArray(GS.loot)) GS.loot = []; for (const k of ['lootCarry', 'fhead', 'fountN', 'fountT', 'parN']) if (typeof GS[k] !== 'number') GS[k] = 0; if (GS.echo == null) GS.echo = false; if (GS.echoSpot === undefined) GS.echoSpot = null;
+  }
   if (typeof GS.hatchUses !== 'number') GS.hatchUses = 0;
   if (typeof GS.warpUses !== 'number') GS.warpUses = 0;
   EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; PORTALS = []; PORTAL_RECENT = [];
