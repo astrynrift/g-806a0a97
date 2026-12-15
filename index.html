@@ -2992,7 +2992,7 @@ function mkEnemy(kind, x, y, o) {
    A portal opens PORTAL_LEAD seconds before its enemy would have spawned and the enemy emerges at the old spawn time, so pacing is unchanged.
    Spots: walkable floor with a flow path to the player, PORTAL_MIN..PORTAL_MAX world units away (straight line), in one of 6 angle sectors.
    Sector choice rotates through the least-used sectors of the recent portals so batches come from several sides. Bosses/Sovereigns keep the old edge spawn. */
-const PORTAL_LEAD = 1.0, PORTAL_MIN = 260, PORTAL_CLOSE = 130, PORTAL_MAX = 760, PORTAL_SECTORS = 6, PORTAL_CAP = 40;
+const PORTAL_LEAD = 1.0, PORTAL_MIN = 260, PORTAL_CLOSE = 130, PORTAL_MAX = 760, PORTAL_SECTORS = 6, PORTAL_CAP = 64;   // v95: 40 -> 64 so a stalled late crowd (200 cap, hundreds queued) never has a queued enemy whose portal is not drawn
 let PORTALS = [], PORTAL_RECENT = [];
 function pickPortalSpot() {
   // Portal spread (Chase 2026-12-10): 6 sectors around the player. Each sector collects far points (260..760) and close points (130..260).
@@ -3788,7 +3788,7 @@ function updateWeapons(dt) {
     if (w.inPrism) continue;   // v94: a weapon inside the Prism can't be used
     const d = weaponDef(w), mag = magOf(d);
     if (d.hk && d.hk.procs) procWeapon(w, d, 'timer', dt);   // v73 timed path effects (also for orbit / aura weapons)
-    if (d.aura) { auraTick(w, d, dt); weaponSfx(w.id, w.craft); continue; }
+    if (d.aura) { auraTick(w, d, dt); w.auSfxT = (w.auSfxT || 0) - dt; if (w.auSfxT <= 0) { w.auSfxT = 1 / (WEAPONS[w.id].rate * PLAYER_ATK_SPD); sfx('pulse'); } continue; }   // v95: Wide Chill keeps Frost Pulse's own pulse sound, at Frost Pulse's own pace
     if (d.type === 'x_orbit') { w.ammo = mag; w.rl = 0; continue; }   // v72: blades always out, nothing to fire or reload
     // regenerated ammo trickles in even mid-fight
     if (S.regAmmo > 0 && w.ammo < mag) { w.regenAcc += S.regAmmo * dt / 2; while (w.regenAcc >= 1 && w.ammo < mag) { w.regenAcc -= 1; w.ammo++; } if (w.ammo >= mag) w.regenAcc = 0; }
@@ -3826,8 +3826,8 @@ function fireWeapon0(w, d, a, tgt, echo) {
   const pierce = S.pierce + (d.pierceX || 0), col = d.col;
   const B = (ang, extra) => { const [dm, crit] = rollDmg(d.dmg, scale); return bolt(Object.assign({ x: o.x + Math.cos(ang) * 16, y: o.y + Math.sin(ang) * 16, a: ang, spd, dmg: dm, crit, range, r: 4 * (d.size || 1), col, pierce, scale, w,
     ignoreArmour: d.ignoreArmour, armourBonus: d.armourBonus, hitAmp: d.hitAmp, pierceAmp: d.pierceAmp, hk: d.hk }, extra)); };
-  if (w.prism) sfx('pzshot');   // v94: crystal fizz layered on top of the weapon's own sound
-  if (!weaponSfx(w.id, w.craft)) sfx(d.type === 'flame' ? 'flame' : d.type === 'arc' || d.type === 'static' ? 'zap' : d.type === 'pulse' ? 'pulse' : 'shot', d);   // v57: later weapons + their crafts use the subtle family sounds
+  { const bd = WEAPONS[w.id], bt = bd.type;   // v95 (Chase): a weapon keeps its ORIGINAL firing sound through crafts, tiers and the Prism: the sound comes only from the base weapon (its own type and base damage)
+    if (!weaponSfx(w.id)) sfx(bt === 'flame' ? 'flame' : bt === 'arc' ? 'zap' : bt === 'pulse' ? 'pulse' : 'shot', bd); }
   if (d.type.charCodeAt(0) === 120 && d.type[1] === '_') { xFire(w, d, a, tgt, scale, o, range, spd); return; }   // the 20 open-space weapons (14b-weapons-ext.js)
   switch (d.type) {
     case 'bolt': {
@@ -5351,6 +5351,7 @@ function renderGame(t) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
   if (masked) { drawShots(ctx, 'pl'); drawFx(ctx, 'pl'); } else { drawShots(ctx); drawFx(ctx); }
   drawLobs(ctx); drawMounts(ctx, t); drawTowers(ctx, t); drawDrone(ctx);
+  if (!masked) drawPortals(ctx);   // v95: spawn portals are drawn on normal waves again (v87 dropped this line); in Blackout they are drawn once, under the darkness, in the masked block above
   drawPlayerGame(ctx, t);
   drawGroupArrow(ctx, GARR.lastT == null ? 0 : Math.min(0.1, Math.max(0, t - GARR.lastT))); GARR.lastT = t;
   drawEventsTop(ctx, t);
@@ -6971,7 +6972,7 @@ function nz(t0, dur, f, q, g, type) { const s = AC.createBufferSource(); s.buffe
 function sweep(t0, dur, f0, f1, g, type) { const o = AC.createOscillator(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur); const a = AC.createGain(); a.gain.setValueAtTime(0.0001, t0); a.gain.exponentialRampToValueAtTime(g, t0 + 0.006); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(a); a.connect(SFXB || MASTER); o.start(t0); o.stop(t0 + dur + 0.02); }
 const SFX_GAP = { shot: 0.05, pop: 0.04, crack: 0.06, hurt: 0.12, boom: 0.07, zap: 0.08, flame: 0.12, pulse: 0.1, mount: 0.09, volley: 0.2 };
 Object.assign(SFX_GAP, { pzshot: 0.09, chest: 0.3, pzin: 0.3, pzpop: 0.3, pzgrab: 0.3, tele: 0.15, dart: 0.07, lunge: 0.2, charge: 0.3, slam: 0.3, enrage: 1 });
-function sfx(k, d) { if (window.__sfxLog) window.__sfxLog.push([k, GS && +GS.phaseT.toFixed(2)]);
+function sfx(k, d) { if (window.__sfxLog) window.__sfxLog.push([k, GS && +GS.phaseT.toFixed(2), k === 'shot' ? (d && d.dmg >= 25 ? 'heavy' : 'light') : '']);
   if (!AC || !SAVE.sound || AC.state !== 'running') return;
   const t = AC.currentTime; if (SFX_GAP[k] && t - (SFX_LAST[k] || 0) < SFX_GAP[k]) return; SFX_LAST[k] = t;
   switch (k) {
@@ -7078,7 +7079,7 @@ function wsfxPlay(fam, t) {
 }
 // id: base weapon id (or 'drone'); returns the family played, or null when the weapon keeps its original sound
 function weaponSfx(id, craft) {
-  const fam = id === 'drone' ? 'drone' : craft === 'widechill' ? 'aura' : WSFX_FAM[id]; if (!fam) return null;
+  const fam = id === 'drone' ? 'drone' : WSFX_FAM[id]; if (!fam) return null;   // v95: the family depends only on the base weapon, never on its craft
   if (window.__wf) window.__wf.push([id, craft || null, fam]);
   if (!AC || !SAVE.sound || AC.state !== 'running') return fam;
   const t = AC.currentTime; if (t - (WSFX_LAST[fam] || -9) < WSFX_GAP[fam]) return fam; WSFX_LAST[fam] = t;
