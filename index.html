@@ -7296,7 +7296,7 @@ popEl.addEventListener('click', (ev) => {
     case 'buyd': ok = buyDrone(); break; case 'buyt': ok = buyTower(arg); break; case 'sellt': ok = sellTower(arg); break; case 'ttier': ok = buyTowerTier(arg); break; case 'selld': ok = sellDrone(); break;
     case 'craft': ok = craftItem(arg); break; case 'ctier': ok = buyCraftTier(arg); break; case 'dtier': ok = buyDroneTier(arg); break; case 'perk': ok = buyPerk(arg); break;
     case 'vend': ok = buyVend(arg); break;
-    case 'chest': { const n = openChest(); ok = n > 0; if (ok) toast('+' + fmtN(n) + ' Shards from the chest' + dropNote()); break; }
+    case 'chest': { const n = openChest(); ok = n > 0; if (ok) toast('+' + fmtN(n) + ' Shards from the chest'); break; }
     case 'warp': ok = warp(UI.st); if (ok) { closeStation('away'); flash(); sfx('warp'); return; } break;
     case 'hatch': ok = useHatch(); if (ok) { closeStation('away'); flash(); sfx('warp'); toast('Up on the Upper Deck: you are safe'); return; } break;
   }
