@@ -2071,7 +2071,7 @@ function computeStats() {
   s.shotSpd = 1; s.rangeMul = speedDR(1 + up('range'));   // v68: uncapped, diminishing returns only
   s.speed = PLAYER_BASE.speed * (1 + up('step')) * buffMul('speed');
   s.discount = 0; s.refund = SELL_BASE;
-  s.slots = 5;   // v94 (Chase): 5 weapon slots by default (the Research slot unlocks are gone)
+  s.slots = 6;   // v111 (Chase): 6 weapon slots by default (was 5 since v94; the Research slot unlocks are gone)
   s.deckStay = HATCH.stay;
   return s;
 }
