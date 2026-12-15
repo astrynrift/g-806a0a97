@@ -1857,7 +1857,7 @@ const PLAYER_BASE = { hp: 100, regen: 0.5, speed: 184.11 }; // was 216.6, -15% (
 // hp, spd (units/s), dmg (contact hit), shards, r (body radius), from (first wave), w (spawn weight once unlocked)
 const ETYPES = {
   chaser:   { name: 'Chaser', col: '#ff6b57', hp: 20, spd: 78, dmg: 6, sh: 1, r: 12, from: 1, w: 10 },
-  dodger:   { name: 'Dodger', col: '#2fe0c8', hp: 16, spd: 120, dmg: 5, sh: 1, r: 11, from: 5, w: 6 },
+  dodger:   { name: 'Flanker', col: '#2fe0c8', hp: 16, spd: 120, dmg: 5, sh: 1, r: 11, from: 5, w: 6 },
   swarm:    { name: 'Swarmlings', col: '#b8f04a', hp: 4, spd: 100, dmg: 2, sh: 0.25, r: 5, from: 8, w: 3, pack: 10 },
   bruiser:  { name: 'Bruiser', col: '#ffb23f', hp: 112.5, spd: 46, dmg: 16, sh: 5, r: 20, from: 12, w: 3 },
   splitter: { name: 'Splitter', col: '#4d9dff', hp: 60, spd: 62, dmg: 8, sh: 3, r: 15, from: 18, w: 3 },
@@ -3189,6 +3189,8 @@ function spawnMul(w) {
   return SPAWN_MUL[SPAWN_MUL.length - 1][1];
 }
 function waveCount(w) { return Math.round(waveCountBase(w) * spawnMul(w)); }
+/* Flanker (internal kind 'dodger'; Chase 2026-12-15): rush -> 0.18 s tell -> side dart to a 135 px ring ~60 deg round the player -> 0.10 s hitch -> cut-in aimed once (locked, sidesteppable) -> rush; next flank ~1.4 s later from the other side */
+const FLK = { trig: 175, min: 70, ring: 135, arc: 1.05, tell: 0.18, tellSpd: 0.3, dart: 0.34, dartSpd: 3.4, hitch: 0.10, hitchSpd: 0.25, cut: 0.45, cutSpd: 2.6, rush: 1.0, cd: 1.4 };
 const SMALL_FRY = { chaser: 1, dodger: 1, swarm: 1 };
 function typeWeights(w) {
   const out = []; let late = 0;
@@ -3401,7 +3403,27 @@ function updateEnemies(dt) {
     else { flowDir(e.x, e.y, _dir); mx = _dir[0]; my = _dir[1]; if (!mx && !my) { mx = dx / dist; my = dy / dist; }
       else if (!e.boss) { const lx = mx - my * e.lane, ly = my + mx * e.lane, ll = Math.hypot(lx, ly); mx = lx / ll; my = ly / ll; } }
     // type behaviour
-    if (e.kind === 'dodger') { const wv = Math.sin(GS.t * 4.2 + e.phase) * 0.75; const ox = -my * wv, oy = mx * wv; mx += ox; my += oy; const l = Math.hypot(mx, my) || 1; mx /= l; my /= l; e.tilt = wv * 0.35; }
+    if (e.kind === 'dodger') {   // Flanker: rush -> tell -> side dart -> hitch -> cut-in burst (FLK)
+      const F = e.fl || (e.fl = { s: 'rush', t: 0, cd: 0.2 + Math.random() * 0.5, side: Math.random() < 0.5 ? 1 : -1, n: 0, tr: [], dx: 0, dy: 0, fx: 0, fy: 0 });
+      F.t -= dt; F.cd -= dt;
+      if ((hidden || onDeck) && F.s !== 'rush') { F.s = 'rush'; F.cd = FLK.cd; }
+      const ux = dx / dist, uy = dy / dist;
+      if (F.s === 'rush' && !hidden && !onDeck && F.cd <= 0 && dist < FLK.trig && dist > FLK.min && segWalkable(e.x, e.y, px, py)) {
+        let ok = false;   // flank point on the ring, FLK.arc radians round from where the Flanker is now; flip sides if a wall is in the way
+        for (let k = 0; k < 2 && !ok; k++) {
+          const a0 = Math.atan2(-uy, -ux) + F.side * FLK.arc, fx = px + Math.cos(a0) * FLK.ring, fy = py + Math.sin(a0) * FLK.ring;
+          if (walkable(fx, fy) && segWalkable(e.x, e.y, fx, fy)) { const l = Math.hypot(fx - e.x, fy - e.y) || 1; F.dx = (fx - e.x) / l; F.dy = (fy - e.y) / l; F.fx = fx; F.fy = fy; ok = true; } else F.side = -F.side;
+        }
+        if (ok) { F.s = 'tell'; F.t = FLK.tell; } else F.cd = 0.3;
+      }
+      if (F.s === 'rush') { spd *= FLK.rush; }
+      else if (F.s === 'tell') { mx = F.dx; my = F.dy; spd *= FLK.tellSpd; e.ang = Math.atan2(F.dy, F.dx); if (F.t <= 0) { F.s = 'dart'; F.t = FLK.dart; } }
+      else if (F.s === 'dart') { mx = F.dx; my = F.dy; spd *= FLK.dartSpd; e.ang = Math.atan2(F.dy, F.dx); if (F.t <= 0 || Math.hypot(F.fx - e.x, F.fy - e.y) < 10) { F.s = 'hitch'; F.t = FLK.hitch; } }
+      else if (F.s === 'hitch') { mx = F.dx; my = F.dy; spd *= FLK.hitchSpd; e.ang = Math.atan2(dy, dx); if (F.t <= 0) { F.s = 'cut'; F.t = FLK.cut; F.dx = ux; F.dy = uy; } }
+      else if (F.s === 'cut') { mx = F.dx; my = F.dy; spd *= FLK.cutSpd; e.ang = Math.atan2(F.dy, F.dx); if (F.t <= 0) { F.s = 'rush'; F.cd = FLK.cd; F.side = -F.side; F.n++; } }
+      if (F.s === 'dart' || F.s === 'cut') { F.tr.push(e.x, e.y); if (F.tr.length > 22) F.tr.splice(0, 2); } else if (F.tr.length) F.tr.splice(0, 2);
+      e.tilt = 0;
+    }
     else if (e.kind === 'charger') {
       e.stT -= dt;
       if (e.st === 'walk') { e.cd -= dt; if (e.cd <= 0 && dist < 270 && !hidden && !onDeck) { e.st = 'wind'; e.stT = 0.6; e.lockX = dx / dist; e.lockY = dy / dist; } }
@@ -5547,7 +5569,7 @@ const center = (pts) => { const cx = pts.reduce((s, p) => s + p[0], 0) / pts.len
 /* shape table, local units (the enemy faces +x). k = body radius in these units, ir = inner radius for outline weight */
 const SHAPES = {
   chaser: { sil: center([[2, 0], [-1.45, -1.6], [-1.45, 1.6]]), k: 2.0, ir: 1.0, rot: true },
-  dodger: { sil: [[0, -1.5], [1.154, 0], [0, 1.5], [-1.154, 0]], k: 1.45, ir: 0.85, rot: false },
+  dodger: { sil: [[1.75, 0], [-0.95, 1.05], [-0.4, 0], [-0.95, -1.05]], k: 1.45, ir: 0.85, rot: true },
   bruiser: { sil: reg(6, 2.9, 0), k: 2.9, ir: 2.5, rot: false,
     det: [{ s: reg(6, 1.5, 0), w: 0.3 }, { f: reg(6, 0.5, 0), core: 0.55 }] },
   swarm: { sil: reg(16, 0.42, 0), k: 0.42, ir: 0.42, rot: false },
@@ -5775,7 +5797,20 @@ function renderGame(t) {
   drawEventsTop(ctx, t); drawLootTop(ctx, t);
   if (CS.on) drawCutscene(ctx); else if (IGN.tail) ignTailDraw();
 }
+function drawFlankTrail(ctx) {   // Flanker dart/cut-in streak + tell line: plain fills/strokes, no shadowBlur
+  let any = false; for (const e of EN) if (e.fl && e._vis && (e.fl.tr.length >= 6 || e.fl.s === 'tell')) { any = true; break; } if (!any) return;
+  ctx.save(); ctx.lineCap = 'round'; ctx.globalCompositeOperation = 'lighter';
+  for (const e of EN) { const F = e.fl; if (!F || e.kind !== 'dodger' || !e._vis) continue;
+    if (F.tr.length >= 6) { const n = F.tr.length / 2, L = [], R = [], hx = F.tr[2 * n - 2], hy = F.tr[2 * n - 1];
+      for (let i = 0; i < n; i++) { const t = i / (n - 1), j0 = Math.max(0, i - 1), j1 = Math.min(n - 1, i + 1), tx = F.tr[2 * j1] - F.tr[2 * j0], ty = F.tr[2 * j1 + 1] - F.tr[2 * j0 + 1], tl = Math.hypot(tx, ty) || 1, w = (0.3 + 2.7 * t * Math.sqrt(t)) * V.s * 0.9, nx = -ty / tl * w, ny = tx / tl * w, X = sx(F.tr[2 * i]), Y = sy(F.tr[2 * i + 1]); L.push(X + nx, Y + ny); R.push(X - nx, Y - ny); }
+      const gr = ctx.createLinearGradient(sx(F.tr[0]), sy(F.tr[1]), sx(hx), sy(hy)); gr.addColorStop(0, 'rgba(47,224,200,0)'); gr.addColorStop(0.55, 'rgba(47,224,200,0.38)'); gr.addColorStop(1, 'rgba(150,255,235,0.75)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(L[0], L[1]); for (let i = 1; i < n; i++) ctx.lineTo(L[2 * i], L[2 * i + 1]); for (let i = n - 1; i >= 0; i--) ctx.lineTo(R[2 * i], R[2 * i + 1]); ctx.closePath(); ctx.fill(); }
+    if (F.s === 'tell') { const k = 1 - Math.max(0, F.t) / FLK.tell, L = (18 + 22 * k) * V.s, a = Math.atan2(F.dy, F.dx), x0 = sx(e.x) + Math.cos(a) * 15 * V.s, y0 = sy(e.y) + Math.sin(a) * 15 * V.s; ctx.strokeStyle = 'rgba(190,255,245,' + (0.35 + 0.5 * k).toFixed(2) + ')'; ctx.lineWidth = 2 * V.s; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + Math.cos(a) * L, y0 + Math.sin(a) * L); ctx.stroke(); }
+  }
+  ctx.restore();
+}
 function drawEnemyBodies(ctx) {
+  drawFlankTrail(ctx);
   for (let pass = 0; pass < 2; pass++) for (const e of EN) {
     if (!e._vis || (pass === 0) === !!(e.boss || e.mini)) continue;
     const sp = e._sp, a = sprAngle(e), fa = e._fa; ctx.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(e.x), sy(e.y)); if (fa < 1) ctx.globalAlpha = fa; ctx.drawImage(sp.c, -sp.half, -sp.half);
