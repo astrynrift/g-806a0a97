@@ -277,6 +277,9 @@ body:has(#menu.on) #settings:not(.on){transform:translate(-50%,-48%)}
 .am.pz{border-color:transparent;background:linear-gradient(rgba(14,18,30,.86),rgba(14,18,30,.86)) padding-box,linear-gradient(90deg,#7df9ff,#b48cff,#ff7ae0,#ffd36e) border-box;color:#f1e8ff}
 .am.pz .ab i{background:linear-gradient(90deg,#7df9ff,#b48cff,#ff7ae0)}
 .am.inpz{opacity:.55}.am.inpz .ab i{background:#b48cff}
+/* v99: Ignition intro - the mockup disabled transitions and hid the wave call-outs and hint while it played */
+#app.ign #hud,#app.ign #wavebox,#app.ign #tr,#app.ign #ammo,#app.ign #joy{transition:none!important}
+#app.ign #big,#app.ign #toast,#app.ign #hint,#app.ign #evBan{opacity:0!important}
 
 </style>
 </head>
@@ -5521,7 +5524,7 @@ function renderGame(t) {
   drawPlayerGame(ctx, t);
   drawGroupArrow(ctx, GARR.lastT == null ? 0 : Math.min(0.1, Math.max(0, t - GARR.lastT))); GARR.lastT = t;
   drawEventsTop(ctx, t); drawLootTop(ctx, t);
-  if (CS.on) drawCutscene(ctx);
+  if (CS.on) drawCutscene(ctx); else if (IGN.tail) ignTailDraw();
 }
 function drawEnemyBodies(ctx) {
   for (let pass = 0; pass < 2; pass++) for (const e of EN) {
@@ -6118,7 +6121,7 @@ function drawStationsLive(ctx, t) {
    tap/click/key after 0.35 s skips straight to the return. Everything is drawn with plain strokes/fills (no shadowBlur). */
 const CS_T = {
   boss: { dur: 2.55, glide: 0.55, impact: 1.05, title: [1.15, 2.1], ret: 2.1, zoom: 1.25, bar: 0.105, dim: 0.42 },
-  intro: { dur: 7.1, glide: 0, impact: 5.2, title: [4.5, 6.6], ret: 6.1, zoom: 1, bar: 0, dim: 0 },   // v98: Ignition (16e-ignite.js)
+  intro: { dur: 5.6, glide: 0, impact: 5.2, title: [4.5, 6.6], ret: 5.6, zoom: 1, bar: 0, dim: 0 },   // v99: the original Ignition 1 (16e-ignite.js); the run goes live at 5.6 s, the overlay plays on to 7.2 s
   sov: { dur: 3.5, glide: 0.7, impact: 1.6, title: [1.6, 2.95], ret: 2.95, zoom: 1.35, bar: 0.125, dim: 0.62 },
 };
 const CS = { on: false, k: null, t: 0, e: null, base: 1, cx: 0, cy: 0, sx0: 0, sy0: 0, shakeT: 0, shakeA: 0, col: '#fff', rgb: '255,255,255', title: '', sub: '', hit: false, skipped: false, n: 0 };
@@ -6145,10 +6148,10 @@ function csIntro() {
   if (CS.on) csFinish();
   const T = CS_T.intro, e = { kind: 'intro', x: P.x, y: P.y, r: 15, csHide: true };
   CS.on = true; CS.k = 'intro'; CS.T = T; CS.t = 0; CS.e = e; CS.base = V.s; CS.sx0 = P.x; CS.sy0 = P.y; CS.hit = false; CS.skipped = false; CS.shakeT = 0; CS.n++;
-  CS.col = '#8ea6e8'; CS.rgb = '142,166,232'; CS.title = 'GLOW'; CS.sub = 'IGNITE'; IGN.strip = 0;
-  clearCache(cacheZ); const app = document.getElementById('app'); if (app) app.classList.add('cs');
+  CS.col = '#8ea6e8'; CS.rgb = '142,166,232'; CS.title = 'GLOW'; CS.sub = 'IGNITE'; IGN.tail = false;
+  clearCache(cacheZ); const app = document.getElementById('app'); if (app) app.classList.add('cs', 'ign');
   keysDown && keysDown.clear && keysDown.clear(); if (typeof joy === 'object' && joy) { joy.x = 0; joy.y = 0; joy.id = null; }
-  ignPlay(0);   // v98: the Ignition sound
+  ignHud(0); ignPrime(); ignPlay(0);   // v99: HUD hidden until the hand-over, map cache primed at the normal scale, the Ignition sound
 }
 const csHidePlayer = () => CS.on && CS.k === 'intro' && !CS.hit;
 function csArrive() {
@@ -6157,17 +6160,16 @@ function csArrive() {
 }
 function csFinish() {
   if (!CS.on) return;
-  if (CS.k === 'intro') ignHud(null);   // v98: the Ignition intro hands over to the normal first prep, as before
   if (CS.e) CS.e.csHide = false;
   CS.on = false; V.s = CS.base; CS.e = null;
   const app = document.getElementById('app'); if (app) app.classList.remove('cs');
   GS.csGrace = 0.75;
 }
-function csCancel() { if (CS.on && CS.k === 'intro') ignStop(0.1); if (CS.on) { csFinish(); GS.csGrace = 0; } CS.on = false; }
+function csCancel() { if (CS.on && CS.k === 'intro') { ignStop(0.1); ignAbort(); } else if (IGN.tail) { ignStop(0.1); ignAbort(); } if (CS.on) { csFinish(); GS.csGrace = 0; } CS.on = false; }
 function csSkip() {
   if (!CS.on || CS.t < 0.35 || CS.t >= CS.T.ret) return false;
   if (!CS.hit) { csArrive(); CS.shakeT = 0; }
-  CS.skipped = true; CS.t = CS.T.ret; if (CS.k === 'intro') ignPlay(IGN.back0); return true;
+  CS.skipped = true; CS.t = CS.T.ret; if (CS.k === 'intro') ignPlay(IGN.tc); return true;
 }
 /* called from frame() instead of the run tick; drives the camera. returns true while it owns the frame */
 function csUpdate(dt) {
@@ -6176,10 +6178,10 @@ function csUpdate(dt) {
   if (CS.hold) dt = 0;
   const T = CS.T; CS.t += dt; if (CS.shakeT > 0) CS.shakeT -= dt;
   if (!CS.hit && CS.t >= T.impact) csArrive();
-  if (CS.t >= T.dur) { csFinish(); return false; }
+  if (CS.t >= T.dur) { if (CS.k === 'intro') ignHandover(); csFinish(); return false; }
   const e = CS.e, pos = shooterPos(), fy = e.y + V.H * (V.H > V.W ? 0.1 : 0.13) / (CS.base * T.zoom); // frame the arrival in the upper middle so the title never covers it
   let cx, cy, z;
-  if (CS.k === 'intro') { ignCam(CS.t); ignPaintStep(); if (CS.t >= IGN.hud0) ignHud(igSS(IGN.hud0, IGN.end, CS.t).toFixed(3)); return true; }   // v98 Ignition
+  if (CS.k === 'intro') { ignCam(CS.t); return true; }   // v99: the original Ignition camera
   if (CS.t < T.ret) { const k = csEase(CS.t / T.glide); cx = CS.sx0 + (e.x - CS.sx0) * k; cy = CS.sy0 + (fy - CS.sy0) * k; z = k >= 1 ? T.zoom : 1 + (T.zoom - 1) * k; }
   else { const k = csEase((CS.t - T.ret) / (T.dur - T.ret)); cx = e.x + (pos.x - e.x) * k; cy = fy + (pos.y - fy) * k; z = k >= 1 ? 1 : k <= 0 ? T.zoom : T.zoom + (1 - T.zoom) * k; }
   CS.cx = cx; CS.cy = cy; camX = cx; camY = cy;
@@ -6268,7 +6270,7 @@ function ctx0Warm(c) { const x = mainCtx; x.save(); x.setTransform(1, 0, 0, 1, 0
 function csPanReset() { CSP.active = false; CSP.started = false; CSP.back = false; cacheB.key = ''; }
 function csMap(ctx, ckey) {
   const zs = CS.base * CS.T.zoom;
-  if (CS.k === 'intro') { if (ignMap(ctx, ckey)) return; ensureCache(cacheA, null, ckey, arPaint); blitCache(cacheA, ctx); return; }
+  if (CS.k === 'intro') { if (cacheA.key !== ckey) ensureCache(cacheA, null, ckey, arPaint); if (csBlitScaled(cacheA, ctx)) return; blitCache(cacheA, ctx); return; }   // v99: the normal map cache, scaled up
   if (V.s === zs) { if (cacheZ.key === ckey && cacheZ.s === zs) { blitCache(cacheZ, ctx); return; } if (csBlitScaled(cacheA, ctx)) return; ensureCache(cacheA, null, ckey, arPaint); blitCache(cacheA, ctx); return; }   // v83: crisp cache not ready yet -> keep the scaled normal cache, never repaint mid-cutscene
   // v83: never scale the big zoom cache (about 50 ms per blit); the glide scales the smaller normal cache   // v83: on the way back scale the smaller normal cache instead (scaling the big zoom cache cost ~50 ms)
   if (cacheA.key === ckey && csBlitScaled(cacheA, ctx)) return;
@@ -6293,7 +6295,7 @@ function drawCutscene(c) {
   const T = CS.T, t = CS.t, e = CS.e, d = V.dpr, W = V.W, H = V.H, sov = CS.k === 'sov';
   const X = sx(e.x), Y = sy(e.y), R = e.r * V.s, rgb = CS.rgb;
   c.setTransform(1, 0, 0, 1, 0, 0); c.lineCap = 'round'; c.lineJoin = 'round';
-  if (CS.k === 'intro') { igniteDraw(c); return; }   // v98: Ignition draws its own overlay
+  if (CS.k === 'intro') { igniteDraw(); return; }   // v99: Ignition draws its own overlay canvas
   const inK = csOut(csSeg(t, 0, T.glide * 0.8)), outK = 1 - csEase(csSeg(t, T.ret, T.dur - 0.05)), env = inK * outK;
   // vignette / eclipse dim, centred on the arrival point
   { const g = c.createRadialGradient(X, Y, R * 1.6, W / 2, H / 2, Math.hypot(W, H) * 0.62); g.addColorStop(0, 'rgba(3,4,9,0)'); g.addColorStop(1, 'rgba(3,4,9,' + (T.dim * env) + ')');
@@ -6580,121 +6582,116 @@ function arOuterProps(c, px) {
   }
 }
 
-/* ---------- v98 (Chase 2026-12-15): the run-start intro is now IGNITION (intro mockup 1, the original, not the 1b-1i variations).
-   Total darkness, a spark that sputters out a few times, an ember that beats like a heart, then it ignites and rings of light ripple out
-   across the real map. The camera pulls back until the whole map (top included) is in view, holds it under the GLOW title, then glides
-   back to you while the HUD fades in and wave 1 begins (~7.1 s). Tap / click / key after 0.35 s skips to the glide back.
-   Drawing: plain fills, strokes and a few radial gradients, no shadowBlur. The zoomed-out map is one cache painted in strips
-   during the first dark seconds, so the pull-back never repaints the map. Sound: the intro mockup's own synth (track A), rendered once,
-   offline, from code (no samples), with its wave cue moved to the hand-over. ---------- */
-const IGN = { ign: 3.5, pull0: 3.6, pull1: 5.4, back0: 6.1, back1: 7.0, hud0: 6.3, end: 7.1, box: null, snap: null, strip: 0, strips: 10, ready: '', snd: null, pk: 1, busy: false, src: null, srcG: null };
+/* ---------- v99 (Chase 2026-12-15): the run-start intro is the ORIGINAL Ignition 1 intro again, exactly as in the mockup clip he picked
+   (intro-mockups/source/cine.js intro A + CINE.step hand-over, audiolib.js track A). v98's whole-map pull-back is gone.
+   Camera: close 1.35 easing to 1.0 on the player (no pull-back). Total darkness, sparks, ember heartbeat, ignition, light rings, GLOW / IGNITE title,
+   then at 5.6 s the run goes live (wave 1 starts), the HUD fades in and the WAVE 1 banner shows, 7.2 s in all. The drawing is the mockup's own code
+   on its own overlay canvas (destination-out darkness, 'lighter' rings, shadowBlur player glow). The map under it is the normal map cache scaled up. ---------- */
+/* D (the mockup's device-pixel unit) is V.H / 585 = 2 on a 2532x1170 phone, exactly as the clip was rendered, whatever the device pixel ratio */
+const IGN = { tc: 5.6, total: 7.2, ign: 3.5, ov: null, o: null, tail: false, tt: 0, snd: null, pk: 1, busy: false, src: null, srcG: null, pending: null };
+const IG_FONT = '"Inter","Avenir Next","SF Pro Display","Helvetica Neue",Arial,sans-serif';
 const igSS = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 const igCl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const igEo = (x) => 1 - Math.pow(1 - igCl(x), 3), igEio = (x) => { x = igCl(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
-const igEob = (x) => { x = igCl(x); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
 const igLerp = (a, b, k) => a + (b - a) * k;
-function ignBox() {
-  if (IGN.box && IGN.box.n === WG.cells.length) return IGN.box;
-  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const i of WG.cells) { const x = cellX(i), y = cellY(i); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  const pad = 150; return (IGN.box = { n: WG.cells.length, x0: x0 - pad, x1: x1 + pad, y0: y0 - pad, y1: y1 + pad, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 });
+let igo = null;   // the overlay's 2d context while drawing
+function ignOv() {
+  if (!IGN.ov) { const c = document.createElement('canvas'); c.id = 'igov'; c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; document.getElementById('cv').after(c); IGN.ov = c; IGN.o = c.getContext('2d'); }
+  if (IGN.ov.width !== V.W || IGN.ov.height !== V.H) { IGN.ov.width = V.W; IGN.ov.height = V.H; }
+  IGN.ov.style.display = 'block'; igo = IGN.o; return igo;
 }
-const ignFit = () => { const b = ignBox(); return Math.min(V.W * 0.97 / (b.x1 - b.x0), V.H * 0.76 / (b.y1 - b.y0)); };   // device px per world unit that shows the whole map, top included
-/* camera: a slow push-out on you in the dark, the pull-back over the whole map after the ignition, a hold, then the glide back to you */
-function ignCam(t) {
-  const b = ignBox(), base = CS.base, sw = ignFit(), px = CS.e.x, py = CS.e.y, s1 = base * 0.94, mcy = b.cy - V.H * 0.1 / sw;   // the whole map sits low, under the title band, so the title never covers its top
-  let s, cx, cy;
-  if (t < IGN.pull0) { s = base * (1 - 0.06 * igEio(t / IGN.pull0)); cx = px; cy = py; }
-  else if (t < IGN.pull1) { const k = igEio((t - IGN.pull0) / (IGN.pull1 - IGN.pull0)); s = Math.exp(igLerp(Math.log(s1), Math.log(sw), k)); cx = igLerp(px, b.cx, k); cy = igLerp(py, mcy, k); }
-  else if (t < IGN.back0) { s = sw; cx = b.cx; cy = mcy; }
-  else if (t < IGN.back1) { const k = igEio((t - IGN.back0) / (IGN.back1 - IGN.back0)); s = Math.exp(igLerp(Math.log(sw), Math.log(base), k)); cx = igLerp(b.cx, px, k); cy = igLerp(mcy, py, k); }
-  else { s = base; cx = px; cy = py; }
-  V.s = s; camX = cx; camY = cy; V.ox = Math.round(V.W / 2 - cx * s); V.oy = Math.round(V.H / 2 - cy * s);
-}
-/* the whole-map cache: painted into the spare zoom canvas, one strip per frame while the screen is still dark */
-function ignPaintStep() {
-  const ckey = 'A' + sceneVer; if (IGN.ready === ckey) return;
-  const c = cacheZ, b = ignBox();
-  if (IGN.strip === 0) {
-    const w = b.x1 - b.x0, h = b.y1 - b.y0, s = Math.min(4096 / w, 2574 / h, CS.base * 0.6), cw = Math.ceil(w * s), ch = Math.ceil(h * s);
-    if (c.cv.width !== cw || c.cv.height !== ch) { c.cv.width = cw; c.cv.height = ch; }
-    c.ctx.setTransform(1, 0, 0, 1, 0, 0); c.ctx.fillStyle = M.bg; c.ctx.fillRect(0, 0, cw, ch); c.key = '';
-    IGN.snap = { s, ox: -b.x0 * s, oy: -b.y0 * s, cw, ch };
-  }
-  const S = IGN.snap, hh = Math.ceil(S.ch / IGN.strips), y0 = IGN.strip * hh, y1 = Math.min(S.ch, y0 + hh);
-  c.ctx.save(); c.ctx.setTransform(1, 0, 0, 1, 0, 0); c.ctx.beginPath(); c.ctx.rect(0, y0 - 1, S.cw, y1 - y0 + 2); c.ctx.clip();
-  arPaint(c.ctx, { s: S.s, ox: S.ox, oy: S.oy }, S.cw, S.ch); c.ctx.restore();
-  IGN.strip++; if (IGN.strip >= IGN.strips) { IGN.ready = ckey; IGN.strip = 0; ctx0Warm(c); }
-}
-function ignMap(ctx, ckey) {   // returns true when it drew the map
-  if (cacheA.key === ckey && cacheA.s >= V.s && csBlitScaled(cacheA, ctx)) return true;
-  if (IGN.ready !== ckey || !IGN.snap) return false;
-  const S = IGN.snap, r = V.s / S.s; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
-  ctx.drawImage(cacheZ.cv, 0, 0, S.cw, S.ch, V.ox - S.ox * r, V.oy - S.oy * r, S.cw * r, S.ch * r); return true;
-}
+function ignOvOff() { if (IGN.ov) { IGN.o.setTransform(1, 0, 0, 1, 0, 0); IGN.o.clearRect(0, 0, IGN.ov.width, IGN.ov.height); IGN.ov.style.display = 'none'; } }
 function ignHud(a) { for (const id of ['hud', 'wavebox', 'tr', 'ammo', 'joy']) { const e = document.getElementById(id); if (!e) continue; if (a == null) e.style.removeProperty('opacity'); else e.style.setProperty('opacity', String(a), 'important'); } }
-/* ---------- drawing (screen space, on top of the live render) ---------- */
-function igGlow(c, x, y, R, rgb, a) { if (a <= 0.002 || R < 1) return; const g = c.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, 'rgba(' + rgb + ',' + a.toFixed(3) + ')'); g.addColorStop(0.35, 'rgba(' + rgb + ',' + (a * 0.42).toFixed(3) + ')'); g.addColorStop(0.7, 'rgba(' + rgb + ',' + (a * 0.09).toFixed(3) + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)'); c.fillStyle = g; c.fillRect(x - R, y - R, 2 * R, 2 * R); }
-function igRing(c, x, y, r, lw, col, a) { if (a <= 0.002 || r < 0.5) return; c.strokeStyle = col; c.globalAlpha = a; c.lineWidth = lw; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); c.globalAlpha = 1; }
-function igDark(c, x, y, R, inner, holeA, a) {   // the darkness over everything, with a soft lit hole around (x, y): one gradient fill
-  if (a <= 0.002) return; const W = V.W, H = V.H;
-  if (R < 2 || holeA <= 0) { c.fillStyle = 'rgba(3,5,12,' + a.toFixed(3) + ')'; c.fillRect(0, 0, W, H); return; }
-  const g = c.createRadialGradient(x, y, 0, x, y, R);
-  for (let i = 0; i <= 8; i++) { const u = i / 8, k = 1 - igSS(inner, 1, u); g.addColorStop(u, 'rgba(3,5,12,' + (a * (1 - holeA * k)).toFixed(4) + ')'); }
-  c.fillStyle = g; c.fillRect(0, 0, W, H);
+/* camera: the mockup's  z = lerp(1.35, 1.0, eio(t / 5.6)), centred on the player the whole time */
+function ignCam(t) {
+  const e = CS.e, z = igLerp(1.35, 1.0, igEio(t / IGN.tc)); V.s = CS.base * z; camX = e.x; camY = e.y; V.ox = Math.round(V.W / 2 - e.x * V.s); V.oy = Math.round(V.H / 2 - e.y * V.s);
 }
-function igPlayer(c, x, y, k, gk, a) {   // the in-game player look (soft halo + bright core), drawn without shadowBlur
-  if (k <= 0.001 || a <= 0.002) return; const r = P.r * V.s * k, R = r * 3.2 * gk;
-  c.globalAlpha = a; igGlow(c, x, y, R, '150,185,255', 0.36); igGlow(c, x, y, r * 1.9, '190,210,255', 0.55);
-  c.fillStyle = '#eef3ff'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.globalAlpha = 1;
+/* the intro starts on a fresh map cache painted at the normal scale, centred on the player; every frame scales it up (never repainted mid-intro) */
+function ignPrime() { camX = P.x; camY = P.y; V.ox = Math.round(V.W / 2 - P.x * V.s); V.oy = Math.round(V.H / 2 - P.y * V.s); clearCache(cacheA); ensureCache(cacheA, null, 'A' + sceneVer, arPaint); }
+/* ---------- the mockup's drawing helpers (cine.js), on the overlay ---------- */
+function igClear() { igo.setTransform(1, 0, 0, 1, 0, 0); igo.globalCompositeOperation = 'source-over'; igo.globalAlpha = 1; igo.clearRect(0, 0, V.W, V.H); }
+function igDarkFill(a) { igo.globalCompositeOperation = 'source-over'; igo.fillStyle = 'rgba(3,5,12,' + a + ')'; igo.fillRect(0, 0, V.W, V.H); }
+function igCutHole(x, y, R, inner, str) {   // removes darkness around (x,y): clear inside inner*R, smooth to untouched at R
+  const o = igo; if (R < 2) return; str = str == null ? 1 : str; o.globalCompositeOperation = 'destination-out';
+  const g = o.createRadialGradient(x, y, 0, x, y, R); for (let i = 0; i <= 20; i++) { const t = i / 20; g.addColorStop(t, 'rgba(0,0,0,' + (str * (1 - igSS(inner || 0, 1, t))).toFixed(4) + ')'); }
+  o.fillStyle = g; o.fillRect(x - R, y - R, 2 * R, 2 * R); o.globalCompositeOperation = 'source-over';
 }
-function igSpark(c, x, y, r, a, cross) {
-  igGlow(c, x, y, r * 6, '200,220,255', a * 0.5); igGlow(c, x, y, r * 2.2, '255,255,255', a);
-  c.fillStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')'; c.beginPath(); c.arc(x, y, r * 0.5, 0, TAU); c.fill();
-  if (cross) { c.strokeStyle = 'rgba(220,235,255,' + (a * 0.8).toFixed(3) + ')'; c.lineWidth = Math.max(1, V.dpr * 0.8); c.beginPath(); c.moveTo(x - cross, y); c.lineTo(x + cross, y); c.moveTo(x, y - cross * 0.6); c.lineTo(x, y + cross * 0.6); c.stroke(); }
+function igGlow(x, y, R, rgb, a, core) {
+  const o = igo; if (a <= 0.002 || R < 1) return; const g = o.createRadialGradient(x, y, 0, x, y, R); const c = core == null ? 0.0 : core;
+  for (let i = 0; i <= 12; i++) { const t = i / 12, f = Math.pow(1 - igSS(c, 1, t), 2.0); g.addColorStop(t, 'rgba(' + rgb + ',' + (a * f).toFixed(4) + ')'); } o.fillStyle = g; o.fillRect(x - R, y - R, 2 * R, 2 * R);
 }
-function igTitle(c, t, t0, t1, t2, t3, txt, sub) {
-  const a = igSS(t0, t1, t) * (1 - igSS(t2, t3, t)); if (a <= 0.003) return; const W = V.W, H = V.H, D = V.dpr, cx = W / 2, cy = H * 0.12;
-  c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
-  const k = igEo((t - t0) / (t1 - t0 + 0.6)), fs = H * 0.09; c.font = '800 ' + fs + 'px ' + CS_FONT; c.letterSpacing = (fs * (0.5 - 0.12 * k)) + 'px';
-  c.globalAlpha = a * 0.1; for (const d of [1.5, 3, 5]) { c.lineWidth = d * D; c.strokeStyle = '#8ea6e8'; c.strokeText(txt, cx + fs * 0.25, cy); }
-  c.globalAlpha = a; c.fillStyle = '#eef3ff'; c.fillText(txt, cx + fs * 0.25, cy);
-  if (sub) { const f2 = H * 0.026; c.font = '600 ' + f2 + 'px ' + CS_FONT; c.letterSpacing = (f2 * 0.5) + 'px'; c.fillStyle = '#9fb4f2'; c.globalAlpha = a * 0.9 * igSS(t0 + 0.2, t1 + 0.3, t); c.fillText(sub, cx + f2 * 0.5, cy + fs * 0.82);
-    const lw = W * 0.11 * igEo((t - t0 - 0.1) / 0.9); c.globalAlpha = a * 0.55; c.fillRect(cx - lw, cy + fs * 0.46, lw * 2, Math.max(1, D * 0.9)); }
-  c.letterSpacing = '0px'; c.restore();
+function igRing(x, y, r, lw, col, a) { const o = igo; if (a <= 0.002 || r < 0.5) return; o.strokeStyle = col; o.globalAlpha = a; o.lineWidth = lw; o.beginPath(); o.arc(x, y, r, 0, TAU); o.stroke(); o.globalAlpha = 1; }
+function igPlayer(x, y, k, gk, a) {   // replica of the in-game player (same gradient and core), k = size scale, gk = glow scale
+  const o = igo, D = V.H / 585; k = k == null ? 1 : k; gk = gk == null ? 1 : gk; a = a == null ? 1 : a; if (k <= 0.001 || a <= 0.002) return;
+  const r = P.r * V.s * k, R = r * 3.2 * gk, g = o.createRadialGradient(x, y, r * 0.6, x, y, R);
+  for (let i = 0; i <= 8; i++) { const u = i / 8, kk = Math.min(1, u / 0.94), f = 1 - kk * kk * (3 - 2 * kk); g.addColorStop(u, 'rgba(150,185,255,' + (0.34 * f).toFixed(4) + ')'); }
+  o.globalAlpha = a; o.fillStyle = g; o.beginPath(); o.arc(x, y, R, 0, TAU); o.fill();
+  o.save(); o.shadowColor = 'rgba(160,190,255,.9)'; o.shadowBlur = 16 * D * Math.min(1.6, gk); o.beginPath(); o.arc(x, y, r, 0, TAU); o.fillStyle = '#eef3ff'; o.fill(); o.restore(); o.globalAlpha = 1;
 }
-function igniteDraw(c) {
-  const t = CS.t, D = V.dpr, W = V.W, H = V.H, e = CS.e, px = sx(e.x), py = sy(e.y), ign = IGN.ign, zk = V.s / CS.base;
-  c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.lineCap = 'round';
-  let core = 0, gk = 0, lightR = 0, lightA = 0; const sparks = [];
-  for (const [s, d, b] of [[1.0, 0.1, 0.5], [1.55, 0.16, 0.75], [2.2, 0.08, 0.7], [2.34, 0.12, 0.9]]) if (t >= s && t < s + d) { sparks.push(b * (0.55 + 0.45 * Math.sin((t - s) * 160))); lightR = Math.max(lightR, 90 * D * b); lightA = Math.max(lightA, b); }
-  if (t >= 2.55 && t < ign) {   // the ember beats like a heart: two beats, then it catches
-    const k = (t - 2.55) / (ign - 2.55), hb = Math.pow(Math.max(0, Math.sin((t - 2.95) * Math.PI / 0.33)), 4) * (t > 2.95 && t < 3.28 ? 1 : 0) + Math.pow(Math.max(0, Math.sin((t - 3.28) * Math.PI / 0.3)), 4) * (t > 3.28 && t < 3.58 ? 1 : 0);
-    core = igLerp(0.1, 0.55, igEo(k)) + 0.22 * hb; gk = igLerp(0.2, 0.75, k) + 0.4 * hb; lightR = (igLerp(120, 240, k) + 110 * hb) * D; lightA = 1;
+function igFlash(a, rgb) { if (a <= 0.003) return; igo.fillStyle = 'rgba(' + (rgb || '255,255,255') + ',' + a.toFixed(3) + ')'; igo.fillRect(0, 0, V.W, V.H); }
+function igVignette(a) { const o = igo, W = V.W, H = V.H, g = o.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.62); g.addColorStop(0, 'rgba(2,3,8,0)'); g.addColorStop(1, 'rgba(2,3,8,' + a + ')'); o.fillStyle = g; o.fillRect(0, 0, W, H); }
+function igSpark(x, y, r, a, cross) {
+  const o = igo, D = V.H / 585; igGlow(x, y, r * 6, '200,220,255', a * 0.5); igGlow(x, y, r * 2.2, '255,255,255', a); o.fillStyle = 'rgba(255,255,255,' + a + ')'; o.beginPath(); o.arc(x, y, r * 0.5, 0, TAU); o.fill();
+  if (cross) { o.strokeStyle = 'rgba(220,235,255,' + (a * 0.8) + ')'; o.lineWidth = Math.max(1, D * 0.8); o.beginPath(); o.moveTo(x - cross, y); o.lineTo(x + cross, y); o.moveTo(x, y - cross * 0.6); o.lineTo(x, y + cross * 0.6); o.stroke(); }
+}
+function igTitle(t, t0, t1, t2, t3, txt, sub, col, yk) {   // fade in t0..t1, hold, fade out t2..t3
+  const o = igo, W = V.W, H = V.H, D = V.H / 585; const a = igSS(t0, t1, t) * (1 - igSS(t2, t3, t)); if (a <= 0.003) return; const cx = W / 2, cy = H * (yk || 0.26);
+  o.save(); o.textAlign = 'center'; o.textBaseline = 'middle'; o.globalAlpha = a;
+  const k = igEo((t - t0) / (t1 - t0 + 0.6)); const fs = H * 0.105; o.font = '800 ' + fs + 'px ' + IG_FONT; o.letterSpacing = (fs * (0.5 - 0.12 * k)) + 'px';
+  o.fillStyle = '#eef3ff'; o.shadowColor = col || 'rgba(140,170,255,.8)'; o.shadowBlur = 0;
+  o.globalAlpha = a * 0.10; for (const d of [1.5, 3, 5]) { o.lineWidth = d * D; o.strokeStyle = col || '#8ea6e8'; o.strokeText(txt, cx + fs * 0.25, cy); }
+  o.globalAlpha = a; o.fillText(txt, cx + fs * 0.25, cy);
+  if (sub) { o.font = '600 ' + (H * 0.026) + 'px ' + IG_FONT; o.letterSpacing = (H * 0.026 * 0.5) + 'px'; o.fillStyle = col || '#9fb4f2'; o.globalAlpha = a * 0.9 * igSS(t0 + 0.2, t1 + 0.3, t); o.fillText(sub, cx + H * 0.013, cy + fs * 0.82);
+    const lw = W * 0.11 * igEo((t - t0 - 0.1) / 0.9); o.globalAlpha = a * 0.55; o.fillStyle = col || '#9fb4f2'; o.fillRect(cx - lw, cy + fs * 0.46, lw * 2, Math.max(1, D * 0.9)); }
+  o.restore();
+}
+function igWaveBanner(t, t0) {   // 'WAVE 1' call-out after the hand-over
+  const o = igo, W = V.W, H = V.H, D = V.H / 585; const a = igSS(t0, t0 + 0.25, t) * (1 - igSS(t0 + 1.2, t0 + 1.8, t)); if (a <= 0.003) return; const k = igEo((t - t0) / 0.5);
+  o.save(); o.textAlign = 'center'; o.textBaseline = 'middle'; o.globalAlpha = a; const fs = H * 0.058; o.font = '800 ' + fs + 'px ' + IG_FONT; o.letterSpacing = (fs * (0.62 - 0.2 * k)) + 'px'; o.fillStyle = '#eef3ff'; o.fillText('WAVE 1', W / 2 + fs * 0.3, H * 0.105);
+  o.globalAlpha = a * 0.5; o.fillStyle = '#8ea6e8'; const lw = W * 0.07 * k; o.fillRect(W / 2 - lw, H * 0.105 + fs * 0.7, lw * 2, Math.max(1, D)); o.restore();
+}
+/* ---------- A.frame(t) of the mockup, drawn over the live render while the run is frozen (t < 5.6) ---------- */
+function igniteDraw() {
+  const t = CS.t, o = ignOv(), D = V.H / 585, W = V.W, H = V.H, e = CS.e; igClear();
+  const px = e.x * V.s + V.ox, py = e.y * V.s + V.oy, ign = IGN.ign;
+  if (t < 5.2) {
+    let core = 0, gk = 0; const drawSparks = []; let lightR = 0, lightA = 0;
+    for (const [s, d, b] of [[1.0, 0.1, 0.5], [1.55, 0.16, 0.75], [2.2, 0.08, 0.7], [2.34, 0.12, 0.9]]) { if (t >= s && t < s + d) { drawSparks.push(b * (0.55 + 0.45 * Math.sin((t - s) * 160))); lightR = Math.max(lightR, 90 * D * b); lightA = Math.max(lightA, b); } }
+    if (t >= 2.55 && t < ign) { const k = (t - 2.55) / (ign - 2.55); const hb = Math.pow(Math.max(0, Math.sin((t - 2.95) * Math.PI / 0.33)), 4) * (t > 2.95 && t < 3.28 ? 1 : 0) + Math.pow(Math.max(0, Math.sin((t - 3.28) * Math.PI / 0.3)), 4) * (t > 3.28 && t < 3.58 ? 1 : 0);
+      core = igLerp(0.1, 0.55, igEo(k)) + 0.22 * hb; gk = igLerp(0.2, 0.75, k) + 0.4 * hb; lightR = igLerp(120, 240, k) * D + 110 * D * hb; lightA = 1; }
+    let revealR = 0;
+    if (t >= ign) { const k = t - ign; core = igLerp(0.55, 1, igCl(k / 0.35)); gk = igLerp(0.75, 1, igCl(k / 0.5)) + 0.9 * Math.pow(Math.max(0, 1 - k / 0.5), 2); revealR = igEo(k / 1.9) * Math.hypot(W, H) * 1.05 + 150 * D * igCl(k / 0.2); lightR = revealR; }
+    const dka = 1 - igSS(4.3, 5.2, t) * 1; igDarkFill(Math.max(0, dka));
+    if (t >= ign) igCutHole(px, py, revealR, 0.55, 1); else if (lightR > 0) igCutHole(px, py, lightR, 0.0, lightA * 0.9);
+    if (t >= ign) {   // two more fronts that re-brighten the floor as they pass
+      for (const [rs, g] of [[3.95, 0.55], [4.4, 0.35]]) { const k = t - rs; if (k < 0 || k > 2.1) continue; const R = igEo(k / 1.8) * Math.hypot(W, H) * 0.9; o.globalCompositeOperation = 'lighter'; const gr = o.createRadialGradient(px, py, Math.max(1, R - 180 * D), px, py, R + 30 * D); gr.addColorStop(0, 'rgba(120,160,255,0)'); gr.addColorStop(0.8, 'rgba(120,165,255,' + (0.13 * g * (1 - k / 2.1)).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(120,165,255,0)'); o.fillStyle = gr; o.fillRect(0, 0, W, H); o.globalCompositeOperation = 'source-over'; igRing(px, py, R, 2 * D, '#cfe0ff', 0.7 * g * (1 - k / 2.1)); igRing(px, py, R - 14 * D, 1 * D, '#8ea6e8', 0.35 * g * (1 - k / 2.1)); }
+      const k = t - ign, R = igEo(k / 1.9) * Math.hypot(W, H) * 1.05; o.globalCompositeOperation = 'lighter'; const gr = o.createRadialGradient(px, py, Math.max(1, R - 260 * D), px, py, R + 40 * D); gr.addColorStop(0, 'rgba(140,175,255,0)'); gr.addColorStop(0.85, 'rgba(150,185,255,' + (0.3 * (1 - k / 2.3)).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(150,185,255,0)'); if (k < 2.3) { o.fillStyle = gr; o.fillRect(0, 0, W, H); } o.globalCompositeOperation = 'source-over';
+      if (k < 2.3) { igRing(px, py, R, 3.4 * D, '#ffffff', 0.95 * (1 - k / 2.3)); igRing(px, py, R - 10 * D, 1.4 * D, '#bcd0ff', 0.7 * (1 - k / 2.3)); }
+    }
+    if (t >= 2.55) { o.globalCompositeOperation = 'source-over'; igPlayer(px, py, t < ign ? igLerp(0.18, 0.5, core) : 1 + 0.0, gk, 1); }
+    for (const b of drawSparks) igSpark(px, py, 2.2 * D * b, b, 14 * D * b);
+    if (t >= ign) igFlash(0.38 * Math.pow(Math.max(0, 1 - (t - ign) / 0.22), 2));
   }
-  const b = ignBox(), far = Math.max(Math.hypot(b.x0 - e.x, b.y0 - e.y), Math.hypot(b.x1 - e.x, b.y0 - e.y), Math.hypot(b.x0 - e.x, b.y1 - e.y), Math.hypot(b.x1 - e.x, b.y1 - e.y));
-  const k = t - ign, front = (u, dur) => igEo(u / dur) * far * 1.04 * V.s;   // ring fronts travel in world units, so they cover the whole map while the camera pulls back
-  let revealR = 0;
-  if (t >= ign) { core = igLerp(0.55, 1, igCl(k / 0.35)); gk = igLerp(0.75, 1, igCl(k / 0.5)) + 0.9 * Math.pow(Math.max(0, 1 - k / 0.5), 2); revealR = front(k, 2.1) + 150 * D * igCl(k / 0.2); }
-  const dka = 1 - igSS(4.6, 5.6, t);
-  if (t >= ign) igDark(c, px, py, revealR, 0.55, 1, dka); else igDark(c, px, py, lightR, 0, lightA * 0.9, dka);
-  if (t >= ign) {   // light fronts: the main ring and two softer ripples that re-brighten the floor as they pass
-    for (const [rs, g] of [[3.95, 0.55], [4.4, 0.35]]) { const u = t - rs; if (u < 0 || u > 2.3) continue; const R = front(u, 2.0), f = g * (1 - u / 2.3);
-      igRing(c, px, py, Math.max(1, R - 30 * D), 60 * D, '#7894e0', 0.05 * f); igRing(c, px, py, R, 2 * D, '#cfe0ff', 0.7 * f); igRing(c, px, py, R - 14 * D, 1 * D, '#8ea6e8', 0.35 * f); }
-    if (k < 2.5) { const R = front(k, 2.1), f = 1 - k / 2.5;
-      igRing(c, px, py, Math.max(1, R - 60 * D), 110 * D, '#8aa8ff', 0.06 * f); igRing(c, px, py, Math.max(1, R - 20 * D), 36 * D, '#a8c0ff', 0.1 * f);
-      igRing(c, px, py, R, 3.4 * D, '#ffffff', 0.95 * f); igRing(c, px, py, R - 10 * D, 1.4 * D, '#bcd0ff', 0.7 * f); }
-  }
-  if (t >= 2.55 && !CS.hit) igPlayer(c, px, py, (t < ign ? igLerp(0.18, 0.5, core) : 1) * zk, gk, t < ign ? Math.min(1, core * 1.6) : 1);
-  for (const s of sparks) igSpark(c, px, py, 2.2 * D * s, s, 14 * D * s);
-  if (t >= ign) { const f = 0.38 * Math.pow(Math.max(0, 1 - k / 0.22), 2); if (f > 0.003) { c.fillStyle = 'rgba(255,255,255,' + f.toFixed(3) + ')'; c.fillRect(0, 0, W, H); } }
-  const va = 0.35 * (1 - igSS(4.6, 6, t)); if (va > 0.003) { const g = c.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.62); g.addColorStop(0, 'rgba(2,3,8,0)'); g.addColorStop(1, 'rgba(2,3,8,' + va.toFixed(3) + ')'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
-  igTitle(c, t, 4.5, 5.1, 6.0, 6.6, 'GLOW', 'IGNITE');
-  c.globalAlpha = 1;
+  /* from 5.2 s the mockup clears the overlay (the real player takes over) and only the vignette and the title remain */
+  igVignette(0.35 * (1 - igSS(4.6, 6, t)));
+  igTitle(t, 4.5, 5.1, 6.0, 6.6, 'GLOW', 'IGNITE', null, 0.25);
 }
-/* ---------- sound: the Ignition track (intro mockup audio A), synthesized from code, rendered once offline ---------- */
+/* ---------- the hand-over (CINE.step for t >= 5.6): the run is live (wave 1 starts), HUD fades in, title fades out, WAVE 1 banner ---------- */
+function ignHandover() { IGN.tail = true; IGN.tt = Math.max(IGN.tc, CS.t); GS.phaseT = 0.0001; ignOv(); igClear(); }
+function ignTailDraw() {
+  const t = IGN.tt; ignOv(); igClear(); igWaveBanner(t, IGN.tc + 0.35); igTitle(t, 4.5, 5.1, 6.0, 6.6, 'GLOW', 'IGNITE', null, 0.25);
+}
+function ignAbort() { IGN.tail = false; ignOvOff(); ignHud(null); const app = document.getElementById('app'); if (app) app.classList.remove('ign'); }
+function ignTailTick(dt) {
+  if (UI.menuOn || GS.over) { ignStop(0.1); ignAbort(); return; }
+  IGN.tt += dt; const t = IGN.tt;
+  if (t < IGN.tc + 0.9) ignHud(igSS(IGN.tc + 0.05, IGN.tc + 0.9, t).toFixed(3)); else ignHud(null);
+  if (t >= IGN.total) ignAbort();
+}
+/* ---------- sound: the Ignition track (intro mockup audio A, audiolib.js), synthesized from code, rendered once offline. v99: same sample rate (48 kHz), length (7.2 s) and wave cue (5.95 s) as the clip ---------- */
 async function ignSynth() {
- const dur = IGN.end + 1.0, WC = IGN.end;
- const SR = 44100, ac = new OfflineAudioContext(2, Math.ceil(SR * dur), SR);
+ const dur = IGN.total, WC = 5.95;
+ const SR = 48000, ac = new OfflineAudioContext(2, Math.ceil(SR * dur), SR);
  let seed=1234; const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
  const rr=(a,b)=>a+(b-a)*rnd();
  // noise buffers
@@ -6733,7 +6730,7 @@ async function ignSynth() {
   crackle(3.55,5.2,34,0.26,1800,5500);
   for(const [rt,pn] of [[3.95,-0.55],[4.4,0.55]]){ N(rt,1.5,{type:'bandpass',f0:2000,f1:300,q:0.9,env:[[0.12,0.16],[1.5,0]],pan:pn,wet:0.4}); thump(rt,0.24,70,40,0.4,0.3); }
   titleHit(4.55); O(4.9,2.3,{f0:55,env:[[0.4,0.07],[1.2,0.05],[2.3,0]],wet:0.2}); waveCue(WC);
- const buf = await ac.startRendering(); let pk = 1e-6; for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < d.length; i += 3) { const v = Math.abs(d[i]); if (v > pk) pk = v; } }
+ const buf = await ac.startRendering(); let pk = 1e-6; for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > pk) pk = v; } }
  return { buf, pk };
 }
 function ignPrepare() { if (IGN.snd || IGN.busy || typeof OfflineAudioContext === 'undefined') return; IGN.busy = true; ignSynth().then((r) => { IGN.snd = r.buf; IGN.pk = r.pk; IGN.busy = false; if (IGN.pending != null && CS.on && CS.k === 'intro') ignPlay(CS.t); IGN.pending = null; }).catch(() => { IGN.busy = false; }); }
@@ -6742,7 +6739,7 @@ function ignStop(fade) { const s = IGN.src, g = IGN.srcG; IGN.src = null; IGN.sr
 function ignPlay(at) {
   if (!AC || !SAVE.sound || AC.state !== 'running') return;
   if (!IGN.snd) { IGN.pending = at; ignPrepare(); return; }
-  ignStop(0.15); const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = IGN.snd; const lvl = 0.5 / IGN.pk, t = AC.currentTime;
+  ignStop(0.15); const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = IGN.snd; const lvl = 0.6 / IGN.pk, t = AC.currentTime;
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(lvl, t + (at > 0.05 ? 0.12 : 0.005)); s.connect(g); g.connect(SFXB || MASTER); s.start(t, Math.max(0, at || 0)); IGN.src = s; IGN.srcG = g;
 }
 
@@ -7922,6 +7919,7 @@ function tick(dt) {
   for (const s of SHARDS_FX) s.t += dt; SHARDS_FX = SHARDS_FX.filter((s) => s.t < s.life);
 }
 function frame(dt) {
+  if (IGN.tail) ignTailTick(dt);   // v99: the Ignition hand-over (HUD fade, WAVE 1 banner) plays over the live run
   if (CS.on && (UI.menuOn || GS.over)) csCancel();
   if (CS.on && csUpdate(dt)) return;
   if (!UI.menuOn && !GS.over) {
@@ -7982,7 +7980,7 @@ window.Game = { get AC_() { return AC; }, get LIMITER_() { return LIMITER; }, EV
   get music() { return MUS; }, musicLevel, sfxLevel, get sfxBus() { return SFXB; },
   get GS() { return GS; }, P, M, V, SAVE, WG, get EN() { return EN; }, get BUL() { return BUL; }, get TOWERS() { return TOWERS; }, get ST() { return GS_ST; }, joy, keysDown,
   startRun, startWave, mkEnemy, prismInsert, prismGrab, buyChestTier, openChest, chestReady, chestAmount, chestEvery, CHEST_PATHS, get LOOT() { return GS.loot; }, lootU, LK, chT, chestLock, upCost, waveClearBonus, evGeom, chestCost, invCap, invShare, invPayout, rushK, prismCost, get DRN() { return GS.drn; }, PRISM, rpTotal, rpBank, get FX() { return FX; }, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
-  get CS() { return CS; }, csSkip, csCancel, csIntro, continueRun, rsCapture, weaponDef, WEAPONS, CRAFTS, CRAFT_TIERS, DRONE, buyDroneTier, buyCraftTier, craftItem, droneDef, buyDrone, bodyHtml, endWave, get GARR() { return GARR; }, get XO() { return XO; }, hurt, audioInit, nz, get AC() { return AC; }, set AC(v) { AC = v; }, get SFXB() { return SFXB; }, set SFXB(v) { SFXB = v; }, get SAVE() { return SAVE; }, get WSFX_LAST() { return WSFX_LAST; }, wsfxPlay, weaponSfx, get WSFX_FAM() { return WSFX_FAM; }, get PORTALS() { return PORTALS; }, get WV() { return WV; }, xs, isBossWave, isSovWave, get MINES() { return MINES; }, MINE, INTERMISSION, FIRST_PREP,
+  get CS() { return CS; }, get IGN() { return IGN; }, csSkip, csCancel, csIntro, continueRun, rsCapture, weaponDef, WEAPONS, CRAFTS, CRAFT_TIERS, DRONE, buyDroneTier, buyCraftTier, craftItem, droneDef, buyDrone, bodyHtml, endWave, get GARR() { return GARR; }, get XO() { return XO; }, hurt, audioInit, nz, get AC() { return AC; }, set AC(v) { AC = v; }, get SFXB() { return SFXB; }, set SFXB(v) { SFXB = v; }, get SAVE() { return SAVE; }, get WSFX_LAST() { return WSFX_LAST; }, wsfxPlay, weaponSfx, get WSFX_FAM() { return WSFX_FAM; }, get PORTALS() { return PORTALS; }, get WV() { return WV; }, xs, isBossWave, isSovWave, get MINES() { return MINES; }, MINE, INTERMISSION, FIRST_PREP,
   get cols() { return cols; }, get npInfo() { return { voices: MUS && MUS.info ? MUS.info() : null, track: MUS && MUS.track, failed: MUS && MUS.failed || '', state: typeof NP_STATE === 'string' ? NP_STATE : null, ac: AC ? AC.state : null, bus: MUS && MUS.bus ? MUS.bus.gain.value : null, dur: MUS && MUS.buf ? MUS.buf.duration : null, loop: MUS && MUS.src ? [MUS.src.loop, MUS.src.loopStart, MUS.src.loopEnd] : null, fallback: !!(MUS && !MUS.src && !MUS.buf && MUS.lay) }; }, musicApply, renderGame, drawStationsLive, get STA() { return STA; }, get mainCtx() { return mainCtx; }, get camX() { return camX; }, get camY() { return camY; },
   setCam(x, y) { camX = x; camY = y; }, setSpeed(k) { SPEED = k; }, tick, inputVec, get PORTALS() { return PORTALS; }, get WV() { return WV; }, get EBUL() { return EBUL; }, get TELE() { return TELE; }, get HAZ() { return HAZ; }, get SHOCK() { return SHOCK; }, MOVES, playerHit, HITLOG, deckBlocks, get DECK() { return DECK; }, flowDir,
 };
