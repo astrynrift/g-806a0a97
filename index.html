@@ -1672,7 +1672,7 @@ const WEAPONS = {
     crafts: ['hammer', 'twinbolt', 'zigzag'] },
   spread: { name: 'Spread Shot', icon: 'fan', price: 150, desc: '3 shots in a fan', type: 'fan', n: 3, arc: 0.42, dmg: 5, rate: 1.2, mag: 16, reload: 1.5, range: RANGE.short, spd: 560, col: '#ffd9a0',
     crafts: ['prism', 'widefan', 'twinfan'] },
-  rapid: { name: 'Rapid Fire', icon: 'rate', price: 180, desc: 'Lots of fast, small shots', type: 'bolt', dmg: 3.75, rate: 4.8, mag: 80, reload: 1.5, range: RANGE.med, spd: 700, size: 0.7, col: '#a8f0ff',
+  rapid: { name: 'Rapid Fire', icon: 'rate', price: 180, desc: 'Lots of fast, small shots', type: 'bolt', dmg: 3.75, rate: 4.08, mag: 80, reload: 1.5, range: RANGE.med, spd: 700, size: 0.7, col: '#a8f0ff',
     crafts: ['sweep', 'spinup', 'burstfire'] },
   sniper: { name: 'Sniper', icon: 'sight', price: 200, desc: 'Slow, very hard-hitting shots', type: 'bolt', dmg: 40, rate: 0.5, mag: 6, reload: 2.5, range: RANGE.vlong, spd: 1100, size: 1.2, long: true, col: '#ffffff',
     crafts: ['finisher', 'marker', 'longsight'] },
@@ -1680,7 +1680,7 @@ const WEAPONS = {
     crafts: ['cluster', 'drill', 'warhead'] },
   wave: { name: 'Wave Shot', icon: 'wave', price: 220, desc: 'A rolling line of light that widens and hits everything it passes', type: 'wave', dmg: 12, rate: 1.6, mag: 16, reload: 2, range: RANGE.medlong, spd: 380, w0: 26, w1: 90, col: '#b9c8ff',
     crafts: ['heavywave', 'focuswave', 'gatherwave'] },
-  flame: { name: 'Flamethrower', icon: 'flame', price: 200, desc: 'A short cone of fire that burns', type: 'flame', dmg: 4.75, rate: 4.2, mag: 40, reload: 2, range: RANGE.short, cone: 0.5, burn: 2, col: '#ff8a4a',
+  flame: { name: 'Flamethrower', icon: 'flame', price: 200, desc: 'A short cone of fire that burns', type: 'flame', dmg: 4.75, rate: 3.57, mag: 40, reload: 2, range: RANGE.short, cone: 0.5, burn: 2, col: '#ff8a4a',
     crafts: ['wideflame', 'blueflame', 'puddles'] },
   pellet: { name: 'Pellet Burst', icon: 'burst', price: 180, desc: 'Pellets out in every direction', type: 'ring', n: 8, dmg: 4, rate: 1, mag: 10, reload: 2, range: RANGE.short, spd: 480, col: '#ffe6b0',
     crafts: ['firepulse', 'heavypellets', 'spiral'] },
@@ -1697,7 +1697,7 @@ const CRAFTS = {
   prism: { from: 'spread', name: 'Prism Splitter', price: 450, desc: 'Pierces the first enemy, then splits into 3 shards', type: 'bolt', dmg: 12, rate: 1.2, range: RANGE.long, split: 3, shardDmg: 7, shardRange: 0.5, shardPierce: 0 },
   widefan: { from: 'spread', name: 'Wide Fan', price: 350, desc: '5 shots in a wider fan, 7 damage each', n: 5, arc: 0.5, dmg: 7, rate: 1.5 },
   twinfan: { from: 'spread', name: 'Twin Fan', price: 400, desc: 'A fan in front and one behind, 7 damage each', dmg: 7, rate: 1.5, back: true },
-  sweep: { from: 'rapid', name: 'Needle Stream', price: 350, desc: 'A faster stream; shots pierce 1 enemy, 5 damage at 5.4/s', dmg: 5, rate: 5.4, pierceX: 1 },
+  sweep: { from: 'rapid', name: 'Needle Stream', price: 350, desc: 'A faster stream; shots pierce 1 enemy, 5 damage at 4.59/s', dmg: 5, rate: 4.59, pierceX: 1 },
   spinup: { from: 'rapid', name: 'Spin-Up', price: 400, desc: 'Fire rate climbs up to double while you keep shooting', dmg: 3, reload: 2, spin: true, spinMax: 1, spinUp: 1, spinHold: 0 },
   burstfire: { from: 'rapid', name: 'Shell Breaker', price: 380, desc: 'Bursts of 4 that ignore enemy toughness', dmg: 5, rate: 0.975, burst: 4, ignoreArmour: true },
   finisher: { from: 'sniper', name: 'Finisher', price: 500, desc: 'Hits harder, and takes out a normal enemy under 10% health', dmg: 52, finisher: 0.1 },
@@ -1725,9 +1725,9 @@ const CRAFTS = {
   splitrod: { from: 'lightrod', name: 'Split Rod', price: 450, desc: 'Beam splits onto 2 enemies, 22/s each', dps: 22, beams: 2 },
   heatrod: { from: 'lightrod', name: 'Heat Rod', price: 450, desc: 'Climbs from 20 to 40/s on one target', heat: true },
   widerod: { from: 'lightrod', name: 'Wide Rod', price: 480, desc: 'Thick beam hits everything on its line, 24/s', dps: 24, wide: true },
-  longbarrel: { from: 'rattle', name: 'Long Barrel', price: 400, desc: 'Tighter spray that reaches farther, 5 damage at 8/s', dmg: 5, rate: 8, reach: 1.5, spread: 0.06 },
-  heavyrattle: { from: 'rattle', name: 'Heavy Rattle', price: 420, desc: 'Half the rate, 9 damage a shot', dmg: 9, rate: 4 },
-  overheat: { from: 'rattle', name: 'Overheat Rattle', price: 420, desc: '12 shots/s of 4.5 for 5 s, then cools 3 s', dmg: 4.5, rate: 12, overheat: true },
+  longbarrel: { from: 'rattle', name: 'Long Barrel', price: 400, desc: 'Tighter spray that reaches farther, 5 damage at 6.8/s', dmg: 5, rate: 6.8, reach: 1.5, spread: 0.06 },
+  heavyrattle: { from: 'rattle', name: 'Heavy Rattle', price: 420, desc: 'Half the rate, 9 damage a shot', dmg: 9, rate: 3.4 },
+  overheat: { from: 'rattle', name: 'Overheat Rattle', price: 420, desc: '10.2 shots/s of 4.5 for 5 s, then cools 3 s', dmg: 4.5, rate: 10.2, overheat: true },
   slugblaster: { from: 'scatter', name: 'Slug Blaster', price: 420, desc: 'One heavy slug, 30 damage', n: 1, dmg: 30, reach: 1.3, spread: 0 },
   doubleblast: { from: 'scatter', name: 'Double Blast', price: 420, desc: 'Two blasts back to back, 3 a pellet', dmg: 3, double: true },
   shockscatter: { from: 'scatter', name: 'Shock Scatter', price: 400, desc: 'Pellets of 5 that slow by 20% for 1 s', dmg: 5, slow: 0.2 },
@@ -1748,10 +1748,10 @@ const CRAFTS = {
 /* Forge mounts: reach is in "tower reach" (watchtower to map centre) */
 const MOUNTS = {
   lightrod: { name: 'Light Rod', icon: 'beam', price: 300, desc: 'A constant beam on one enemy, 20/s', type: 'beam', dps: 20, reach: 1.6, col: '#bfe3ff', crafts: ['splitrod', 'heatrod', 'widerod'] },
-  rattle: { name: 'Rattle Cannon', icon: 'rate', price: 280, desc: 'Sprays rapid shots, 3 dmg at 8/s', type: 'spray', dmg: 3, rate: 8, reach: 1.3, spread: 0.12, col: '#ffe1a6', crafts: ['longbarrel', 'heavyrattle', 'overheat'] },
+  rattle: { name: 'Rattle Cannon', icon: 'rate', price: 280, desc: 'Sprays rapid shots, 3 dmg at 6.8/s', type: 'spray', dmg: 3, rate: 6.8, reach: 1.3, spread: 0.12, col: '#ffe1a6', crafts: ['longbarrel', 'heavyrattle', 'overheat'] },
   scatter: { name: 'Scatter Blaster', icon: 'fan', price: 300, desc: '6 pellets of 4, once a second', type: 'scatter', n: 6, dmg: 4, rate: 1, reach: 1.1, spread: 0.22, col: '#ffd0b0', crafts: ['slugblaster', 'doubleblast', 'shockscatter'] },
   burstl: { name: 'Burst Launcher', icon: 'rocket', price: 350, desc: 'Explosive shells, 30 in a small area', type: 'shell', dmg: 30, rate: 1 / 1.5, reach: 1.4, blast: 60, col: '#ffb27a', crafts: ['bigshell', 'rapidshells', 'lingershell'] },
-  cinder: { name: 'Cinder Spray', icon: 'flame', price: 320, desc: 'Sets enemies burning, 4 x 5/s', type: 'cinder', dmg: 4, rate: 5, reach: 1.1, cone: 0.3, burn: 2, col: '#ff8a4a', crafts: ['longcinder', 'hotcinder', 'cindercloud'] },
+  cinder: { name: 'Cinder Spray', icon: 'flame', price: 320, desc: 'Sets enemies burning, 4 x 4.25/s', type: 'cinder', dmg: 4, rate: 4.25, reach: 1.1, cone: 0.3, burn: 2, col: '#ff8a4a', crafts: ['longcinder', 'hotcinder', 'cindercloud'] },
   thud: { name: 'Thud Mortar', icon: 'thud', price: 380, desc: 'One heavy slug every 4 s, 120 damage', type: 'thud', dmg: 120, rate: 0.25, reach: 1.8, col: '#e7d4ff', crafts: ['splitthud', 'quickthud', 'craterthud'] },
 };
 const DRONE = { name: 'Drone', icon: 'drone', price: 350, desc: 'A quad-rotor drone that hovers at your side and fires quick straight shots, 4 dmg at 3/s', dmg: 4, rate: 3, range: RANGE.med, model: 'quad', col: '#bfe8ff', crafts: ['twindrone', 'guarddrone', 'heavydrone'] };
@@ -1797,8 +1797,8 @@ const CRAFT_TIERS = {
 // v = value per level, mile = milestone, fl = floor, u = unit (pct | int | frac | sec), c = start price, g = price growth per level
 const UPG = {
   // Weapon Bench
-  dmg: { st: 'weapons', name: 'Damage', icon: 'burst', desc: "of each weapon's base damage", v: 0.04, mile: 25, fl: 0.001, u: 'pct', c: 30, g: 1.13 },
-  rate: { st: 'weapons', name: 'Fire Rate', icon: 'rate', desc: "of each weapon's base fire rate", v: 0.0216, mile: 20, fl: 0.00072, u: 'pct', c: 45, g: 1.14 },
+  dmg: { st: 'weapons', name: 'Damage', icon: 'burst', desc: "of each weapon's base damage", v: 0.044, mile: 25, fl: 0.0011, u: 'pct', c: 30, g: 1.13 },   // v108: damage boost +10%
+  rate: { st: 'weapons', name: 'Fire Rate', icon: 'rate', desc: "of each weapon's base fire rate", v: 0.0216, mile: 20, fl: 0.00072, u: 'pct', c: 45, g: 1.168 },   // v108: ramp +20% (growth 1.14 -> 1.168)
   crit: { st: 'weapons', name: 'Crit Chance', icon: 'crit', desc: 'chance to crit', v: 0.02, mile: 15, fl: 0.001, u: 'pct', c: 90, g: 1.16 },
   critd: { st: 'weapons', name: 'Crit Damage', icon: 'critd', desc: 'crit damage (crits start at 2x)', v: 0.10, mile: 10, fl: 0.001, u: 'pct', c: 100, g: 1.16 },
   pierce: { st: 'weapons', name: 'Piercing', icon: 'pierce', desc: 'enemy each projectile passes through (and +1 Arc Coil jump)', v: 1, mile: 3, fl: 1, u: 'int', c: 150, g: 2.35 },   // v94: ramp +25% (growth 1.6 -> 1.75). v107: ramp +80% (growth 1.75 -> 2.35)
@@ -1887,7 +1887,7 @@ const ESPD = { start: 4, tau: 46.77804747387688, p: 1.3,   // stretched from 18 
    Rules: no homing / lock-on / seeking, no knockback, nothing bounces off walls. Every type starts with 'x_' and is run by 14b-weapons-ext.js.
    Stats go through weaponDef (PLAYER_ATK_SPD, Fire Rate, Damage, Magazine, Reload, Range, crit) like every other weapon. */
 Object.assign(WEAPONS, {
-  focusbeam: { name: 'Focus Beam', icon: 'xbeam', price: 240, desc: 'A steady laser along your aim that cuts through every enemy on the line', type: 'x_beam', dmg: 3.45, rate: 6, mag: 64, reload: 2, range: RANGE.medlong, bw: 5, col: '#9ff3ff', crafts: ['lancebeam', 'twinbeam', 'heatbeam'] },
+  focusbeam: { name: 'Focus Beam', icon: 'xbeam', price: 240, desc: 'A steady laser along your aim that cuts through every enemy on the line', type: 'x_beam', dmg: 3.45, rate: 5.1, mag: 64, reload: 2, range: RANGE.medlong, bw: 5, col: '#9ff3ff', crafts: ['lancebeam', 'twinbeam', 'heatbeam'] },
   returndisc: { name: 'Return Disc', icon: 'xdisc', price: 220, desc: 'A spinning disc that slows at full reach and flies back to you, hitting both ways', type: 'x_disc', dmg: 11, rate: 0.9, mag: 6, reload: 1.8, range: RANGE.medlong, spd: 520, col: '#d8b4ff', crafts: ['twindisc', 'hoverdisc', 'splinterdisc'] },
   slashblade: { name: 'Slash Blade', icon: 'xslash', price: 190, desc: 'A fast, wide arc of light right in front of you; cuts enemy mines too', type: 'x_slash', dmg: 11, rate: 1.4, mag: 18, reload: 1.6, range: 78, arc: 2.6, col: '#ffe08a', crafts: ['fullcircle', 'wavecutter', 'reachblade'] },
   lobmortar: { name: 'Lob Mortar', icon: 'xmortar', price: 280, desc: 'An arcing shell that lands on a marked spot; flies over walls and shields', type: 'x_mortar', dmg: 25, rate: 0.55, mag: 6, reload: 2.2, range: RANGE.long, spd: 300, blast: 50, lob: true, col: '#ffb070', crafts: ['barrage', 'napalmshell', 'quakeshell'] },
