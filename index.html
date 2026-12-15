@@ -1828,7 +1828,7 @@ const UPG_PERK = {
 const upPerk = (id) => UPG_PERK[id] && (GS.lv[id] || 0) >= UPG_PERK[id][0];
 /* v94: Research is gone (the Prism took its place). Cores are now Research Points, banked forever for the coming talent tree. */
 const RESEARCH = [];
-/* ---------- Laboratory: one-time perks, 2 per run ---------- */
+/* ---------- Laboratory: one-time perks, any number per run ---------- */
 const LAB = [
   { id: 'chain', name: 'Chain Spark', icon: 'spark', price: 500, desc: 'Every 5 non-boss kills, a spark zaps the nearest enemy for 25% of the killed enemy\u2019s max health' },
   { id: 'echo', name: 'Echo Shot', icon: 'echo', price: 600, desc: 'Every 4th shot from each weapon fires twice' },
@@ -1837,7 +1837,8 @@ const LAB = [
   { id: 'second', name: 'Second Wind', icon: 'heart', price: 800, desc: 'Once per run, come back with half health instead of dying' },
   { id: 'trail', name: 'Glow Trail', icon: 'trail', price: 500, desc: 'You leave a glowing line; enemies touching it take 8/s. Fades after 1.5 s' },
 ];
-const LAB_MAX = 2;
+// Chase 2026-12-15: no cap on lab perks. The first perk costs 5000 and each new one doubles (5000, 10000, ... 160000), based on how many you already own.
+const labPrice = () => 5000 * Math.pow(2, GS.perks.length);
 /* ---------- Vending: boosts, intermission only ---------- */
 const VEND = [
   { id: 'soda', name: 'Speed Soda', icon: 'bolt', price: 40, secs: 30, stat: 'speed', mul: 0.3, desc: '+30% speed for 30 s' },
@@ -6943,7 +6944,7 @@ const ST_CFG = {
   tbl_ammo: { key: 'ammo', title: 'Ammo Station', sub: 'How much you can shoot', color: '#ffd23f', icon: 'ammo' },
   tbl_forge: { key: 'forge', title: 'Forge', sub: 'Your combat Drone', color: '#ff5a4a', icon: 'flame' },
   tbl_holo: { key: 'prism', title: 'The Prism', sub: 'Supercharge a Tier 5 weapon', color: '#b48cff', icon: 'prism', round: true },   // v94: replaces Research
-  tbl_lab: { key: 'lab', title: 'Laboratory', sub: 'Wild perks. Pick 2 per run', color: '#3ddc84', icon: 'flask' },
+  tbl_lab: { key: 'lab', title: 'Laboratory', sub: 'Wild perks. Buy them all: each new one costs double', color: '#3ddc84', icon: 'flask' },
   tbl_assembly: { key: 'crafting', title: 'Crafting', sub: 'Turn a weapon into something new. One way', color: '#ffedb3', icon: 'gear' },
   vending: { key: 'vending', title: 'Vending Machine', sub: 'Quick boosts between waves', color: '#4f8cff', icon: 'cup' },
   teleporter_pad: { key: 'portal', title: 'Portal', sub: 'Warp to the other pad', color: '#8b5cf6', icon: 'warp', round: true },
@@ -7034,7 +7035,7 @@ function craftItem(cid) {
   if (c.from === 'drone') { if (!GS.drone || GS.drone.craft) return false; payUp(c.price, 'drone'); GS.drone.craft = cid; GS.drone.bots = null; return true; }
   return false;
 }
-function buyPerk(id) { const p = LAB.find((x) => x.id === id); if (hasPerk(id) || GS.perks.length >= LAB_MAX || !canPay(p.price)) return false; payUp(p.price); GS.perks.push(id); return true; }
+function buyPerk(id) { const p = LAB.find((x) => x.id === id); if (!p || hasPerk(id)) return false; const price = labPrice(); if (!canPay(price)) return false; payUp(price); GS.perks.push(id); return true; }
 function buyCraftTier(wid) { const w = GS.weapons.find((x) => x.id === wid); if (!w || !w.craft || !CRAFT_TIERS[w.craft]) return false; const t = w.tier || 0; if (t >= 5 || !canPay(TIER_COSTS[t])) return false; payUp(TIER_COSTS[t], 'w_' + wid); w.tier = t + 1; w.ammo = Math.min(magOf(weaponDef(w)), w.ammo); return true; }
 function buyDroneTier(kind) { const D = GS.drone; if (!D || !D.craft) return false; const t = D.tier || 0; if (t >= 5 || !canPay(TIER_COSTS[t])) return false; payUp(TIER_COSTS[t], 'drone'); D.tier = t + 1; return true; }   // v66: tiers only on crafted drone paths
 function reUp() { if (!canPay(REUP)) return false; pay(REUP); for (const w of GS.weapons) { w.ammo = magOf(weaponDef(w)); w.rl = 0; } return true; }
@@ -7268,8 +7269,8 @@ function bodyHtml(st) {
     return h;
   }
   if (k === 'lab') {
-    let h = '<div class="banner">' + GS.perks.length + ' / ' + LAB_MAX + ' perks picked this run</div>';
-    for (const p of LAB) { const own = hasPerk(p.id); h += row({ id: p.id, icon: p.icon, name: p.name, desc: esc(p.desc), cls: own ? 'running' : GS.perks.length >= LAB_MAX ? 'dimrow' : '', btns: own ? btn({ status: 'ACTIVE', check: true }) : GS.perks.length >= LAB_MAX ? btn({ status: 'FULL', dim: true }) : btn({ cost: p.price, act: 'perk', arg: p.id }) }); }
+    let h = '<div class="banner">' + GS.perks.length + ' / ' + LAB.length + ' perks picked this run' + (GS.perks.length < LAB.length ? ' · next perk costs ' + fmtN(labPrice()) : '') + '</div>';
+    for (const p of LAB) { const own = hasPerk(p.id); h += row({ id: p.id, icon: p.icon, name: p.name, desc: esc(p.desc), cls: own ? 'running' : '', btns: own ? btn({ status: 'ACTIVE', check: true }) : btn({ cost: labPrice(), act: 'perk', arg: p.id }) }); }
     return h;
   }
   if (k === 'crafting') {
