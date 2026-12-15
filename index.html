@@ -3955,16 +3955,42 @@ const BUL_MAX = 900;   // v67: sane live-bullet ceiling for phones
 function applySlow(e, a, t) { const S = GS.stats; e.slowT = Math.max(e.slowT, t * S.chillT); e.slowA = Math.max(e.slowA, Math.min(0.9, a * S.chillMul)); }
 function applyFreeze(e, t) { e.freezeT = Math.max(e.freezeT, t * GS.stats.chillT); }
 function applyBurn(e, t, dps, noArmour) { e.burnT = Math.max(e.burnT, t); const v = dps * GS.stats.burnMul; if (v >= e.burnDps || e.burnT <= 0) e.burnNoArmour = !!noArmour; e.burnDps = Math.max(e.burnDps, v); }
+/* v108 (Chase): aimed shots home on the enemy they were fired at.
+   A shot steers toward the centre of its target (homeT) until it hits that enemy, then flies straight on in its current
+   direction until its range or pierce runs out. If the target dies first, the shot stops steering and flies straight; it
+   never picks a new target. Hitting another enemy on the way does not stop the steering. Fans (Spread Shot, Wide Fan, Twin
+   Fan's front fan) steer as one: an invisible centre line flies with the fan and steers toward the target, and every shot
+   keeps its angle from that centre line, so the fan stays fanned while it turns; once the centre line gets to the enemy the
+   fan flies straight. Shots that go out around you (pellets, hail, pulses, spirals, blades, spikes) and Twin Fan's back and
+   side fans never home. While steering, a shot can fly past its normal range to get to its target (at most HOME_TMAX s). */
+const HOME_TURN = 9, HOME_TMAX = 4;   // turn rate (rad/s) far from the target; near it the shot points straight at it
+let BUL_FRAME = 0;
+function homeTurn(cur, x, y, tx, ty, spd, dt) {
+  const want = Math.atan2(ty - y, tx - x);
+  if (Math.hypot(tx - x, ty - y) < 2.2 * spd / HOME_TURN) return want;   // close in: point right at it (so it can never circle the target)
+  const da = Math.atan2(Math.sin(want - cur), Math.cos(want - cur)), m = HOME_TURN * dt;
+  return cur + (da > m ? m : da < -m ? -m : da);
+}
+function fanStep(G, dt) {
+  if (G.f === BUL_FRAME) return; G.f = BUL_FRAME;
+  if (!G.on) return; const e = G.tgt;
+  if (e.dead || e.veiled) { G.on = false; return; }
+  G.a = homeTurn(G.a, G.x, G.y, e.x, e.y, G.spd, dt); G.x += Math.cos(G.a) * G.spd * dt; G.y += Math.sin(G.a) * G.spd * dt;
+  if (Math.hypot(e.x - G.x, e.y - G.y) <= e.r + 4) G.on = false;   // the centre line got to the enemy: the fan flies straight from here
+}
 function updateBullets(dt) {
+  BUL_FRAME++;
   for (const b of BUL) {
     if (b.dead) continue;
+    if (b.homeT) { const e = b.homeT; if (e.dead || e.veiled || b.t > HOME_TMAX) b.homeT = null; else { const s = Math.hypot(b.vx, b.vy), a = homeTurn(Math.atan2(b.vy, b.vx), b.x, b.y, e.x, e.y, s, dt); b.vx = Math.cos(a) * s; b.vy = Math.sin(a) * s; } }
+    else if (b.fan) { const G = b.fan; fanStep(G, dt); if (G.on && b.t <= HOME_TMAX) { const s = Math.hypot(b.vx, b.vy), a = G.a + b.da; b.vx = Math.cos(a) * s; b.vy = Math.sin(a) * s; } else b.fan = null; }
     if (b.spiral) { const a = Math.atan2(b.vy, b.vx) + b.spiral * dt, s = Math.hypot(b.vx, b.vy); b.vx = Math.cos(a) * s; b.vy = Math.sin(a) * s; }
     const ox = b.x, oy = b.y; let mx = b.vx * dt, my = b.vy * dt;
     if (b.zig) { b.zt = (b.zt || 0) + dt; const s = Math.hypot(b.vx, b.vy) || 1, nx = -b.vy / s, ny = b.vx / s, z = Math.cos(b.zt * 16) * b.zig * 16 * dt * (b.zs || 1); mx += nx * z; my += ny * z; }   // v67: Weave Shot snakes side to side (amplitude = b.zig px)
     b.x += mx; b.y += my; const step = Math.hypot(mx, my); b.trav += step; b.t += dt;
     if (b.wave) { b.w = (b.w0 + (b.w1 - b.w0) * Math.min(1, b.trav / b.range)) * (b.gatherWide ? 1 + (b.gl || 0) * 0.5 : 1); }
-    if (b.trav >= b.range) { b.dead = true; HKC = b.hk || null; if (b.blast) explode(b, b.x, b.y); HKC = null; if (b.gatherBurst && b.gl >= b.gatherMax - 1e-6) explode({ blast: 70, dmg: b.dmg * (1 + b.gl), col: b.col }, b.x, b.y); continue; }
-    if (!b.ghost && !passable(b.x, b.y)) { b.dead = true; if (b.blast) explode(b, b.x, b.y); continue; }
+    if (b.trav >= b.range && !b.homeT && !b.fan) { b.dead = true; HKC = b.hk || null; if (b.blast) explode(b, b.x, b.y); HKC = null; if (b.gatherBurst && b.gl >= b.gatherMax - 1e-6) explode({ blast: 70, dmg: b.dmg * (1 + b.gl), col: b.col }, b.x, b.y); continue; }
+    const wall = !b.ghost && !passable(b.x, b.y);   // v108: this frame's hit test runs before the wall stops the shot, so an enemy right in front of a wall still gets hit
     // swept hit test along this frame's movement
     const rad = b.wave ? b.w / 2 : b.r, qx = (ox + b.x) / 2, qy = (oy + b.y) / 2;
     SH.query(qx, qy, step / 2 + rad + 4, (e) => {
@@ -3978,12 +4004,14 @@ function updateBullets(dt) {
       HKC = b.hk || null; HKW = b.wpn || (b.w && typeof b.w === 'object' ? b.w : null); onBoltHit(b, e); HKC = null; HKW = null;
     });
     if (MINES.length && !b.dead) boltHitsMine(b, ox, oy, rad);
+    if (wall && !b.dead) { b.dead = true; if (b.blast) explode(b, b.x, b.y); }
   }
   BUL = BUL.filter((b) => !b.dead);
 }
 function segDist(ax, ay, bx, by, px, py) { const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy; let t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0; t = clamp(t, 0, 1); return Math.hypot(ax + dx * t - px, ay + dy * t - py); }
 function onBoltHit(b, e) {
   if (!b.hit) b.hit = new Set(); const n0 = b.hit.size; b.hit.add(e);
+  if (b.homeT === e) b.homeT = null;   // v108: hit its target: straight on from here
   if (b.grind) b.hitT.set(e, b.t + b.grind);
   if (b.drillN > 0) { b.drillN--; const last = b.drillN === 0; explode(last && b.drillBig ? Object.assign({}, b, { blast: b.blast * 1.6, dmg: b.dmg * 2 }) : b, e.x, e.y); if (last) b.dead = true; return; }
   if (b.blast) { b.dead = true; explode(b, b.x, b.y); return; }
@@ -4093,7 +4121,7 @@ function updateWeapons(dt) {
     if (w.rl > 0) { w.rl -= dt; if (w.rl <= 0) { w.rl = 0; w.ammo = mag; if (upPerk('reload')) w.rlBoostT = GS.t + 2; if (!d.spinHold) w.spin = 0; } continue; }
     if (d.trail && GS.t - (w.firedT || -9) < 0.3) dropTrail(w, d);
     w.cd -= dt; if (d.spin && (!d.spinHold || GS.t - (w.lastShot || 0) > d.spinHold)) w.spin = Math.max(0, w.spin - dt * 0.5);
-    if (w.burstLeft > 0) { w.bt -= dt; if (w.bt <= 0 && w.ammo > 0) { w.bt = 0.06; w.burstLeft--; fireWeapon(w, d, w.aim); w.ammo--; if (!w.ammo) { w.rl = reloadOf(d); procWeapon(w, d, 'reload', P.x, P.y, w.aim || 0); w.burstLeft = 0; if (d.type === 'x_surge') surgeDetonate(w, d); } } continue; }
+    if (w.burstLeft > 0) { w.bt -= dt; if (w.bt <= 0 && w.ammo > 0) { w.bt = 0.06; w.burstLeft--; const bt = w.burstTgt && !w.burstTgt.dead ? w.burstTgt : undefined; if (bt) w.aim = Math.atan2(bt.y - shooterPos().y, bt.x - shooterPos().x); fireWeapon(w, d, w.aim, bt); w.ammo--; if (!w.ammo) { w.rl = reloadOf(d); procWeapon(w, d, 'reload', P.x, P.y, w.aim || 0); w.burstLeft = 0; if (d.type === 'x_surge') surgeDetonate(w, d); } } continue; }
     if (w.cd > 0) continue;
     if (GS.deck === null && GS.dead) continue;
     const range = d.range * S.rangeMul, origin = shooterPos();
@@ -4108,7 +4136,7 @@ function updateWeapons(dt) {
     rate = speedDR(rate / d.rate) * d.rate;   // v68 (Chase): no ceiling; stacked fire-rate bonuses get diminishing returns
     w.spdMul = speedDR(rate / d.rate);   // the same DR'd multiplier drives spin / orbit speed
     w.aim = Math.atan2(tgt.y - origin.y, tgt.x - origin.x);
-    if (d.burst) { w.burstLeft = d.burst; w.bt = 0; w.cd = 1 / rate; continue; }
+    if (d.burst) { w.burstLeft = d.burst; w.burstTgt = tgt; w.bt = 0; w.cd = 1 / rate; continue; }
     w.cd += 1 / rate; if (w.cd < 0) w.cd = 0; fireWeapon(w, d, w.aim, tgt); w.ammo--;
     w.shotN++;
     procWeapon(w, d, 'nth', tgt.x, tgt.y, w.aim);
@@ -4121,7 +4149,7 @@ function fireWeapon(w, d, a, tgt, echo) { HKC = d.hk || null; HKW = w; try { fir
 function fireWeapon0(w, d, a, tgt, echo) {
   const S = GS.stats, o = shooterPos(), range = d.range * S.rangeMul, spd = (d.spd || 500) * S.shotSpd * 0.95;   // player projectile travel speed -5%
   let scale = S.dmgMul; if (GS.overReady && !echo) { scale *= 5; GS.overReady = false; GS.stillT = 0; FX.push({ type: 'ring', x: o.x, y: o.y, r: 20, col: '#ffffff', t: 0, life: 0.3 }); }
-  const pierce = S.pierce + (d.pierceX || 0), col = d.col;
+  const pierce = S.pierce + (d.pierceX || 0), col = d.col, homeT = tgt && !tgt.dead ? tgt : null;   // v108: the enemy this shot homes on
   const B = (ang, extra) => { const [dm, crit] = rollDmg(d.dmg, scale); return bolt(Object.assign({ x: o.x + Math.cos(ang) * 16, y: o.y + Math.sin(ang) * 16, a: ang, spd, dmg: dm, crit, range, r: 4 * (d.size || 1), col, pierce, scale, w,
     ignoreArmour: d.ignoreArmour, armourBonus: d.armourBonus, hitAmp: d.hitAmp, pierceAmp: d.pierceAmp, hk: d.hk }, extra)); };
   { const bd = WEAPONS[w.id], bt = bd.type;   // v95 (Chase): a weapon keeps its ORIGINAL firing sound through crafts, tiers and the Prism: the sound comes only from the base weapon (its own type and base damage)
@@ -4130,8 +4158,8 @@ function fireWeapon0(w, d, a, tgt, echo) {
   switch (d.type) {
     case 'bolt': {
       const ang = a;
-      if (d.twin) { const n = d.twin === true ? 2 : d.twin, sp = n === 2 ? 14 : 11; for (let i = 0; i < n; i++) { const off = (i - (n - 1) / 2) * sp, b = B(ang); b.x += -Math.sin(a) * off; b.y += Math.cos(a) * off; } break; }
-      const ex = { zig: d.zig, finisher: d.finisher, finArmour: d.finArmour, finRefund: d.finRefund, finZap: d.finZap, marker: d.marker, markSlow: d.markSlow, markA: d.markA, markT: d.markT, markPass: d.markPass, split: d.split, shardDmg: d.shardDmg, shardRange: d.shardRange, shardPierce: d.shardPierce, split2: d.split2, long: d.long };
+      if (d.twin) { const n = d.twin === true ? 2 : d.twin, sp = n === 2 ? 14 : 11; for (let i = 0; i < n; i++) { const off = (i - (n - 1) / 2) * sp, b = B(ang, { homeT }); b.x += -Math.sin(a) * off; b.y += Math.cos(a) * off; } break; }
+      const ex = { zig: d.zig, finisher: d.finisher, finArmour: d.finArmour, finRefund: d.finRefund, finZap: d.finZap, marker: d.marker, markSlow: d.markSlow, markA: d.markA, markT: d.markT, markPass: d.markPass, split: d.split, shardDmg: d.shardDmg, shardRange: d.shardRange, shardPierce: d.shardPierce, split2: d.split2, long: d.long, homeT };
       let k = 1;
       if (d.mega && w.shotN % d.mega === d.mega - 1) { ex.r = 8 * (d.size || 1); k = 2; }
       if (d.rail && w.shotN % d.rail === d.rail - 1) { ex.range = 4000; ex.pierce = 99999; ex.ghost = true; ex.r = 5.2 * (d.size || 1); ex.col = '#ffffff'; ex.spd = spd * 1.6; }
@@ -4142,15 +4170,16 @@ function fireWeapon0(w, d, a, tgt, echo) {
     }
     case 'fan': {
       const n = d.n, dirs = d.sides ? [0, Math.PI, Math.PI / 2, -Math.PI / 2] : d.back ? [0, Math.PI] : [0];
-      for (const off of dirs) for (let i = 0; i < n; i++) { const da = n > 1 ? (i / (n - 1) - 0.5) * d.arc : 0, mid = d.midBoost && Math.abs(i - (n - 1) / 2) <= 1; const b = B(a + off + da, mid ? { pierce: pierce + 1 } : null); if (mid) { b.dmg *= 1.25; b.dmg0 = b.dmg; } }
+      const G = homeT ? { tgt: homeT, a, x: o.x, y: o.y, spd, on: true, f: -1 } : null;   // v108: the front fan's centre line (back and side fans don't home)
+      for (const off of dirs) for (let i = 0; i < n; i++) { const da = n > 1 ? (i / (n - 1) - 0.5) * d.arc : 0, mid = d.midBoost && Math.abs(i - (n - 1) / 2) <= 1, fx = off === 0 && G ? { fan: G, da } : null; const b = B(a + off + da, mid ? Object.assign({ pierce: pierce + 1 }, fx) : fx); if (mid) { b.dmg *= 1.25; b.dmg0 = b.dmg; } }
       break;
     }
-    case 'rocket': { const [dm] = rollDmg(d.dmg, scale); const b = bolt({ x: o.x, y: o.y, a, spd, dmg: dm, range, r: 5, col, blast: d.blast, cluster: d.cluster, cluster2: d.cluster2, burnCrater: d.burnCrater, blastSlow: d.blastSlow, rocket: true, scale, hk: d.hk, w });
+    case 'rocket': { const [dm] = rollDmg(d.dmg, scale); const b = bolt({ x: o.x, y: o.y, a, spd, dmg: dm, range, homeT, r: 5, col, blast: d.blast, cluster: d.cluster, cluster2: d.cluster2, burnCrater: d.burnCrater, blastSlow: d.blastSlow, rocket: true, scale, hk: d.hk, w });
       if (d.drill) { b.drillN = d.drill; b.drillBig = d.drillBig; } break; }
     case 'wave': {
       for (const off of d.twinWave ? [-16, 16] : [0]) {
         const [dm] = rollDmg(d.dmg, scale);
-        const b = bolt({ x: o.x - Math.sin(a) * off, y: o.y + Math.cos(a) * off, a, spd, dmg: dm, range, r: 3, col, wave: true, w0: d.w0, w1: d.w1, w: d.w0, gather: d.gather, gatherMax: d.gatherMax, gatherWide: d.gatherWide, gatherBurst: d.gatherBurst, gl: 0, armourBonus: d.armourBonus, grind: d.grind, waveSlow: d.waveSlow, scale, ghost: false, hk: d.hk, w });
+        const b = bolt({ x: o.x - Math.sin(a) * off, y: o.y + Math.cos(a) * off, a, spd, dmg: dm, range, homeT, r: 3, col, wave: true, w0: d.w0, w1: d.w1, w: d.w0, gather: d.gather, gatherMax: d.gatherMax, gatherWide: d.gatherWide, gatherBurst: d.gatherBurst, gl: 0, armourBonus: d.armourBonus, grind: d.grind, waveSlow: d.waveSlow, scale, ghost: false, hk: d.hk, w });
         if (d.grind) b.hitT = new Map();
       }
       break;
@@ -4307,7 +4336,7 @@ function updateDrone(dt) {
     b.cd -= dt;
     if (tgt && b.cd <= 0 && Math.hypot(tgt.x - b.x, tgt.y - b.y) <= range * 1.05 && Math.abs(da) < 0.5) {
       b.cd = 1 / d.rate; const a = Math.atan2(tgt.y - b.y, tgt.x - b.x), r = 2.6 * (d.size || 1);
-      const fire = (o) => bolt({ x: b.x + Math.cos(a) * 9 - Math.sin(a) * o, y: b.y + Math.sin(a) * 9 + Math.cos(a) * o, a, spd: heavy ? 520 : 640, dmg: d.dmg * sc * (d.pierce ? 1 : 1), range: range * 1.1, r, col: d.col || '#d9f2ff', ghost: true, scale: sc, pierce: d.pierce || 0, hk: d.hk, wpn: D });
+      const fire = (o) => bolt({ x: b.x + Math.cos(a) * 9 - Math.sin(a) * o, y: b.y + Math.sin(a) * 9 + Math.cos(a) * o, a, spd: heavy ? 520 : 640, dmg: d.dmg * sc * (d.pierce ? 1 : 1), range: range * 1.1, homeT: tgt, r, col: d.col || '#d9f2ff', ghost: true, scale: sc, pierce: d.pierce || 0, hk: d.hk, wpn: D });
       if (heavy) { fire(-3); fire(3); } else fire(0);
       if (i === 0 && d.hk && d.hk.procs) { D.shotN = (D.shotN || 0) + 1; D.aim = a; procWeapon(D, d, 'nth', tgt.x, tgt.y, a); }
       weaponSfx('drone'); b.kick = heavy ? 1 : 0.55; b.vx -= Math.cos(a) * (heavy ? 70 : 28); b.vy -= Math.sin(a) * (heavy ? 70 : 28); // recoil pushes the airframe back, spring settles it
