@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
-<head><meta name="robots" content="noindex,nofollow">
+<head>
+<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -271,6 +272,12 @@ body:has(#menu.on) #settings:not(.on){transform:translate(-50%,-48%)}
 
 #evFlash{position:absolute;inset:0;pointer-events:none;opacity:0;background:#fff}
 
+/* v94: Research Points label, Prismatic weapon chips */
+#cores .rpl{font-size:.62em;font-weight:800;letter-spacing:.08em;opacity:.7;margin-left:3px}
+.am.pz{border-color:transparent;background:linear-gradient(rgba(14,18,30,.86),rgba(14,18,30,.86)) padding-box,linear-gradient(90deg,#7df9ff,#b48cff,#ff7ae0,#ffd36e) border-box;color:#f1e8ff}
+.am.pz .ab i{background:linear-gradient(90deg,#7df9ff,#b48cff,#ff7ae0)}
+.am.inpz{opacity:.55}.am.inpz .ab i{background:#b48cff}
+
 </style>
 </head>
 <body>
@@ -279,7 +286,7 @@ body:has(#menu.on) #settings:not(.on){transform:translate(-50%,-48%)}
   <div id="hud">
     <div class="row1">
       <div id="bal" class="pill"><svg class="gl" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1.5c.7 5.8 4.7 9.8 10.5 10.5-5.8.7-9.8 4.7-10.5 10.5C11.3 16.7 7.3 12.7 1.5 12 7.3 11.3 11.3 7.3 12 1.5z"/></svg><b id="balNum">0</b><span id="balRate"></span></div>
-      <div id="cores" class="pill"><svg class="co" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l8 10-8 10-8-10z"/></svg><b id="coreNum">0</b></div>
+      <div id="cores" class="pill" title="Research Points (kept forever)"><svg class="co" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l8 10-8 10-8-10z"/></svg><b id="coreNum">0</b><span class="rpl">RP</span></div>
     </div>
     <div id="hp" class="pill"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/></svg><div class="hpbar"><i id="hpFill"></i><u id="shFill"></u></div><span id="hpTxt"></span></div>
     <div id="buffs"></div>
@@ -1647,12 +1654,8 @@ function drawPlayer(ctx) {
    World units: the player circle has radius 14.
    ===================================================================================== */
 const START_SHARDS = 600, INTERMISSION = 5, FIRST_PREP = 10;
-/* Interest (Chase 2026-12-09): paid once when a wave is cleared, as rate x min(held Shards, heldCap(wave)).
-   rate = the Interest upgrade total (+1% of held per level to Lv 10, diminishing after). Kills are not affected (Golden Touch covers per-kill Shards).
-   heldCap grows with the wave (~2.5 waves' worth of kill income), so Lv 10 Interest adds about 20-30% on top of a wave's kill income when holding a lot. */
+/* v94 (Chase 2026-12-14): wave Interest removed completely. */
 const KILL_SH_MUL = 1.5; // kill rewards x1.5 to make up for the removed passive Shard trickle
-const INTEREST = { base: 0, capA: 50, capB: 45, capC: 0.325 };   // heldCap(w) = round(50 + 45w + 0.325w^2)
-function interestCap(w) { return Math.round(INTEREST.capA + INTEREST.capB * w + INTEREST.capC * w * w); }
 /* Wave-clear bonus (Chase 2026-12-09): flat Shards paid once when a wave is cleared, growing with the wave with diminishing growth.
    Worth about 15-25% of that wave's typical kill income from wave 20 on (a bit more on early non-boss waves). */
 const WAVE_CLEAR = { base: 3, per: 6.5, scale: 1000 };   // bonus(w) = round(3 + 6.5w / (1 + w/1000))
@@ -1795,56 +1798,33 @@ const UPG = {
   rate: { st: 'weapons', name: 'Fire Rate', icon: 'rate', desc: "of each weapon's base fire rate", v: 0.0216, mile: 20, fl: 0.00072, u: 'pct', c: 45, g: 1.14 },
   crit: { st: 'weapons', name: 'Crit Chance', icon: 'crit', desc: 'chance to crit', v: 0.02, mile: 15, fl: 0.001, u: 'pct', c: 90, g: 1.16 },
   critd: { st: 'weapons', name: 'Crit Damage', icon: 'critd', desc: 'crit damage (crits start at 2x)', v: 0.10, mile: 10, fl: 0.001, u: 'pct', c: 100, g: 1.16 },
-  pierce: { st: 'weapons', name: 'Piercing', icon: 'pierce', desc: 'enemy each projectile passes through (and +1 Arc Coil jump)', v: 1, mile: 3, fl: 1, u: 'int', c: 150, g: 1.6 },
+  pierce: { st: 'weapons', name: 'Piercing', icon: 'pierce', desc: 'enemy each projectile passes through (and +1 Arc Coil jump)', v: 1, mile: 3, fl: 1, u: 'int', c: 150, g: 1.75 },   // v94: ramp +25% (growth 1.6 -> 1.75)
   burn: { st: 'weapons', name: 'Burn', icon: 'flame', desc: 'burn damage (flames, Fire Pulse, Fire Trail, craters)', v: 0.05, mile: 10, fl: 0.001, u: 'pct', c: 60, g: 1.15 },
-  blast: { st: 'weapons', name: 'Blast Radius', icon: 'rocket', desc: 'explosion size for every weapon blast', v: 0.03, mile: 10, fl: 0.001, u: 'pct', c: 60, g: 1.15 },
-  chill: { st: 'weapons', name: 'Chill', icon: 'snow', desc: 'slow strength, and slightly longer slows and freezes', v: 0.03, mile: 10, fl: 0.001, u: 'pct', c: 60, g: 1.15 },
+  range: { st: 'weapons', name: 'Range', icon: 'range', desc: 'range on every weapon', v: 0.02, mile: 10, fl: 0.001, u: 'pct', c: 60, g: 1.15 },   // v94: replaces Blast Radius and Chill
   // Armoury
   hp: { st: 'armour', name: 'Health', icon: 'heart', desc: 'max health', v: 12, mile: 25, fl: 0.8, u: 'int', c: 30, g: 1.13 },
   def: { st: 'armour', name: 'Defense', icon: 'shield', desc: 'less damage taken', v: 0.01216, mile: 15, fl: 0.000608, u: 'pct', c: 60, g: 1.16 },
   regen: { st: 'armour', name: 'Regeneration', icon: 'regen', desc: 'health per second', v: 0.32, mile: 15, fl: 0.08, u: 'frac', c: 40, g: 1.14, suf: '/s' },
   shield: { st: 'armour', name: 'Shield', icon: 'barrier', desc: 'of max health as a recharging shield', v: 0.016, mile: 15, fl: 0.0008, u: 'pct', c: 60, g: 1.15 },
-  thorns: { st: 'armour', name: 'Thorns', icon: 'thorns', desc: "of each hit's damage sent back", v: 0.04, mile: 10, fl: 0.0008, u: 'pct', c: 50, g: 1.15 },
+  thorns: { st: 'armour', name: 'Thorns', icon: 'thorns', desc: "of each hit's damage sent back", v: 0.04, mile: 8.5, fl: 0.0008, u: 'pct', c: 60, g: 1.165 },   // v94: cost +20%, ramp +10%, full-value cap (milestone) 15% lower: 10 -> 8.5
+  step: { st: 'armour', name: 'Move Speed', icon: 'step', desc: 'move speed', v: 0.024, mile: 5, fl: 0.001, u: 'pct', c: 50, g: 1.16 },   // v94: moved here from Research
   // Ammo Station
   mag: { st: 'ammo', name: 'Magazine', icon: 'ammo', desc: "of each weapon's base magazine", v: 0.05, mile: 10, fl: 0.001, u: 'pct', c: 25, g: 1.13 },
   reload: { st: 'ammo', name: 'Reload Speed', icon: 'reload', desc: 'reload time', v: 0.12, mile: 5, fl: 0.1, u: 'sec', neg: true, c: 40, g: 1.18 },
   regammo: { st: 'ammo', name: 'Regenerated Ammo', icon: 'refill', desc: 'rounds refilled every 2 s', v: 1, mile: 3, fl: 0.1, u: 'frac', c: 80, g: 1.2 },
   // Treasury
-  interest: { st: 'treasury', name: 'Interest', icon: 'income', desc: 'of the Shards you hold, paid at the end of each wave (held Shards count up to ' + interestCap(1).toLocaleString('en-US') + ' on wave 1, more each wave)', v: 0.01, mile: 10, fl: 0.001, u: 'pct', c: 50, g: 1.13 },
   golden: { st: 'treasury', name: 'Golden Touch', icon: 'sun', desc: 'Shards from kills', v: 0.05, mile: 10, fl: 0.001, u: 'pct', c: 80, g: 1.15 },
 };
 /* v72 (Chase): station upgrades that are more than a number get a milestone bonus (unlocked once at that level) */
 const UPG_PERK = {
   burn: [10, 'Burning enemies take +10% damage from everything'],
-  chill: [10, 'Chilled enemies take +10% damage from everything'],
-  blast: [10, 'Every blast also chills 20% for 0.6 s'],
   thorns: [10, 'Thorns also chill the attacker 30% for 1 s'],
   shield: [10, 'When your shield breaks it sends out a pulse that chills enemies near you 40% for 1.5 s'],
   reload: [5, 'Finishing a reload gives that weapon +15% fire rate for 2 s'],
 };
 const upPerk = (id) => UPG_PERK[id] && (GS.lv[id] || 0) >= UPG_PERK[id][0];
-/* ---------- Research: Cores only, kept forever. Each branch unlocks top to bottom. ---------- */
-const RESEARCH = [
-  { branch: 'Weapon slots', items: [
-    { id: 'slot4', name: 'Weapon Slot 4', icon: 'plus', desc: 'Equip a 4th weapon', once: 25 },
-    { id: 'slot5', name: 'Weapon Slot 5', icon: 'plus', desc: 'Equip a 5th weapon', once: 60 },
-    { id: 'slot6', name: 'Weapon Slot 6', icon: 'plus', desc: 'Equip a 6th weapon', once: 120 },
-    { id: 'slot7', name: 'Weapon Slot 7', icon: 'plus', desc: 'Equip a 7th weapon', once: 220 } ] },
-  { branch: 'Combat', items: [
-    { id: 'quick', name: 'Quick Hands', icon: 'rate', desc: 'shot speed', v: 0.03, mile: 10, fl: 0.001, u: 'pct', c: 4 },
-    { id: 'reach', name: 'Long Reach', icon: 'range', desc: 'range on your own weapons', v: 0.02, mile: 10, fl: 0.001, u: 'pct', c: 4 } ] },
-  { branch: 'Survival', items: [
-    { id: 'step', name: 'Light Step', icon: 'step', desc: 'move speed', v: 0.024, mile: 5, fl: 0.001, u: 'pct', c: 4 } ] },
-  { branch: 'Utility', items: [
-    { id: 'eff', name: 'Efficiency Study', icon: 'tag', desc: 'off station upgrades (not the Hatch)', v: 0.03, mile: 10, fl: 0.001, u: 'pct', c: 3, cap: 0.9 },
-    { id: 'deck', name: 'Deck Endurance', icon: 'clock', desc: 'on the Upper Deck', v: 1, mile: 5, fl: 0.1, u: 'frac', c: 3, suf: ' s' },
-    { id: 'chest', name: 'Bigger Chest', icon: 'chest', desc: 'Shards per Treasure Chest', v: 10, mile: 10, fl: 1, u: 'int', c: 3 },
-    { id: 'fair', name: 'Fair Trade', icon: 'refund', desc: 'sell refund (base 50%, max 70%)', v: 0.015, mile: 10, fl: 0.001, u: 'pct', c: 4, cap: 0.2 } ] },
-  { branch: 'Hatch', items: [
-    { id: 'liftd', name: 'Lift Discount', icon: 'tag', desc: 'off the Hatch base cost', v: 0.05, mile: 6, fl: 0.001, u: 'pct', c: 3, cap: 0.9 },
-    { id: 'vents', name: 'Cooling Vents', icon: 'clock', desc: 'off the Hatch base cooldown', v: 10, mile: 6, fl: 1, u: 'int', c: 3, suf: ' s', cap: 170 },
-    { id: 'stab', name: 'Stabilized Lift', icon: 'shield', desc: 'slower Hatch cost and cooldown growth', v: 0.04, mile: 5, fl: 0.001, u: 'pct', c: 4, cap: 0.9 } ] },
-];
+/* v94: Research is gone (the Prism took its place). Cores are now Research Points, banked forever for the coming talent tree. */
+const RESEARCH = [];
 /* ---------- Laboratory: one-time perks, 2 per run ---------- */
 const LAB = [
   { id: 'chain', name: 'Chain Spark', icon: 'spark', price: 500, desc: 'Every 5 non-boss kills, a spark zaps the nearest enemy for 25% of the killed enemy\u2019s max health' },
@@ -1986,7 +1966,7 @@ Object.assign(CRAFTS, {
 
 /* ---------- core state, diminishing curve, stats, saving ---------- */
 const SAVE_KEY = 'glowgame.v2';
-const SAVE = (() => { try { return Object.assign({ cores: 0, res: {}, hatchUses: 0, warpUses: 0, best: 0, pauseShop: true, sound: true, music: true, musicVol: 0.6, sfxVol: 0.6, runs: 0 }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { return { cores: 0, res: {}, hatchUses: 0, warpUses: 0, best: 0, pauseShop: true, sound: true, music: true, musicVol: 0.6, sfxVol: 0.6, runs: 0 }; } })();
+const SAVE = (() => { try { return Object.assign({ cores: 0, rp: 0, res: {}, hatchUses: 0, warpUses: 0, best: 0, pauseShop: true, sound: true, music: true, musicVol: 0.6, sfxVol: 0.6, runs: 0 }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { return { cores: 0, rp: 0, res: {}, hatchUses: 0, warpUses: 0, best: 0, pauseShop: true, sound: true, music: true, musicVol: 0.6, sfxVol: 0.6, runs: 0 }; } })();
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) { } }
 
 /* total value of `lvl` levels: full value to the milestone, then v / (1 + 0.1 x levels past it), floored */
@@ -2006,7 +1986,7 @@ function levelTotal(d, lvl) {
 const RES_BY_ID = {};
 for (const b of RESEARCH) b.items.forEach((it, i) => { RES_BY_ID[it.id] = Object.assign({ branch: b.branch, idx: i, list: b.items }, it); });
 const resLv = (id) => (GS && GS.res ? GS.res[id] : 0) || 0;
-const res = (id) => levelTotal(RES_BY_ID[id], resLv(id));
+const res = (id) => RES_BY_ID[id] ? levelTotal(RES_BY_ID[id], resLv(id)) : 0;
 const resOnce = (id) => !!resLv(id);
 
 /* ---------- run state ---------- */
@@ -2017,7 +1997,7 @@ function newRun() {
     hp: PLAYER_BASE.hp, shield: 0, shieldT: 0, dead: false, over: false,
     weapons: [mkWeapon('blaster')], spent: { }, mounts: [null, null], drone: null, perks: [],
     buffs: [], vendLock: 0, vendUses: 0, vendBuys: {}, chestAt: 0, warpCd: 0,
-    deck: null, hatchCd: 0, hatchUses: 0, warpUses: 0, kills: 0, cores: 0, coresRun: 0, shardsEarned: 0,
+    deck: null, hatchCd: 0, hatchUses: 0, warpUses: 0, kills: 0, cores: 0, coresRun: 0, rpPend: 0, shardsEarned: 0, chest: {}, prism: null, barrier: 0, barrierMax: 0,
     res: {},
     secondUsed: false, vanishCd: 0, vanishT: 0, stillT: 0, overReady: false, chainN: 0,
     bossAppear: 0, sovAppear: 0, stats: null, active: null, opens: 0, cpu: [], tw: { L: { own: false }, R: { own: false } },
@@ -2060,6 +2040,7 @@ function weaponDef(w) {
   const b = WEAPONS[w.id];
   const d = w.craft ? Object.assign({}, b, CRAFTS[w.craft], { crafts: null }) : Object.assign({}, b);
   if (w.craft) applyTiers(d, CRAFT_TIERS[w.craft], w.tier);
+  if (w.prism) prismApply(d);   // v94: the Prism layers on top of everything the weapon already does
   d.rate *= PLAYER_ATK_SPD; if (d.reload) d.reload *= RELOAD_MUL;
   d.mag = Math.round(d.mag); return d;
 }
@@ -2076,17 +2057,17 @@ function computeStats() {
   s.rateMul = (1 + up('rate')) * buffMul('rate');
   s.crit = Math.min(1, up('crit')); s.critMul = 2 + up('critd');
   s.pierce = Math.round(up('pierce'));
-  s.burnMul = 1 + up('burn'); s.blastMul = 1 + up('blast'); s.chillMul = 1 + up('chill'); s.chillT = 1 + up('chill') * 0.5;
+  s.burnMul = 1 + up('burn'); s.blastMul = 1; s.chillMul = 1; s.chillT = 1;   // v94: Blast Radius and Chill upgrades removed
   s.maxHp = (PLAYER_BASE.hp + up('hp')) * buffMul('maxHp');
   s.def = Math.min(0.9, up('def')); s.regen = PLAYER_BASE.regen + up('regen');
   s.shieldMax = s.maxHp * up('shield'); s.thorns = up('thorns');
   s.magMul = 1 + up('mag'); s.reloadCut = up('reload'); s.regAmmo = up('regammo');
-  s.interestRate = INTEREST.base + up('interest'); s.golden = 1 + up('golden');
-  s.shotSpd = speedDR(1 + res('quick')); s.rangeMul = speedDR(1 + res('reach'));   // v68: uncapped, diminishing returns only
-  s.speed = PLAYER_BASE.speed * (1 + res('step')) * buffMul('speed');
-  s.discount = res('eff'); s.chest = CHEST.base + res('chest'); s.refund = Math.min(0.7, SELL_BASE + res('fair'));
-  s.slots = 3 + ['slot4', 'slot5', 'slot6', 'slot7'].filter((id) => resOnce(id)).length;
-  s.deckStay = HATCH.stay + res('deck');
+  s.golden = (1 + up('golden')) * buffMul('gold'); s.guard = Math.min(0.6, buffMul('guard') - 1);
+  s.shotSpd = 1; s.rangeMul = speedDR(1 + up('range'));   // v68: uncapped, diminishing returns only
+  s.speed = PLAYER_BASE.speed * (1 + up('step')) * buffMul('speed');
+  s.discount = 0; s.refund = SELL_BASE;
+  s.slots = 5;   // v94 (Chase): 5 weapon slots by default (the Research slot unlocks are gone)
+  s.deckStay = HATCH.stay;
   return s;
 }
 function refreshStats() {
@@ -2104,14 +2085,12 @@ const resCost = (it) => it.once ? it.once : it.c + 2 * Math.floor(resLv(it.id) /
 const canPay = (n) => GS.shards + 1e-9 >= n;
 function pay(n, key) { GS.shards -= n; if (key) GS.spent[key] = (GS.spent[key] || 0) + n; }
 function earn(n) { GS.shards += n; GS.shardsEarned += n; }
-/* Interest payout at the end of a wave: rate (Interest upgrade) x held Shards, held counted up to a cap that grows with the wave */
-function interestPayout(w = GS.wave) { return Math.round(GS.stats.interestRate * Math.min(GS.shards, interestCap(w))); }
-/* end of a cleared wave: Interest (on the Shards held before the bonus) and the wave-clear bonus, one popup */
+/* end of a cleared wave: the wave-clear bonus (v94: Interest removed), and this wave's Research Points are banked into the save */
 function payWaveEnd() {
-  const it = interestPayout(), wc = waveClearBonus(GS.wave);
-  if (it > 0) earn(it);
+  const wc = waveClearBonus(GS.wave);
   if (wc > 0) earn(wc);
-  toast('Wave clear +' + fmtN(wc) + (it > 0 ? ' \u00b7 Interest +' + fmtN(it) : ''));
+  rpBank();
+  toast('Wave clear +' + fmtN(wc));
 }
 
 /* ---------- Hatch (growth scales within the run, resets on new run) ---------- */
@@ -2629,6 +2608,176 @@ const V73_TIERS = {
 };
 for (const id in V73_TIERS) CRAFT_TIERS[id] = V73_TIERS[id].map(([t, fn, why]) => [t + ', +8% damage', (d) => { fn(d); _dmx(1.08)(d); }, why]);
 
+/* ---------- v94 (Chase 2026-12-14): Treasury chest paths, the Prism weapon enhancer, Research Points kept forever ----------
+   Treasury: 3 craftable chest paths, 5 tiers each, BTD6 rule (two paths at most, only one past Tier 2). Looks change at T3 and T5 only.
+   The Prism (replaces Research): put a full Tier 5 weapon in, it is out of action for 20 s, then it pops out and you walk into it to grab it.
+   A Prismatic weapon keeps everything it did and layers on: x2 damage, +20% fire rate, +50% magazine, 30% faster reload, +20% blast size,
+   prism-colour shots with a chromatic split and a white-hot core, a crystal fizz on every shot, and Refraction: its hits split 2 straight
+   prism shards off sideways (no homing, no knockback). All drawing is plain strokes and fills: no shadowBlur. */
+const PRISM_PAL = ['#7df9ff', '#9ec9ff', '#b48cff', '#ff7ae0', '#ffd36e', '#8dffc1'];
+const PRISM = { cost: 25000, secs: 20, dmg: 2, rate: 1.2, mag: 1.5, reload: 0.7, blast: 1.2, refr: 0.45, refrGap: 0.12, refrSpread: 0.5, grabR: 30 };
+const prismIdx = (k) => (((Math.floor((GS ? GS.t : 0) * 2.5) + (k || 0)) % 6) + 6) % 6;
+const prismCol = (k) => PRISM_PAL[prismIdx(k)];
+function prismApply(d) {
+  _dmx(PRISM.dmg)(d); d.rate *= PRISM.rate; if (d.mag) d.mag *= PRISM.mag; if (d.reload) d.reload *= PRISM.reload;
+  for (const f of ['blast', 'endBlast']) if (typeof d[f] === 'number') d[f] *= PRISM.blast;
+  d.prism = true; d.col0 = d.col; d.col = prismCol(); d.name = 'Prismatic ' + d.name;
+}
+/* Refraction: the damage a Prismatic weapon deals is banked, and up to ~8 times a second it splits off as two straight prism shards
+   at +-29 degrees from the enemy it just hit, each carrying 45% of what was banked since the last split (so fast and slow weapons gain alike) */
+function prismRefract(e, w, amt) {
+  w.pzAcc = (w.pzAcc || 0) + amt;
+  if (GS.t < (w.pzT || 0) || BUL.length > 650) return; w.pzT = GS.t + PRISM.refrGap;
+  const d = weaponDef(w), base = d.dmg || d.dps || d.auraDps || 10, dm = Math.max(1, Math.min(w.pzAcc * PRISM.refr, base * GS.stats.dmgMul * 4)); w.pzAcc = 0;
+  const a0 = Math.atan2(e.y - P.y, e.x - P.x), k = prismIdx();
+  for (const s of [-1, 1]) { const c = bolt({ x: e.x, y: e.y, a: a0 + s * PRISM.refrSpread, spd: 640, dmg: dm, range: 150, r: 2.4, col: PRISM_PAL[(k + (s > 0 ? 2 : 4)) % 6], pierce: 1, ghost: true, scale: 1, pzc: true, pz: 2 }); c.hit = new Set([e]); }
+}
+function prismKillFx(e) { if (FX.length < 380) FX.push({ type: 'ring', x: e.x, y: e.y, r: e.r * 0.6 + 4, col: prismCol(1), t: 0, life: 0.28 }); }
+
+/* ---------- the Prism station ---------- */
+const prismEligible = (w) => !!(w && w.craft && (w.tier || 0) >= 5 && !w.prism && !w.inPrism);
+function prismInsert(wid) {
+  const w = GS.weapons.find((x) => x.id === wid);
+  if (!prismEligible(w) || GS.prism || !canPay(PRISM.cost)) return false;
+  pay(PRISM.cost, 'w_' + wid); w.inPrism = true; w.burstLeft = 0;
+  GS.prism = { wid, t0: GS.t, end: GS.t + PRISM.secs, ready: false, popT: 0 };
+  sfx('pzin'); return true;
+}
+function prismStation() { return GS_ST.find((s) => s.key === 'prism'); }
+function prismGrabSpot(st) {
+  const L = st.lab, dx = L ? L.dx : 0, dy = L ? L.dy : 1, R = Math.max(st.w, st.h) / 2 + 26;
+  return { x: st.x + dx * R, y: st.y + dy * R };
+}
+function prismGrab() {
+  const J = GS.prism; if (!J || !J.ready) return false;
+  const w = GS.weapons.find((x) => x.id === J.wid); GS.prism = null; if (!w) return false;
+  w.inPrism = false; w.prism = true; const d = weaponDef(w); w.ammo = magOf(d); w.rl = 0; w.cd = 0;
+  for (let i = 0; i < 6; i++) if (FX.length < 400) FX.push({ type: 'ring', x: P.x, y: P.y, r: P.r + 4 + i * 7, col: PRISM_PAL[i], t: -i * 0.04, life: 0.5 });
+  toastBig(d.name, '#b48cff'); sfx('pzgrab'); return true;
+}
+function updatePrism(dt) {
+  const J = GS.prism; if (!J) return;
+  if (!GS.weapons.some((x) => x.id === J.wid)) { GS.prism = null; return; }
+  if (!J.ready && GS.t >= J.end) { J.ready = true; J.popT = GS.t; sfx('pzpop'); const st = prismStation(); if (st && FX.length < 400) FX.push({ type: 'pulse', x: st.x, y: st.y, r: 70, col: '#b48cff', t: 0, life: 0.45 }); toast('The Prism is done: walk into the light to grab your weapon'); }
+  if (J.ready && !GS.deck) { const st = prismStation(); if (!st) { prismGrab(); return; } const g = prismGrabSpot(st); if (GS.t - J.popT > 0.35 && Math.hypot(P.x - g.x, P.y - g.y) < P.r + PRISM.grabR) prismGrab(); }
+}
+/* live drawing: working beam + progress arc, the popped-out weapon light, chest looks (T3 / T5), the Aegis barrier ring */
+function drawPrismLive(ctx, t) {
+  const s = V.s, st = prismStation(), J = GS.prism;
+  if (st && J && onScreen(st.x, st.y, 200 * s)) {
+    const X = sx(st.x), Y = sy(st.y), R = (Math.min(st.w, st.h) / 2 - 2) * s;
+    ctx.save(); ctx.lineCap = 'round';
+    if (!J.ready) {
+      const k = clamp((GS.t - J.t0) / PRISM.secs, 0, 1), ph = GS.t * 3;
+      ctx.globalAlpha = 0.25; ctx.strokeStyle = '#b48cff'; ctx.lineWidth = 3 * V.dpr; ctx.beginPath(); ctx.arc(X, Y, R + 7 * s, 0, TAU); ctx.stroke();
+      for (let i = 0; i < 6; i++) { const a0 = -Math.PI / 2 + k * TAU * i / 6, a1 = -Math.PI / 2 + k * TAU * (i + 1) / 6; ctx.globalAlpha = 0.95; ctx.strokeStyle = PRISM_PAL[i]; ctx.beginPath(); ctx.arc(X, Y, R + 7 * s, a0, a1 + 0.002); ctx.stroke(); }
+      // the beam: a light pulse runs in on the left, three split beams flicker out on the right
+      const u = R * 0.72, f = 0.55 + 0.45 * Math.sin(ph * 2.3);
+      ctx.globalAlpha = 0.5 + 0.4 * f; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6 * V.dpr; ctx.beginPath(); ctx.moveTo(X - u * 1.25, Y + u * 0.18); ctx.lineTo(X - u * 0.3, Y); ctx.stroke();
+      for (let i = 0; i < 3; i++) { const ang = (i - 1) * 0.28, L = u * (0.9 + 0.1 * Math.sin(ph * 3 + i)); ctx.globalAlpha = 0.55 + 0.4 * Math.sin(ph * 2 + i * 2.1) ** 2; ctx.strokeStyle = PRISM_PAL[(i * 2 + Math.floor(ph)) % 6]; ctx.lineWidth = 2.2 * V.dpr; ctx.beginPath(); ctx.moveTo(X + u * 0.3, Y); ctx.lineTo(X + u * 0.3 + Math.cos(ang) * L, Y + Math.sin(ang) * L); ctx.stroke(); }
+      ctx.globalAlpha = 0.9; ctx.fillStyle = '#ffffff'; ctx.font = '700 ' + Math.round(11 * s) + 'px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(Math.ceil(J.end - GS.t) + 's', X, Y + R + 18 * s);
+    } else {
+      const g = prismGrabSpot(st), pk = clamp((GS.t - J.popT) / 0.35, 0, 1), e = 1 - (1 - pk) ** 3;
+      const gx = st.x + (g.x - st.x) * e, gy = st.y + (g.y - st.y) * e, GX = sx(gx), GY = sy(gy) - Math.sin(GS.t * 3) * 3 * s, r = 11 * s;
+      ctx.globalAlpha = 0.18; ctx.fillStyle = '#b48cff'; ctx.beginPath(); ctx.arc(GX, GY, r * 2.2, 0, TAU); ctx.fill();
+      for (let i = 0; i < 3; i++) { const a = GS.t * 1.6 + i * TAU / 3; ctx.globalAlpha = 0.8; ctx.strokeStyle = PRISM_PAL[(i * 2) % 6]; ctx.lineWidth = 1.6 * V.dpr; ctx.beginPath(); ctx.moveTo(GX + Math.cos(a) * r * 1.2, GY + Math.sin(a) * r * 1.2); ctx.lineTo(GX + Math.cos(a) * r * 2.1, GY + Math.sin(a) * r * 2.1); ctx.stroke(); }
+      ctx.save(); ctx.translate(GX, GY); ctx.rotate(GS.t * 1.2); ctx.globalAlpha = 1; ctx.beginPath(); for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + i * TAU / 3; i ? ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r) : ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath();
+      ctx.fillStyle = 'rgba(180,140,255,0.35)'; ctx.fill(); ctx.strokeStyle = prismCol(); ctx.lineWidth = 2 * V.dpr; ctx.lineJoin = 'round'; ctx.stroke(); ctx.restore();
+      ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(GX, GY, 2.4 * s, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+  drawChestLook(ctx, t);
+  if (GS.barrier > 0 && !GS.deck) { const X = sx(P.x), Y = sy(P.y), k = clamp(GS.barrier / Math.max(1, GS.barrierMax || 1), 0, 1); ctx.save(); ctx.globalAlpha = 0.35 + 0.4 * k; ctx.strokeStyle = '#5eead4'; ctx.lineWidth = 2 * V.dpr; ctx.beginPath(); ctx.arc(X, Y, (P.r + 9) * V.s, 0, TAU); ctx.stroke(); ctx.globalAlpha = 0.12 * k; ctx.fillStyle = '#5eead4'; ctx.fill(); ctx.restore(); }
+}
+
+/* ---------- Treasury: chest paths ---------- */
+const CHEST_COSTS = [500, 1200, 3000, 7000, 16000];
+const CHEST_PATHS = [
+  { id: 'hoard', name: 'Hoard', col: '#ffc94a', icon: 'sun', role: 'Economy', tiers: [
+    ['Deep Pockets', 'The chest also holds 2× the current wave-clear bonus'],
+    ['Quick Latch', 'The chest refills in 90 s instead of 120 s'],
+    ["Dragon's Gold", 'The chest holds 4× the wave-clear bonus, and opening it starts Gold Rush: +25% Shards from kills for 30 s'],
+    ['Royal Mint', 'The chest holds 6× the wave-clear bonus and refills in 70 s'],
+    ['Midas Vault', 'The chest holds 9× the wave-clear bonus and refills in 55 s. Gold Rush is +50% for 40 s'] ] },
+  { id: 'bulwark', name: 'Bulwark', col: '#5eead4', icon: 'shield', role: 'Defense', tiers: [
+    ['Mending Cache', 'Opening the chest heals 35% of your max health'],
+    ['Warding Lid', 'Opening also gives Ward: take 25% less damage for 15 s'],
+    ['Aegis Chest', 'Heal 60%, Ward 30% for 25 s, and a barrier worth 40% of your max health soaks hits first'],
+    ['Frost Seal', 'Opening also freezes every enemy within 320 of you for 2 s. Heal 80%, Ward 35% for 30 s, barrier 60%'],
+    ['Undying Vault', 'Heal 100%, Ward 40% for 35 s, barrier 80%. While the chest is ready, a hit that would kill you opens it by itself instead'] ] },
+  { id: 'arsenal', name: 'Arsenal', col: '#c084fc', icon: 'burst', role: 'Utility', tiers: [
+    ['Ammo Cache', 'Opening reloads every weapon and gives +20% fire rate for 15 s'],
+    ['Lucky Draw', 'Opening also hands you a free Speed Soda plus a free Clarity Can or Big Bite'],
+    ['War Chest', 'The boost becomes Overdrive: +30% fire rate and +30% damage for 25 s. Hatch and Portal cooldowns drop by 60 s'],
+    ['Armory Cache', 'Overdrive is +35% / +35% for 30 s, and Lucky Draw hands out both Clarity Can and Big Bite'],
+    ["Pandora's Box", 'Overdrive is +50% / +50% for 40 s, a ring of 32 prism shards bursts out from you, and Hatch and Portal cooldowns reset'] ] },
+];
+const chT = (id) => (GS.chest && GS.chest[id]) || 0;
+function chestLock(id) { // BTD6 rule: at most two paths, and only one of them past Tier 2
+  const t = chT(id); if (t >= 5) return 'MAX';
+  const others = CHEST_PATHS.filter((p) => p.id !== id).map((p) => chT(p.id)), used = others.filter((x) => x > 0).length;
+  if (t === 0 && used >= 2) return 'Two paths already';
+  if (t >= 2 && others.some((x) => x > 2)) return 'Locked at Tier 2';
+  return '';
+}
+function buyChestTier(id) { if (chestLock(id)) return false; const t = chT(id), c = CHEST_COSTS[t]; if (!canPay(c)) return false; pay(c, 'chest'); if (!GS.chest) GS.chest = {}; GS.chest[id] = t + 1; refreshStats(); if (id === 'hoard' && GS.chestAt > GS.t + chestEvery()) GS.chestAt = GS.t + chestEvery(); return true; }
+function chestEvery() { const h = chT('hoard'); return h >= 5 ? 55 : h >= 4 ? 70 : h >= 2 ? 90 : CHEST.every; }
+function chestAmount() { const h = chT('hoard'), k = h >= 5 ? 9 : h >= 4 ? 6 : h >= 3 ? 4 : h >= 1 ? 2 : 0; return CHEST.base + k * waveClearBonus(Math.max(1, GS.wave)); }
+function addBuff(id, stat, mul, secs, icon) { const b = GS.buffs.find((x) => x.id === id); if (b) { b.end = Math.max(b.end, GS.t + secs); b.mul = Math.max(b.mul, mul); } else GS.buffs.push({ id, stat, mul, end: GS.t + secs, icon }); }
+function vendFree(id) { const it = VEND.find((x) => x.id === id); if (it) addBuff(it.id, it.stat, it.mul, it.secs, it.icon); }
+function openChest(auto) {
+  if (!chestReady()) return 0;
+  const n = Math.round(chestAmount()); earn(n); GS.chestAt = GS.t + chestEvery();
+  const h = chT('hoard'), b = chT('bulwark'), a = chT('arsenal'), S = GS.stats;
+  if (h >= 3) addBuff('gold', 'gold', h >= 5 ? 0.5 : 0.25, h >= 5 ? 40 : 30, 'sun');
+  if (b >= 1) { const heal = [0, 0.35, 0.35, 0.6, 0.8, 1][b]; GS.hp = Math.min(S.maxHp, GS.hp + S.maxHp * heal); }
+  if (b >= 2) { const w = [0, 0, [0.25, 15], [0.3, 25], [0.35, 30], [0.4, 35]][b]; addBuff('ward', 'guard', w[0], w[1], 'shield'); }
+  if (b >= 3) { GS.barrierMax = S.maxHp * [0, 0, 0, 0.4, 0.6, 0.8][b]; GS.barrier = Math.max(GS.barrier || 0, GS.barrierMax); }
+  if (b >= 4) { SH.query(P.x, P.y, 340, (e) => { if (!e.dead && Math.hypot(e.x - P.x, e.y - P.y) <= 320 + e.r) applyFreeze(e, 2); }); if (FX.length < 400) FX.push({ type: 'pulse', x: P.x, y: P.y, r: 320, col: '#bff6ff', t: 0, life: 0.55 }); }
+  if (a >= 1) { for (const w of GS.weapons) { w.ammo = magOf(weaponDef(w)); w.rl = 0; } }
+  if (a >= 1 && a < 3) addBuff('ovr', 'rate', 0.2, 15, 'rate');
+  if (a >= 3) { const o = [0, 0, 0, [0.3, 25], [0.35, 30], [0.5, 40]][a]; addBuff('ovr', 'rate', o[0], o[1], 'rate'); addBuff('ovd', 'dmg', o[0], o[1], 'burst'); }
+  if (a >= 2) { vendFree('soda'); if (a >= 4) { vendFree('clar'); vendFree('bite'); } else vendFree(Math.random() < 0.5 ? 'clar' : 'bite'); }
+  if (a >= 3) { if (a >= 5) { GS.hatchCd = Math.min(GS.hatchCd, GS.t); GS.warpCd = Math.min(GS.warpCd, GS.t); } else { GS.hatchCd = Math.max(GS.t, GS.hatchCd - 60); GS.warpCd = Math.max(GS.t, GS.warpCd - 60); } }
+  if (a >= 5) pandoraNova();
+  refreshStats(); sfx('chest', { h, b, a });
+  if (auto) toastBig('Undying Vault', '#5eead4');
+  return n;
+}
+function pandoraNova() {
+  let best = 10; for (const w of GS.weapons) { if (w.inPrism) continue; const d = weaponDef(w); best = Math.max(best, d.dmg || d.dps || 0); }
+  const dm = best * GS.stats.dmgMul * 3, k = prismIdx();
+  for (let i = 0; i < 32; i++) { const a = i * TAU / 32; bolt({ x: P.x + Math.cos(a) * 16, y: P.y + Math.sin(a) * 16, a, spd: 560, dmg: dm, range: 300, r: 3, col: PRISM_PAL[(k + i) % 6], pierce: 2, ghost: true, scale: 1, pzc: true, pz: 2 }); }
+  if (FX.length < 400) FX.push({ type: 'pulse', x: P.x, y: P.y, r: 120, col: '#c084fc', t: 0, life: 0.4 });
+}
+/* Undying Vault: while the chest is ready, a lethal hit opens it instead */
+function chestSaves() { if (chT('bulwark') < 5 || !chestReady()) return false; GS.hp = 1; openChest(true); return true; }
+/* the Treasury's look: T3 adds a path crest and a second trim line, T5 a crown and one slow orbiting glint. Live layer, a few strokes. */
+function drawChestLook(ctx, t) {
+  const p = CHEST_PATHS.find((q) => chT(q.id) >= 3); if (!p) return;
+  const st = GS_ST.find((s) => s.key === 'treasury'); if (!st || !onScreen(st.x, st.y, 160 * V.s)) return;
+  const T = chT(p.id), s = V.s, W = st.w, H = st.h, u = Math.min(W, H) * 0.3;
+  ctx.save(); ctx.setTransform(s, 0, 0, s, sx(st.x), sy(st.y)); ctx.rotate(st.r || 0);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = p.col; ctx.fillStyle = p.col;
+  ctx.globalAlpha = 0.8; ctx.lineWidth = 1.3; rr(ctx, -W / 2 + 6, -H / 2 + 6, W - 12, H - 12, Math.min(W, H) * 0.12); ctx.stroke();
+  ctx.rotate(-(st.r || 0)); ctx.globalAlpha = 1; ctx.lineWidth = 1.6;
+  const cy = -u * 1.05;   // crest sits above the chest icon
+  if (p.id === 'hoard') { for (const [x, y] of [[-u * 0.32, cy + u * 0.1], [u * 0.32, cy + u * 0.1], [0, cy - u * 0.12]]) { circ(ctx, x, y, u * 0.17); ctx.globalAlpha = 0.35; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); } }
+  else if (p.id === 'bulwark') { ctx.beginPath(); ctx.moveTo(0, cy - u * 0.32); ctx.lineTo(u * 0.28, cy - u * 0.2); ctx.lineTo(u * 0.24, cy + u * 0.06); ctx.quadraticCurveTo(u * 0.16, cy + u * 0.26, 0, cy + u * 0.34); ctx.quadraticCurveTo(-u * 0.16, cy + u * 0.26, -u * 0.24, cy + u * 0.06); ctx.lineTo(-u * 0.28, cy - u * 0.2); ctx.closePath(); ctx.globalAlpha = 0.3; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); }
+  else { ln(ctx, -u * 0.3, cy - u * 0.3, u * 0.3, cy + u * 0.3); ln(ctx, u * 0.3, cy - u * 0.3, -u * 0.3, cy + u * 0.3); circ(ctx, 0, cy, u * 0.1); ctx.fill(); }
+  if (T >= 5) {
+    const y0 = cy - u * 0.62; ctx.beginPath(); ctx.moveTo(-u * 0.5, y0 + u * 0.2); ctx.lineTo(-u * 0.5, y0 - u * 0.12); ctx.lineTo(-u * 0.25, y0 + u * 0.04); ctx.lineTo(0, y0 - u * 0.26); ctx.lineTo(u * 0.25, y0 + u * 0.04); ctx.lineTo(u * 0.5, y0 - u * 0.12); ctx.lineTo(u * 0.5, y0 + u * 0.2); ctx.closePath(); ctx.globalAlpha = 0.35; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+    const a = GS.t * 0.9, R = Math.max(W, H) * 0.5 + 6; ctx.fillStyle = '#ffffff'; circ(ctx, Math.cos(a) * R, Math.sin(a) * R * (H / W), 1.8); ctx.fill(); ctx.globalAlpha = 0.4; ctx.fillStyle = p.col; circ(ctx, Math.cos(a) * R, Math.sin(a) * R * (H / W), 4); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* ---------- Research Points: earned like Cores were, banked into the save forever (for the coming main-menu talent tree) ---------- */
+const rpTotal = () => (SAVE.rp || 0) + (GS && GS.rpPend || 0);
+function rpEarn(n) { GS.coresRun += n; GS.cores += n; GS.rpPend = (GS.rpPend || 0) + n; }
+function rpBank() { if (!GS || !GS.rpPend) return; SAVE.rp = (SAVE.rp || 0) + GS.rpPend; GS.rpPend = 0; persist(); }
+
 /* ---------- walk grid, flow field to the player, spatial hash ---------- */
 const WG = { C: 16, x0: 0, y0: 0, W: 0, H: 0, ok: null, dist: null, cells: [], tx: -1, ty: -1, t: 0 };
 function buildWalkGrid() {
@@ -3032,6 +3181,7 @@ function hurt(e, amt, src) {
   e.hp -= amt;
   if (src && src.hitAmp) e.brkT = 3;
   if (hk) hkAfter(e, amt, hk, e.hp <= 0);
+  if (HKW && HKW.prism && !(src && (src.pzc || src.nohk))) prismRefract(e, HKW, amt);   // v94 Prism Refraction
   if (!(src && src.dot)) e.flashT = 0.07;
   if (e.hp <= 0) killEnemy(e, src);
   return amt;
@@ -3040,7 +3190,8 @@ function killEnemy(e, src) {
   if (e.dead) return; e.dead = true; e.hp = 0; GS.kills++; WV.killed += 1;
   onWeaponKill(e, src);
   earn(e.sh * KILL_SH_MUL * GS.stats.golden);
-  if (e.cores) { GS.coresRun += e.cores; GS.cores += e.cores; toast('+' + e.cores + (e.cores > 1 ? ' Cores' : ' Core')); }
+  if (e.cores) { rpEarn(e.cores); toast('+' + e.cores + (e.cores > 1 ? ' Research Points' : ' Research Point')); }
+  if (HKW && HKW.prism) prismKillFx(e);
   FX.push({ en: 1,  type: 'ring', x: e.x, y: e.y, r: e.r, col: e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : e.kind === 'boss' ? BOSS.col : ETYPES[e.kind].col, t: 0, life: e.boss ? 0.8 : 0.32 });
   if (e.boss) { WV.boss = null; sfx('bossdown'); toastBig(e.kind === 'sov' ? 'Sovereign defeated' : 'Boss defeated', e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : BOSS.col); }
   else sfx('pop');
@@ -3498,7 +3649,7 @@ function rollDmg(base, scale) { let d = base * scale, crit = false; if (Math.ran
 
 /* ---------- projectiles ---------- */
 function bolt(o) { // x,y,a,spd,dmg,range,r,col,pierce + extras
-  const b = Object.assign({ t: 0, trav: 0, hit: null, pierce: 0, r: 4 }, o); b.vx = Math.cos(o.a) * o.spd; b.vy = Math.sin(o.a) * o.spd; b.x0 = o.x; b.y0 = o.y; b.dmg0 = b.dmg; b.range0 = b.range; if (BUL.length >= BUL_MAX) { const cut = BUL.length - BUL_MAX + 100; for (let i = 0; i < cut; i++) BUL[i].dead = true; BUL = BUL.slice(cut); }
+  const b = Object.assign({ t: 0, trav: 0, hit: null, pierce: 0, r: 4 }, o); b.vx = Math.cos(o.a) * o.spd; b.vy = Math.sin(o.a) * o.spd; b.x0 = o.x; b.y0 = o.y; b.dmg0 = b.dmg; b.range0 = b.range; if (!b.pz && o.w && o.w.prism) b.pz = 1; if (b.pz) b.pzi = Math.max(0, PRISM_PAL.indexOf(b.col)); if (BUL.length >= BUL_MAX) { const cut = BUL.length - BUL_MAX + 100; for (let i = 0; i < cut; i++) BUL[i].dead = true; BUL = BUL.slice(cut); }
   BUL.push(b); return b;
 }
 const BUL_MAX = 900;   // v67: sane live-bullet ceiling for phones
@@ -3634,6 +3785,7 @@ function updateWeapons(dt) {
   const S = GS.stats, still = Math.hypot(...inputVec()) < 0.05;
   GS.stillT = still ? GS.stillT + dt : 0; if (hasPerk('over') && GS.stillT >= 2) GS.overReady = true;
   for (const w of GS.weapons) {
+    if (w.inPrism) continue;   // v94: a weapon inside the Prism can't be used
     const d = weaponDef(w), mag = magOf(d);
     if (d.hk && d.hk.procs) procWeapon(w, d, 'timer', dt);   // v73 timed path effects (also for orbit / aura weapons)
     if (d.aura) { auraTick(w, d, dt); weaponSfx(w.id, w.craft); continue; }
@@ -3674,6 +3826,7 @@ function fireWeapon0(w, d, a, tgt, echo) {
   const pierce = S.pierce + (d.pierceX || 0), col = d.col;
   const B = (ang, extra) => { const [dm, crit] = rollDmg(d.dmg, scale); return bolt(Object.assign({ x: o.x + Math.cos(ang) * 16, y: o.y + Math.sin(ang) * 16, a: ang, spd, dmg: dm, crit, range, r: 4 * (d.size || 1), col, pierce, scale, w,
     ignoreArmour: d.ignoreArmour, armourBonus: d.armourBonus, hitAmp: d.hitAmp, pierceAmp: d.pierceAmp, hk: d.hk }, extra)); };
+  if (w.prism) sfx('pzshot');   // v94: crystal fizz layered on top of the weapon's own sound
   if (!weaponSfx(w.id, w.craft)) sfx(d.type === 'flame' ? 'flame' : d.type === 'arc' || d.type === 'static' ? 'zap' : d.type === 'pulse' ? 'pulse' : 'shot', d);   // v57: later weapons + their crafts use the subtle family sounds
   if (d.type.charCodeAt(0) === 120 && d.type[1] === '_') { xFire(w, d, a, tgt, scale, o, range, spd); return; }   // the 20 open-space weapons (14b-weapons-ext.js)
   switch (d.type) {
@@ -3878,14 +4031,17 @@ function updateTrail(dt) {
 /* ---------- you get hit ---------- */
 function playerHit(dmg, src, raw) {
   if (GS.deck || GS.over || GS.vanishT > 0 || GS.csGrace > 0) return;
-  if (!raw) dmg *= evDmgMul() * (1 - GS.stats.def);
+  if (!raw) dmg *= evDmgMul() * (1 - GS.stats.def) * (1 - (GS.stats.guard || 0));   // v94: Bulwark Ward
   if (!raw && GS.stats.thorns > 0 && src && !src.dead) { hurt(src, dmg * GS.stats.thorns, {}); if (upPerk('thorns')) applySlow(src, 0.3, 1); FX.push({ type: 'ring', x: P.x, y: P.y, r: P.r + 6, col: '#ffffff', t: 0, life: 0.18 }); }
   GS.shieldT = 5;
+  if (GS.barrier > 0) { const a = Math.min(GS.barrier, dmg); GS.barrier -= a; dmg -= a; }   // v94: Aegis barrier soaks first
+  GS.dmgTaken = (GS.dmgTaken || 0) + dmg;   // test meter: damage after Ward and barrier
   if (GS.shield > 0) { const a = Math.min(GS.shield, dmg); GS.shield -= a; dmg -= a; if (GS.shield <= 0 && upPerk('shield')) { SH.query(P.x, P.y, 130, (e) => { if (!e.dead) applySlow(e, 0.4, 1.5); }); FX.push({ type: 'pulse', x: P.x, y: P.y, r: 130, col: '#bfe8ff', t: 0, life: 0.45 }); } }
   GS.hp -= dmg; GS.hurtT = 0.25; sfx('hurt');
-  for (const w of GS.weapons) { const wd = weaponDef(w); if (wd.hk && wd.hk.procs) procWeapon(w, wd, 'hurt', P.x, P.y, w.aim || 0); }
+  for (const w of GS.weapons) { if (w.inPrism) continue; const wd = weaponDef(w); if (wd.hk && wd.hk.procs) procWeapon(w, wd, 'hurt', P.x, P.y, w.aim || 0); }
   if (GS.drone) { const dd = droneDef(GS.drone); if (dd.hk && dd.hk.procs) procWeapon(GS.drone, dd, 'hurt', P.x, P.y, GS.drone.aim || 0); }
   if (hasPerk('vanish') && GS.hp > 0 && GS.hp < GS.stats.maxHp * 0.25 && GS.vanishCd <= 0) { GS.vanishT = 1; GS.vanishCd = 60; toast('Vanish'); }
+  if (GS.hp <= 0 && chestSaves()) return;   // v94: Undying Vault
   if (GS.hp <= 0) {
     if (hasPerk('second') && !GS.secondUsed) { GS.secondUsed = true; GS.hp = GS.stats.maxHp / 2; toastBig('Second Wind', '#ffffff'); FX.push({ type: 'pulse', x: P.x, y: P.y, r: 160, col: '#ffffff', t: 0, life: 0.6 }); return; }
     GS.hp = 0; gameOver();
@@ -4068,7 +4224,7 @@ function updateExt(dt) {
      so faster spins added no damage. Now every blade pass registers (cooldown = 45% of the gap between blades) and the
      hit shape is the drawn diamond (a capsule along the radius). Wide Sweep's Tide is the one deliberate slow expand. */
   for (const w of GS.weapons) {
-    if (!WEAPONS[w.id] || WEAPONS[w.id].type !== 'x_orbit') continue;
+    if (!WEAPONS[w.id] || WEAPONS[w.id].type !== 'x_orbit' || w.inPrism) continue;
     const d = weaponDef(w), st = xs(w), ob = st.ob, Rfar = d.range * GS.stats.rangeMul * 0.85 * (d.tideK || 1);
     XCTX = d; XW_CUR = w; HKC = d.hk || null; HKW = w;
     let want = d.r0, tideK = 0;
@@ -4274,7 +4430,7 @@ function drawExt(ctx) {
   const dpr = V.dpr, s = V.s; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const L2 = (x0, y0, x1, y1, col, w, a) => { ctx.globalAlpha = a * 0.35; ctx.strokeStyle = col; ctx.lineWidth = w * 2.6; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.globalAlpha = a; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, w * 0.7); ctx.stroke(); };
   for (const w of GS.weapons) {   // Orbital Ring blades + Charge Rail charge meter
-    const W = WEAPONS[w.id]; if (!W || W.type.indexOf('x_') !== 0) continue;
+    const W = WEAPONS[w.id]; if (!W || W.type.indexOf('x_') !== 0 || w.inPrism) continue;
     if (W.type === 'x_orbit') { const d = weaponDef(w), ob = xs(w).ob, br = (d.bladeR || 9) * s, X = sx(P.x), Y = sy(P.y);
       ctx.globalAlpha = ob.lineOn ? 0.38 : 0.18; ctx.strokeStyle = d.col; ctx.lineWidth = (ob.lineOn ? 2 : 1.5) * dpr; ctx.beginPath(); ctx.arc(X, Y, ob.r * s, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
       if (d.innerRing) for (let i = 0; i < 3; i++) { const aa = -ob.spin * 1.2 + i * TAU / 3, x = X + Math.cos(aa) * ob.r * 0.55 * s, y = Y + Math.sin(aa) * ob.r * 0.55 * s; ctx.save(); ctx.translate(x, y); ctx.rotate(aa + Math.PI / 2); ctx.fillStyle = hexa(d.col, 0.3); ctx.strokeStyle = d.col; ctx.lineWidth = 1.6 * dpr; ctx.beginPath(); ctx.moveTo(0, -br); ctx.lineTo(br * 0.45, 0); ctx.lineTo(0, br); ctx.lineTo(-br * 0.45, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
@@ -5239,7 +5395,7 @@ function healthBar(ctx, e, cx, y, w, h) {
 }
 function drawZones(ctx) {
   for (const z of ZONES) { if (!onScreen(z.x, z.y, z.r * V.s + 20)) continue; const k = z.t / z.life; ctx.globalAlpha = k < 0.15 ? k / 0.15 : k > 0.75 ? (1 - k) / 0.25 : 1; ctx.fillStyle = z.col; ctx.beginPath(); ctx.arc(sx(z.x), sy(z.y), z.r * V.s, 0, TAU); ctx.fill(); }
-  ctx.globalAlpha = 1; for (const w of GS.weapons) { if (w.craft !== 'widechill' || !onScreen(P.x, P.y, 400)) continue; const r = weaponDef(w).range * GS.stats.rangeMul * V.s; ctx.fillStyle = 'rgba(159,232,255,0.06)'; ctx.strokeStyle = 'rgba(159,232,255,0.3)'; ctx.lineWidth = 1.5 * V.dpr; ctx.beginPath(); ctx.arc(sx(P.x), sy(P.y), r, 0, TAU); ctx.fill(); ctx.stroke(); }
+  ctx.globalAlpha = 1; for (const w of GS.weapons) { if (w.craft !== 'widechill' || w.inPrism || !onScreen(P.x, P.y, 400)) continue; const r = weaponDef(w).range * GS.stats.rangeMul * V.s; ctx.fillStyle = 'rgba(159,232,255,0.06)'; ctx.strokeStyle = 'rgba(159,232,255,0.3)'; ctx.lineWidth = 1.5 * V.dpr; ctx.beginPath(); ctx.arc(sx(P.x), sy(P.y), r, 0, TAU); ctx.fill(); ctx.stroke(); }
   ctx.globalAlpha = 1;
 }
 function drawShots(ctx, part) {   // part: undefined = all, 'pl' = player shots only, 'en' = enemy shots/effects only (v83 blackout)
@@ -5254,9 +5410,19 @@ function drawShots(ctx, part) {   // part: undefined = all, 'pl' = player shots 
       ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); for (let i = N; i >= 0; i--) ctx.lineTo(back[i][0], back[i][1]); ctx.closePath();
       ctx.globalAlpha = 0.5; ctx.fillStyle = b.col; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = b.col; ctx.lineWidth = 1.6 * V.dpr; ctx.stroke();
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4 * V.dpr; ctx.beginPath(); for (let i = 4; i <= N - 4; i++) i === 4 ? ctx.moveTo(pts[i][0], pts[i][1]) : ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke(); continue; }
-    if (b.wave) { const w = b.w * V.s / 2; ctx.strokeStyle = b.col; ctx.lineWidth = 3.2 * V.dpr * (1 + (b.gl || 0) * 0.5); ctx.beginPath(); ctx.moveTo(X - fy * w, Y + fx * w); ctx.lineTo(X + fy * w, Y - fx * w); ctx.stroke(); continue; }
+    if (b.wave) { const w = b.w * V.s / 2; ctx.strokeStyle = b.col; ctx.lineWidth = 3.2 * V.dpr * (1 + (b.gl || 0) * 0.5); ctx.beginPath(); ctx.moveTo(X - fy * w, Y + fx * w); ctx.lineTo(X + fy * w, Y - fx * w); ctx.stroke();
+      if (b.pz) { const bk = 5 * V.s; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.6 * V.dpr; ctx.strokeStyle = PRISM_PAL[(b.pzi + 2) % 6]; ctx.beginPath(); ctx.moveTo(X - fy * w - fx * bk, Y + fx * w - fy * bk); ctx.lineTo(X + fy * w - fx * bk, Y - fx * w - fy * bk); ctx.stroke(); ctx.strokeStyle = PRISM_PAL[(b.pzi + 4) % 6]; ctx.beginPath(); ctx.moveTo(X - fy * w - fx * bk * 2, Y + fx * w - fy * bk * 2); ctx.lineTo(X + fy * w - fx * bk * 2, Y - fx * w - fy * bk * 2); ctx.stroke(); ctx.globalAlpha = 1; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2 * V.dpr; ctx.beginPath(); ctx.moveTo(X - fy * w * 0.8, Y + fx * w * 0.8); ctx.lineTo(X + fy * w * 0.8, Y - fx * w * 0.8); ctx.stroke(); }
+      continue; }
     const len = Math.max(b.r * 2, Math.min(b.rocket ? 10 : 18, b.t * s)) * V.s, w = b.r * 1.5 * V.s;
     ctx.strokeStyle = b.col; ctx.lineWidth = Math.max(1.6 * V.dpr, w); ctx.beginPath(); ctx.moveTo(X - fx * len, Y - fy * len); ctx.lineTo(X, Y); ctx.stroke();
+    if (b.pz) { // v94 Prismatic shot: a tight chromatic split trailing behind, a white-hot core and a small turning 4-point glint at the tip (plain strokes, no blur)
+      const L2 = len * (b.pz === 2 ? 1.4 : 1.9), o = Math.max(0.8 * V.dpr, w * 0.32), nx = -fy * o, ny = fx * o;
+      ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(1 * V.dpr, w * 0.45);
+      ctx.strokeStyle = PRISM_PAL[(b.pzi + 2) % 6]; ctx.beginPath(); ctx.moveTo(X - fx * L2 + nx, Y - fy * L2 + ny); ctx.lineTo(X - fx * len * 0.3 + nx, Y - fy * len * 0.3 + ny); ctx.stroke();
+      ctx.strokeStyle = PRISM_PAL[(b.pzi + 4) % 6]; ctx.beginPath(); ctx.moveTo(X - fx * L2 - nx, Y - fy * L2 - ny); ctx.lineTo(X - fx * len * 0.3 - nx, Y - fy * len * 0.3 - ny); ctx.stroke();
+      ctx.globalAlpha = 1; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1 * V.dpr, w * 0.38); ctx.beginPath(); ctx.moveTo(X - fx * len * 0.55, Y - fy * len * 0.55); ctx.lineTo(X, Y); ctx.stroke();
+      if (b.pz === 1) { const g = Math.max(2.4 * V.dpr, w * 1.5), a = b.t * 14, ca = Math.cos(a) * g, sa = Math.sin(a) * g; ctx.globalAlpha = 0.9; ctx.lineWidth = Math.max(0.8 * V.dpr, w * 0.22); ctx.beginPath(); ctx.moveTo(X - ca, Y - sa); ctx.lineTo(X + ca, Y + sa); ctx.moveTo(X + sa * 0.6, Y - ca * 0.6); ctx.lineTo(X - sa * 0.6, Y + ca * 0.6); ctx.stroke(); ctx.globalAlpha = 1; }
+    }
     if (b.rocket) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X, Y, 2.2 * V.s, 0, TAU); ctx.fill(); }
   }
   if (part !== 'pl') { drawBossFx(ctx); drawLate(ctx); }
@@ -5560,7 +5726,7 @@ function drawPortals(ctx) {   // v65 (Chase picked Option H · Vortex Coil): two
    - a light live layer adds idle animation and the proximity highlight (no shadowBlur; additive glow sprites only) */
 const STA = { hide: new Set(), labels: [], ver: -1 };
 const STA_COL = '#8ea6e8'; // v47 (Chase): every station, label, arrow and highlight uses the Armoury colour
-const STA_NAME = { weapons: 'Weapon Bench', armour: 'Armoury', ammo: 'Ammo', forge: 'Forge', research: 'Research', lab: 'Laboratory', crafting: 'Crafting', vending: 'Vending Machine', portal: 'Portal', treasury: 'Treasury', hatch: 'Hatch', deck: 'Upper Deck' };
+const STA_NAME = { weapons: 'Weapon Bench', armour: 'Armoury', ammo: 'Ammo', forge: 'Forge', prism: 'The Prism', lab: 'Laboratory', crafting: 'Crafting', vending: 'Vending Machine', portal: 'Portal', treasury: 'Treasury', hatch: 'Hatch', deck: 'Upper Deck' };
 const STA_FONT = 19, STA_PH = 24; // painted floor word: font size and its box height (for spacing checks), world units
 const STA_FF = '600 ' + STA_FONT + 'px "Avenir Next","SF Pro Rounded","SF Pro Display",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
 function staKeep(sh) { return !STA.hide.has(sh.id); }
@@ -5614,7 +5780,7 @@ function staBuild() {
 function staPlace(st, dx, dy, pw, ph, want) {
   const c = Math.cos(st.r || 0), s = Math.sin(st.r || 0), lx = Math.abs(dx * c + dy * s), ly = Math.abs(-dx * s + dy * c);
   const big = 0;
-  const ext = (st.round || st.key === 'research') ? Math.max(st.w, st.h) / 2 + 12 : Math.min(lx > 1e-3 ? (Math.max(st.w / 2, big) + 12) / lx : 1e9, ly > 1e-3 ? (Math.max(st.h / 2, big) + 12) / ly : 1e9);
+  const ext = (st.round || st.key === 'prism') ? Math.max(st.w, st.h) / 2 + 12 : Math.min(lx > 1e-3 ? (Math.max(st.w / 2, big) + 12) / lx : 1e9, ly > 1e-3 ? (Math.max(st.h / 2, big) + 12) / ly : 1e9);
   const lext = Math.min(Math.abs(dx) > 1e-3 ? (pw / 2) / Math.abs(dx) : 1e9, Math.abs(dy) > 1e-3 ? (ph / 2) / Math.abs(dy) : 1e9);
   return { ext, lext, dist: clamp(want, ext + lext + 34, ext + lext + 80) };
 }
@@ -5633,7 +5799,7 @@ function chamf(ctx, x, y, w, h, c) { ctx.beginPath(); ctx.moveTo(x + c, y); ctx.
 function circ(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); }
 function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 const STA_FILL = '#141a2a';
-const staRound = (st) => st.round || st.key === 'research';
+const staRound = (st) => st.round || st.key === 'prism';
 
 /* ---------- stations: one clean neon outline + one simple icon, nothing moves ---------- */
 const STA_ICON = { // drawn upright, unit size u (about a third of the station's short side), stroke only
@@ -5642,7 +5808,15 @@ const STA_ICON = { // drawn upright, unit size u (about a third of the station's
   armour(c, u) { c.beginPath(); c.moveTo(0, -u * 0.8); c.lineTo(u * 0.66, -u * 0.52); c.lineTo(u * 0.6, u * 0.1); c.quadraticCurveTo(u * 0.45, u * 0.6, 0, u * 0.85); c.quadraticCurveTo(-u * 0.45, u * 0.6, -u * 0.6, u * 0.1); c.lineTo(-u * 0.66, -u * 0.52); c.closePath(); c.stroke(); },
   ammo(c, u) { for (const x of [-0.42, 0, 0.42]) { c.beginPath(); c.moveTo(x * u - u * 0.13, u * 0.7); c.lineTo(x * u - u * 0.13, -u * 0.28); c.quadraticCurveTo(x * u, -u * 0.78, x * u + u * 0.13, -u * 0.28); c.lineTo(x * u + u * 0.13, u * 0.7); c.closePath(); c.stroke(); } },
   forge(c, u) { c.beginPath(); c.moveTo(0, -u * 0.85); c.bezierCurveTo(u * 0.25, -u * 0.35, u * 0.65, -u * 0.1, u * 0.55, u * 0.35); c.quadraticCurveTo(u * 0.45, u * 0.82, 0, u * 0.82); c.quadraticCurveTo(-u * 0.45, u * 0.82, -u * 0.55, u * 0.35); c.bezierCurveTo(-u * 0.6, 0, -u * 0.3, -u * 0.2, 0, -u * 0.85); c.stroke(); c.beginPath(); c.moveTo(0, -u * 0.05); c.quadraticCurveTo(u * 0.3, u * 0.3, u * 0.22, u * 0.5); c.quadraticCurveTo(u * 0.12, u * 0.66, 0, u * 0.66); c.quadraticCurveTo(-u * 0.12, u * 0.66, -u * 0.22, u * 0.5); c.quadraticCurveTo(-u * 0.24, u * 0.25, 0, -u * 0.05); c.stroke(); },
-  research(c, u) { circ(c, 0, 0, u * 0.14); c.fill(); for (const a of [0, Math.PI / 3, -Math.PI / 3]) { c.beginPath(); c.ellipse(0, 0, u * 0.85, u * 0.3, a, 0, TAU); c.stroke(); } },
+  prism(c, u) { // v94: a neon triangle prism, one thin beam going in, a split brighter beam fanning out (painted once into the map cache)
+    const h = u * 0.7, tri = [[0, -h], [h * 0.9, h * 0.62], [-h * 0.9, h * 0.62]], ex = h * 0.42, ey = -h * 0.08;
+    c.save(); c.globalAlpha = 0.8; c.strokeStyle = '#e8f6ff'; c.lineWidth = 1.3; ln(c, -u * 1.15, u * 0.22, -h * 0.42, -h * 0.08); c.restore();
+    c.save(); const outs = ['#7df9ff', '#b48cff', '#ff7ae0']; c.shadowBlur = 5; // cache-only glow
+    for (let i = 0; i < 3; i++) { const a = -0.34 + i * 0.34, L = u * 0.95; c.strokeStyle = outs[i]; c.shadowColor = outs[i]; c.lineWidth = 2.6; ln(c, ex, ey, ex + Math.cos(a) * L, ey + Math.sin(a) * L); c.shadowBlur = 0; c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 0.9; ln(c, ex, ey, ex + Math.cos(a) * L * 0.9, ey + Math.sin(a) * L * 0.9); c.shadowBlur = 5; }
+    c.restore();
+    c.beginPath(); c.moveTo(tri[0][0], tri[0][1]); c.lineTo(tri[1][0], tri[1][1]); c.lineTo(tri[2][0], tri[2][1]); c.closePath(); c.save(); c.globalAlpha = 0.16; c.fill(); c.restore(); c.lineWidth = 2.2; c.stroke();
+    c.save(); c.globalAlpha = 0.45; c.lineWidth = 1; ln(c, 0, -h * 0.55, 0, h * 0.5); c.restore();
+  },
   lab(c, u) { c.beginPath(); c.moveTo(-u * 0.2, -u * 0.8); c.lineTo(-u * 0.2, -u * 0.25); c.lineTo(-u * 0.68, u * 0.62); c.quadraticCurveTo(-u * 0.72, u * 0.8, -u * 0.5, u * 0.8); c.lineTo(u * 0.5, u * 0.8); c.quadraticCurveTo(u * 0.72, u * 0.8, u * 0.68, u * 0.62); c.lineTo(u * 0.2, -u * 0.25); c.lineTo(u * 0.2, -u * 0.8); c.stroke(); ln(c, -u * 0.35, u * 0.35, u * 0.35, u * 0.35); },
   vending(c, u) { rr(c, -u * 0.75, -u * 0.6, u * 1.1, u * 1.2, u * 0.12); c.stroke(); for (const y of [-0.3, 0, 0.3]) ln(c, -u * 0.55, y * u, u * 0.15, y * u); circ(c, u * 0.62, -u * 0.25, u * 0.1); c.fill(); circ(c, u * 0.62, u * 0.1, u * 0.1); c.fill(); },
   portal(c, u) { circ(c, 0, 0, u * 0.55); c.stroke(); circ(c, 0, 0, u * 0.18); c.fill(); },
@@ -5744,7 +5918,7 @@ function staPaintStatic(ctx, snap) {
 /* ---------- live layer: v69 proximity outline animation (restored from v43) when you approach a station,
    and a static dim veil while the Hatch / Portal / Treasury aren't ready ---------- */
 function drawStationsLive(ctx, t) {
-  const s = V.s;
+  const s = V.s; drawPrismLive(ctx, t);
   if (GS.deck && DECK && onScreen(DECK.x, DECK.y, DECK.w * s)) { ctx.save(); ctx.setTransform(s, 0, 0, s, sx(DECK.x), sy(DECK.y)); ctx.strokeStyle = hexa(STA_COL, 0.55); ctx.lineWidth = 1.4; rr(ctx, -DECK.hw - 8, -DECK.hh - 8, DECK.hw * 2 + 16, DECK.hh * 2 + 16, 6); ctx.stroke(); ctx.restore(); }   // v48: static ring while you stand on the Upper Deck
   for (const st of GS_ST) {
     if (!onScreen(st.x, st.y, Math.max(st.w, st.h) * s + 40)) continue;
@@ -6243,12 +6417,12 @@ const ST_CFG = {
   tbl_armour: { key: 'armour', title: 'Armoury', sub: 'Health, defense and a shield', color: '#8ea6e8', icon: 'shield' },
   tbl_ammo: { key: 'ammo', title: 'Ammo Station', sub: 'How much you can shoot', color: '#ffd23f', icon: 'ammo' },
   tbl_forge: { key: 'forge', title: 'Forge', sub: 'Your combat Drone', color: '#ff5a4a', icon: 'flame' },
-  tbl_holo: { key: 'research', title: 'Research', sub: 'Paid in Cores. Lasts this run', color: '#22d3ee', icon: 'atom' },
+  tbl_holo: { key: 'prism', title: 'The Prism', sub: 'Supercharge a Tier 5 weapon', color: '#b48cff', icon: 'prism', round: true },   // v94: replaces Research
   tbl_lab: { key: 'lab', title: 'Laboratory', sub: 'Wild perks. Pick 2 per run', color: '#3ddc84', icon: 'flask' },
   tbl_assembly: { key: 'crafting', title: 'Crafting', sub: 'Turn a weapon into something new. One way', color: '#ffedb3', icon: 'gear' },
   vending: { key: 'vending', title: 'Vending Machine', sub: 'Quick boosts between waves', color: '#4f8cff', icon: 'cup' },
   teleporter_pad: { key: 'portal', title: 'Portal', sub: 'Warp to the other pad', color: '#8b5cf6', icon: 'warp', round: true },
-  fan_treasure_chest_open: { key: 'treasury', title: 'Treasury', sub: 'Earn more Shards', color: '#ff9f43', icon: 'chest' },
+  fan_treasure_chest_open: { key: 'treasury', title: 'Treasury', sub: 'The chest, and 3 ways to craft it', color: '#ff9f43', icon: 'chest' },
   wk_hatch_round: { key: 'hatch', title: 'Hatch', sub: 'A paid lift to the safe Upper Deck', color: '#c8febe', icon: 'hatch', round: true },
 };
 let GS_ST = [];
@@ -6320,7 +6494,7 @@ function buyRes(id) {
 }
 const resUnlocked = (it) => it.idx === 0 || resLv(it.list[it.idx - 1].id) > 0;
 function buyWeapon(id) { const d = WEAPONS[id]; if (GS.weapons.length >= GS.stats.slots || GS.weapons.some((w) => w.id === id) || !canPay(d.price)) return false; pay(d.price, 'w_' + id); GS.weapons.push(mkWeapon(id)); return true; }
-function sellWeapon(id) { const i = GS.weapons.findIndex((w) => w.id === id); if (i < 0 || GS.weapons.length <= 1) return false; earnRefund('w_' + id); GS.weapons.splice(i, 1); return true; }
+function sellWeapon(id) { const i = GS.weapons.findIndex((w) => w.id === id); if (i < 0 || GS.weapons.length <= 1 || GS.weapons[i].inPrism) return false; earnRefund('w_' + id); GS.weapons.splice(i, 1); return true; }
 function earnRefund(key) { const n = Math.floor((GS.spent[key] || 0) * GS.stats.refund); GS.shards += n; delete GS.spent[key]; toast('Sold for ' + fmtN(n) + ' Shards'); }
 function buyMount(id) { return false; /* v51 (Chase): Forge mounts removed, Drone only */ }
 function buyMountOld(id) { const slot = GS.mounts.indexOf(null), d = MOUNTS[id]; if (slot < 0 || GS.mounts.some((m) => m && m.id === id) || !canPay(d.price)) return false; pay(d.price, 'm_' + id); GS.mounts[slot] = { id, craft: null, cd: 0 }; return true; }
@@ -6352,7 +6526,6 @@ function buyVend(id) {
 }
 function vendVisitEnd() { if (!GS.vendVisitBuy) return; GS.vendVisitBuy = false; GS.vendUses++; GS.vendLock = GS.vendUses + 1; }
 const chestReady = () => GS.t >= GS.chestAt;
-function openChest() { if (!chestReady()) return 0; const n = Math.round(GS.stats.chest); earn(n); GS.chestAt = GS.t + CHEST.every; return n; }
 function warp(st) {
   const dest = GS_ST.find((s) => s.key === 'portal' && s !== st); if (!dest || GS.warpCd > GS.t || !canPay(portalCost())) return false;
   const c = portalCost();
@@ -6466,6 +6639,7 @@ const ICONS = {
   beam: '<circle cx="5" cy="19" r="2.2"/><path d="M7 17L20 4"/>',
   thud: '<circle cx="12" cy="13" r="5"/><path d="M5 6c3-3 11-3 14 0"/>',
   critd: '<path d="M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4z"/><path d="M12 9v6M9 12h6"/>',
+  prism: '<path d="M12 4l7 13H5z"/><path d="M2 13l6-2"/><path d="M16 11l6-3M16.5 12.5l6 0M16 14l6 3"/>',
   thorns: '<circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/>',
   refill: '<path d="M8 20v-9a2.5 2.5 0 0 1 5 0v9zM16 4v6M13 7h6"/>',
   plus: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>',
@@ -6505,7 +6679,7 @@ const head = (t, note) => '<div class="sec"><span>' + esc(t) + '</span>' + (note
 function upRow(id) {
   const d = UPG[id], lvl = L(id), now = levelTotal(d, lvl), nxt = levelTotal(d, lvl + 1), sign = d.neg ? '−' : '+';
   const fx = (lvl ? sign + fmtVal(d, now) + ' <i>→</i> ' : '') + '<b class="nx">' + sign + fmtVal(d, nxt) + '</b> ' + esc(d.desc) + (UPG_PERK[id] ? '<br><span class="mile">' + (lvl >= UPG_PERK[id][0] ? 'Unlocked' : 'Lv ' + UPG_PERK[id][0]) + ': ' + esc(UPG_PERK[id][1]) + '</span>' : '');
-  const past = lvl >= d.mile ? '<span class="dimin">past milestone ' + d.mile + '</span>' : '<span class="mile">full value to Lv ' + d.mile + '</span>';
+  const mi = Math.floor(d.mile), past = lvl >= d.mile ? '<span class="dimin">past milestone ' + mi + '</span>' : '<span class="mile">full value to Lv ' + mi + '</span>';
   return row({ id, icon: d.icon, name: d.name, tag: 'Lv ' + lvl + ' ' + past, fx, btns: btn({ cost: upCost(id), act: 'up', arg: id }) });
 }
 function wStats(d) {
@@ -6521,13 +6695,13 @@ function bodyHtml(st) {
   const k = st.key, S = GS.stats;
   if (k === 'weapons') {
     let h = head('Upgrades', 'every bench weapon and craft');
-    for (const id of ['dmg', 'rate', 'crit', 'critd', 'pierce', 'burn', 'blast', 'chill']) h += upRow(id);
+    for (const id of ['dmg', 'rate', 'crit', 'critd', 'pierce', 'burn', 'range']) h += upRow(id);   // v94: Blast Radius and Chill out, Range in
     h += head('Equipped', GS.weapons.length + ' / ' + S.slots + ' slots');
     for (const w of GS.weapons) {
       const d = weaponDef(w), tg = w.target;
       const tgBtns = '<div class="seg">' + ['closest', 'strongest', 'weakest'].map((m) => '<button class="sg' + (tg === m ? ' on' : '') + '" data-act="tgt" data-arg="' + w.id + ':' + m + '">' + m[0].toUpperCase() + m.slice(1) + '</button>').join('') + '</div>';
       h += row({ id: 'w' + w.id, icon: WEAPONS[w.id].icon, name: d.name, tag: w.craft ? 'crafted' : '', desc: esc(d.desc), fx: wStats(d), extra: tgBtns, cls: 'running',
-        btns: GS.weapons.length > 1 ? btn({ act: 'sellw', arg: w.id, label: 'Sell ' + fmtN((GS.spent['w_' + w.id] || 0) * S.refund), alt: true }) : btn({ status: 'STARTER', dim: true }) });
+        btns: w.inPrism ? btn({ status: 'IN PRISM', dim: true }) : GS.weapons.length > 1 ? btn({ act: 'sellw', arg: w.id, label: 'Sell ' + fmtN((GS.spent['w_' + w.id] || 0) * S.refund), alt: true }) : btn({ status: 'STARTER', dim: true }) });
     }
     h += head('Weapon rack', 'fires on its own when an enemy is in range');
     for (const id in WEAPONS) {
@@ -6536,7 +6710,7 @@ function bodyHtml(st) {
     }
     return h;
   }
-  if (k === 'armour') { let h = ''; for (const id of ['hp', 'def', 'regen', 'shield', 'thorns']) h += upRow(id); return h + '<div class="note">Shield soaks damage before health and recharges after 5 s without a hit.</div>'; }
+  if (k === 'armour') { let h = ''; for (const id of ['hp', 'def', 'regen', 'shield', 'thorns', 'step']) h += upRow(id); return h + '<div class="note">Shield soaks damage before health and recharges after 5 s without a hit.</div>'; }
   if (k === 'ammo') {
     let h = '';   // v47: Re-Up removed
     for (const id of ['mag', 'reload', 'regammo']) h += upRow(id);
@@ -6554,17 +6728,16 @@ function bodyHtml(st) {
         cls: st.own ? 'running' : '', btns: st.own ? btn({ act: 'sellt', arg: sd, label: 'Sell ' + fmtN((GS.spent['tw_' + sd] || 0) * S.refund), alt: true }) : btn({ cost: TW_PRICE[sd], act: 'buyt', arg: sd }) }); }
     return h;
   }
-  if (k === 'research') {
-    let h = '<div class="banner">' + CORE_SVG + '<b>' + fmtN(GS.cores) + '</b> Cores · mini boss 1 (+1 every 100 waves) · boss 5 (+1 every 50 waves) · Sovereign 15 (+3 every 50 waves)</div>';
-    for (const b of RESEARCH) {
-      h += head(b.branch, 'unlocks top to bottom');
-      for (const it0 of b.items) {
-        const it = RES_BY_ID[it0.id], lvl = resLv(it.id), open = resUnlocked(it);
-        if (it.once) { h += row({ id: it.id, icon: it.icon, name: it.name, desc: esc(it.desc) + ' · one-time', cls: lvl ? 'running' : open ? '' : 'dimrow', btns: lvl ? btn({ status: 'OWNED', check: true }) : open ? btn({ cost: it.once, cur: 'core', act: 'res', arg: it.id }) : btn({ status: 'LOCKED', dim: true }) }); continue; }
-        const now = levelTotal(it, lvl), nxt = levelTotal(it, lvl + 1), capped = it.cap !== undefined && now >= it.cap - 1e-9, sign = it.id === 'eff' || it.id === 'liftd' || it.id === 'vents' ? '−' : '+';
-        h += row({ id: it.id, icon: it.icon, name: it.name, tag: 'Lv ' + lvl, fx: (lvl ? sign + fmtVal(it, now) + ' <i>→</i> ' : '') + '<b class="nx">' + sign + fmtVal(it, nxt) + '</b> ' + esc(it.desc), cls: open ? '' : 'dimrow',
-          btns: capped ? btn({ status: 'MAX', check: true }) : open ? btn({ cost: resCost(it), cur: 'core', act: 'res', arg: it.id }) : btn({ status: 'LOCKED', dim: true }) });
-      }
+  if (k === 'prism') {   // v94: the Prism, a Pack-a-Punch for a full Tier 5 weapon
+    const J = GS.prism;
+    let h = '<div class="banner' + (J && J.ready ? ' ok' : '') + '">' + (J ? (J.ready ? 'Done. Walk into the light beside the Prism to grab your weapon.' : esc(weaponDef(GS.weapons.find((x) => x.id === J.wid) || GS.weapons[0]).name) + ' is in the Prism · ' + Math.ceil(J.end - GS.t) + ' s left. It can\u2019t fire until you grab it.') : 'Put a full Tier 5 weapon in. It is out of action for ' + PRISM.secs + ' s, then pops out Prismatic.') + '</div>';
+    h += '<div class="note top">Prismatic keeps everything the weapon does and adds: \u00d72 damage, +20% fire rate, +50% magazine, 30% faster reload, +20% blast size, and Refraction: every hit splits 2 prism shards off to the sides (45% damage, pierce 1). One weapon at a time.</div>';
+    if (J && J.ready) h += row({ id: 'pzgrab', icon: 'prism', name: 'Grab it', desc: 'Or walk into the light', cls: 'running', btns: btn({ act: 'pzgrab', label: 'Grab' }) });
+    h += head('Your weapons', 'Tier 5 crafted weapons only');
+    for (const w of GS.weapons) {
+      const d = weaponDef(w), t = w.tier || 0;
+      const b = w.prism ? btn({ status: 'PRISMATIC', check: true }) : w.inPrism ? btn({ status: J && J.ready ? 'READY' : 'IN PRISM', dim: !(J && J.ready) }) : !w.craft ? btn({ status: 'CRAFT FIRST', dim: true }) : t < 5 ? btn({ status: 'TIER ' + t + ' / 5', dim: true }) : J ? btn({ status: 'BUSY', dim: true }) : btn({ cost: PRISM.cost, act: 'pzin', arg: w.id, label: 'Insert' });
+      h += row({ id: 'pz' + w.id, icon: WEAPONS[w.id].icon, name: d.name, tag: w.craft ? 'Tier ' + t : '', desc: esc(w.prism ? 'Enhanced by the Prism' : d.desc), cls: w.prism || w.inPrism ? 'running' : t >= 5 ? '' : 'dimrow', btns: b });
     }
     return h;
   }
@@ -6602,8 +6775,15 @@ function bodyHtml(st) {
   }
   if (k === 'treasury') {
     const ready = chestReady();
-    let h = row({ id: 'chest', icon: 'chest', name: 'Treasure Chest', desc: ready ? 'Ready: ' + fmtN(S.chest) + ' Shards inside' : 'Refills in ' + fmtTime(GS.chestAt - GS.t), cls: ready ? 'running' : '', btns: btn({ act: 'chest', label: ready ? 'Open' : 'Wait', ok: ready }) });
-    for (const id of ['interest', 'golden']) h += upRow(id);
+    let h = row({ id: 'chest', icon: 'chest', name: 'Treasure Chest', desc: (ready ? 'Ready: ' + fmtN(chestAmount()) + ' Shards inside' : 'Refills in ' + fmtTime(GS.chestAt - GS.t)) + ' \u00b7 every ' + chestEvery() + ' s', cls: ready ? 'running' : '', btns: btn({ act: 'chest', label: ready ? 'Open' : 'Wait', ok: ready }) });
+    h += head('Chest paths', 'up to 2 paths \u00b7 only one past Tier 2');
+    for (const p of CHEST_PATHS) {
+      const t = chT(p.id), lock = chestLock(p.id), now = t ? p.tiers[t - 1] : null;
+      h += row({ id: 'cp' + p.id, icon: p.icon, name: p.name + (now ? ': ' + now[0] : ''), tag: p.role + ' \u00b7 Tier ' + t + ' / 5', desc: now ? esc(now[1]) : '', fx: t >= 5 ? 'All 5 tiers bought' : '<b class="nx">Next, Tier ' + (t + 1) + ' ' + esc(p.tiers[t][0]) + ':</b> ' + esc(p.tiers[t][1]), cls: t ? 'running' : lock ? 'dimrow' : '',
+        btns: t >= 5 ? btn({ status: 'MAX', check: true }) : lock ? btn({ status: lock.toUpperCase(), dim: true }) : btn({ cost: CHEST_COSTS[t], act: 'ctp', arg: p.id }) });
+    }
+    h += head('Upgrades', '');
+    h += upRow('golden');
     return h;
   }
   if (k === 'portal') { const cd = GS.warpCd > GS.t; return row({ id: 'warp', icon: 'warp', name: 'Warp', desc: 'Jump to the ' + (st.pad === 0 ? 'East' : 'North') + ' Portal', fx: cd ? 'Cooling down · ' + fmtTime(GS.warpCd - GS.t) : 'Next cooldown ' + fmtTime(portalCooldown()), btns: btn({ cost: portalCost(), act: 'warp', ok: !cd }) }) +
@@ -6617,12 +6797,12 @@ function bodyHtml(st) {
 }
 function sigOf(st) { // re-render the menu when something it shows changes
   if (!st) return ''; const k = st.key;
-  const tick = (k === 'treasury' || k === 'portal' || k === 'hatch' || k === 'vending' || k === 'ammo') ? Math.ceil(GS.t) : 0;
-  return k + '|' + tick + '|' + GS.phase + '|' + GS.vendLock + '|' + GS.weapons.map((w) => w.id + w.craft + (w.tier || 0) + w.target + (k === 'ammo' ? w.ammo + ':' + (w.rl > 0) : '')).join() + '|' + GS.mounts.map((m) => m && m.id + m.craft).join() + '|' + (GS.drone && GS.drone.craft) + '|' + (GS.tw ? ['L', 'R'].map((q) => { const o = GS.tw[q] || {}; return +!!o.own + (o.craft || '') + (o.tier || 0) + ':' + (o.uses || 0); }).join() : '') + '|' + GS.perks.join() + '|' + GS.cores + "|" + waveArmour(GS.wave);
+  const tick = (k === 'treasury' || k === 'portal' || k === 'hatch' || k === 'vending' || k === 'ammo' || k === 'prism') ? Math.ceil(GS.t) : 0;
+  return k + '|' + tick + '|' + GS.phase + '|' + GS.vendLock + '|' + GS.weapons.map((w) => w.id + w.craft + (w.tier || 0) + w.target + (k === 'ammo' ? w.ammo + ':' + (w.rl > 0) : '')).join() + '|' + GS.mounts.map((m) => m && m.id + m.craft).join() + '|' + (GS.drone && GS.drone.craft) + '|' + (GS.tw ? ['L', 'R'].map((q) => { const o = GS.tw[q] || {}; return +!!o.own + (o.craft || '') + (o.tier || 0) + ':' + (o.uses || 0); }).join() : '') + '|' + GS.perks.join() + '|' + GS.cores + "|" + waveArmour(GS.wave) + '|' + JSON.stringify(GS.chest || {}) + '|' + (GS.prism ? GS.prism.wid + GS.prism.ready : '') + GS.weapons.map((w) => (w.prism ? 'P' : '') + (w.inPrism ? 'I' : '')).join();
 }
 function renderPop() {
   const st = UI.st; if (!st) return; const c = st.cfg, body = popEl.querySelector('.body'), top = body ? body.scrollTop : 0;
-  const bal = st.key === 'research' ? CORE_SVG + '<b data-live="cores">' + fmtN(GS.cores) + '</b>' : GLOW_SVG + '<b data-live="bal">' + fmtN(GS.shards) + '</b>';
+  const bal = GLOW_SVG + '<b data-live="bal">' + fmtN(GS.shards) + '</b>';
   popEl.innerHTML = '<header><div class="hi">' + ico(c.icon) + '</div><div class="ht"><h2>' + esc(st.key === 'portal' ? st.name : c.title) + '</h2><p>' + esc(c.sub) + '</p></div><button class="x" data-act="close" aria-label="Close">' + ico('close') + '</button></header>' +
     '<div class="body">' + bodyHtml(st) + '</div><footer><span>' + (SAVE.pauseShop ? 'Paused while you shop · Esc or move to close' : 'Step away or press Esc to close') + '</span><span class="fb">' + bal + '</span></footer>';
   popEl.querySelector('.body').scrollTop = top; UI.sig = sigOf(st); liveAfford();
@@ -6641,7 +6821,7 @@ popEl.addEventListener('click', (ev) => {
   const t = ev.target.closest('button'); if (!t || !UI.st) return; const a = t.dataset.act, arg = t.dataset.arg; let ok = null;
   switch (a) {
     case 'close': closeStation('manual'); return;
-    case 'up': ok = buyUp(arg); break; case 'res': ok = buyRes(arg); break;
+    case 'up': ok = buyUp(arg); break; case 'ctp': ok = buyChestTier(arg); break; case 'pzin': ok = prismInsert(arg); break; case 'pzgrab': ok = prismGrab(); break;
     case 'buyw': ok = buyWeapon(arg); break; case 'sellw': ok = sellWeapon(arg); break;
     case 'tgt': { const [id, m] = arg.split(':'); const w = GS.weapons.find((x) => x.id === id); if (w) w.target = m; ok = true; break; }
     case 'buym': ok = buyMount(arg); break; case 'sellm': ok = sellMount(arg); break;
@@ -6664,7 +6844,7 @@ const setT = (el, k, v) => { if (_t[k] !== v) { _t[k] = v; el.textContent = v; }
 const setW = (el, k, v) => { v = Math.round(v * 1000) / 10; if (_t[k] !== v) { _t[k] = v; el.style.width = v + '%'; } };
 function hudUpdate() {
   const S = GS.stats;
-  setT(H.bal, 'bal', fmtN(GS.shards)); { const ip = interestPayout(); setT(H.rate, 'rate', ip > 0 ? '+' + fmtN(ip) + ' Interest at wave end' : ''); } setT(H.core, 'core', fmtN(GS.cores));
+  setT(H.bal, 'bal', fmtN(GS.shards)); setT(H.core, 'core', fmtN(rpTotal()));
   setW(H.hp, 'hp', clamp(GS.hp / S.maxHp, 0, 1)); setW(H.sh, 'sh', S.shieldMax > 0 ? clamp(GS.shield / S.maxHp, 0, 1) : 0); setT(H.hpT, 'hpT', Math.min(Math.ceil(GS.hp), Math.round(S.maxHp)) + ' / ' + Math.round(S.maxHp));
   let bh = ''; for (const b of GS.buffs) bh += '<div class="chip">' + ico(b.icon) + '<b>' + Math.ceil(b.end - GS.t) + 's</b></div>';
   if (GS.deck) bh += '<div class="chip deck">' + ico('hatch') + '<b>Deck ' + Math.ceil(GS.deck.end - GS.t) + 's</b></div>';
@@ -6680,7 +6860,7 @@ function hudUpdate() {
   }
   // ammo chips
   let ah = '';
-  for (const w of GS.weapons) { const d = weaponDef(w), mag = magOf(d), f = w.rl > 0 ? 1 - w.rl / reloadOf(d) : w.ammo / mag; ah += '<div class="am' + (w.rl > 0 ? ' rl' : '') + '">' + ico(WEAPONS[w.id].icon) + '<div class="ab"><i style="width:' + Math.round(f * 100) + '%"></i></div></div>'; }
+  for (const w of GS.weapons) { const d = weaponDef(w), mag = magOf(d); if (w.inPrism) { const J = GS.prism, f = J ? clamp((GS.t - J.t0) / PRISM.secs, 0, 1) : 1; ah += '<div class="am rl inpz">' + ico(WEAPONS[w.id].icon) + '<div class="ab"><i style="width:' + Math.round(f * 100) + '%"></i></div></div>'; continue; } const f = w.rl > 0 ? 1 - w.rl / reloadOf(d) : w.ammo / mag; ah += '<div class="am' + (w.rl > 0 ? ' rl' : '') + (w.prism ? ' pz' : '') + '">' + ico(WEAPONS[w.id].icon) + '<div class="ab"><i style="width:' + Math.round(f * 100) + '%"></i></div></div>'; }
   if (ah !== _t.ah) { _t.ah = ah; H.ammo.innerHTML = ah; }
   // menu: live affordability and occasional re-render
   if (UI.st) { liveAfford(); if (performance.now() - UI.lastDown > 350) { const s = sigOf(UI.st); if (s !== UI.sig) renderPop(); } }
@@ -6712,11 +6892,11 @@ function showMenu(kind) {
   let body;
   if (kind === 'over') {
     body = '<div class="mn-left"><div class="mt sm">Run over</div><div class="msub">You reached wave ' + GS.wave + '</div></div>' +
-      '<div class="mn-right"><div class="mstats wide">' + stat(GS.wave, 'wave') + stat(fmtN(GS.kills), 'kills') + stat(fmtN(GS.shardsEarned), 'Shards') + stat(fmtN(GS.coresRun), 'Cores') + '</div>' +
-      '<button class="go" data-m="play">Play again</button><button class="go alt set" data-m="settings">' + gear + '<span>Settings</span></button><div class="mfoot">Every run starts fresh.</div></div>';
+      '<div class="mn-right"><div class="mstats wide">' + stat(GS.wave, 'wave') + stat(fmtN(GS.kills), 'kills') + stat(fmtN(GS.shardsEarned), 'Shards') + stat('+' + fmtN(GS.coresRun), 'Research Points') + '</div>' +
+      '<button class="go" data-m="play">Play again</button><button class="go alt set" data-m="settings">' + gear + '<span>Settings</span></button><div class="mfoot">Every run starts fresh. Research Points are kept: ' + fmtN(SAVE.rp || 0) + ' saved for the talent tree.</div></div>';
   } else {
     const rs = rsRead();
-    body = '<div class="mn-left"><div class="orb"></div><div class="mt">GLOW</div><div class="msub">Hold the station. Waves get heavier, then tougher.</div><div class="mstats">' + stat(SAVE.best, 'best wave') + stat(SAVE.runs, 'runs') + '</div></div>' +
+    body = '<div class="mn-left"><div class="orb"></div><div class="mt">GLOW</div><div class="msub">Hold the station. Waves get heavier, then tougher.</div><div class="mstats">' + stat(SAVE.best, 'best wave') + stat(SAVE.runs, 'runs') + stat(fmtN(SAVE.rp || 0), 'research points') + '</div></div>' +
       '<div class="mn-right">' +
       (rs ? '<button class="go" data-m="continue">Continue<span class="gw">Wave ' + Math.max(1, rs.gs.wave) + '</span></button><button class="go alt" data-m="new">New Run</button>' : '<button class="go" data-m="play">Play</button>') +
       '<button class="go alt set" data-m="settings">' + gear + '<span>Settings</span></button>' +
@@ -6790,7 +6970,7 @@ function sfxApply() { if (SFXB && AC) SFXB.gain.setTargetAtTime(sfxLevel(), AC.c
 function nz(t0, dur, f, q, g, type) { const s = AC.createBufferSource(); s.buffer = NOISE; s.playbackRate.value = 0.7 + Math.random() * 0.6; const fl = AC.createBiquadFilter(); fl.type = type || 'bandpass'; fl.frequency.value = f; fl.Q.value = q; const a = AC.createGain(); a.gain.setValueAtTime(0.0001, t0); a.gain.exponentialRampToValueAtTime(g, t0 + 0.004); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); s.connect(fl); fl.connect(a); a.connect(SFXB || MASTER); s.start(t0, Math.random() * 0.5); s.stop(t0 + dur + 0.02); return fl; }
 function sweep(t0, dur, f0, f1, g, type) { const o = AC.createOscillator(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur); const a = AC.createGain(); a.gain.setValueAtTime(0.0001, t0); a.gain.exponentialRampToValueAtTime(g, t0 + 0.006); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(a); a.connect(SFXB || MASTER); o.start(t0); o.stop(t0 + dur + 0.02); }
 const SFX_GAP = { shot: 0.05, pop: 0.04, crack: 0.06, hurt: 0.12, boom: 0.07, zap: 0.08, flame: 0.12, pulse: 0.1, mount: 0.09, volley: 0.2 };
-Object.assign(SFX_GAP, { tele: 0.15, dart: 0.07, lunge: 0.2, charge: 0.3, slam: 0.3, enrage: 1 });
+Object.assign(SFX_GAP, { pzshot: 0.09, chest: 0.3, pzin: 0.3, pzpop: 0.3, pzgrab: 0.3, tele: 0.15, dart: 0.07, lunge: 0.2, charge: 0.3, slam: 0.3, enrage: 1 });
 function sfx(k, d) { if (window.__sfxLog) window.__sfxLog.push([k, GS && +GS.phaseT.toFixed(2)]);
   if (!AC || !SAVE.sound || AC.state !== 'running') return;
   const t = AC.currentTime; if (SFX_GAP[k] && t - (SFX_LAST[k] || 0) < SFX_GAP[k]) return; SFX_LAST[k] = t;
@@ -6836,6 +7016,18 @@ function sfx(k, d) { if (window.__sfxLog) window.__sfxLog.push([k, GS && +GS.pha
     case 'slam': nz(t, 0.5, 260, 0.6, 0.3, 'lowpass'); sweep(t, 0.4, 85, 30, 0.24); nz(t + 0.03, 0.35, 1800, 0.6, 0.06); break;
     case 'enrage': sweep(t, 0.7, 70, 140, 0.12); nz(t, 0.7, 500, 0.7, 0.12, 'lowpass'); break;
     case 'warp': sweep(t, 0.35, 180, 900, 0.07); nz(t, 0.35, 3000, 0.5, 0.05); break;
+    /* v94 Prism + chest kit: filtered noise only (fizz, crackle, whoosh) plus low thumps. No tones, no chimes, no bells */
+    case 'pzshot': nz(t, 0.022, 7600, 7, 0.05); { const f = nz(t + 0.008, 0.05, 4200, 3, 0.035, 'highpass'); f.frequency.exponentialRampToValueAtTime(9000, t + 0.05); } break;   // crystal fizz-crack on top of the shot
+    case 'pzin': nz(t, 0.07, 900, 1.2, 0.18, 'lowpass'); sweep(t, 0.1, 140, 55, 0.14); nz(t + 0.03, 0.02, 3800, 5, 0.1);   // heavy clunk + latch
+      { const f = nz(t + 0.12, 1.1, 380, 2.2, 0.05); f.frequency.exponentialRampToValueAtTime(3400, t + 1.2); }   // then a spin-up whoosh
+      for (let i = 0; i < 5; i++) nz(t + 0.3 + i * 0.16, 0.018, 6500 + i * 500, 6, 0.03); break;   // and a few crackles as it charges
+    case 'pzpop': nz(t, 0.06, 1100, 1, 0.2, 'lowpass'); sweep(t, 0.16, 120, 45, 0.16); { const f = nz(t + 0.02, 0.32, 2400, 0.9, 0.08, 'highpass'); f.frequency.exponentialRampToValueAtTime(7000, t + 0.3); } for (let i = 0; i < 6; i++) nz(t + 0.05 + i * 0.035, 0.016, 8000, 6, 0.04); break;
+    case 'pzgrab': { const f = nz(t, 0.4, 700, 1.4, 0.09); f.frequency.exponentialRampToValueAtTime(5200, t + 0.36); } sweep(t + 0.3, 0.18, 150, 50, 0.14); nz(t + 0.32, 0.12, 3000, 0.7, 0.06); for (let i = 0; i < 8; i++) nz(t + 0.34 + i * 0.03, 0.015, 7000 + (i % 3) * 900, 6, 0.035); break;
+    case 'chest': { nz(t, 0.02, 3500, 4, 0.12); { const f = nz(t + 0.03, 0.24, 1100, 0.8, 0.07); f.frequency.exponentialRampToValueAtTime(2600, t + 0.25); } sweep(t + 0.02, 0.12, 120, 50, 0.1);   // latch, lid whoosh, thump
+      const o = d || {}; if (o.h >= 3) for (let i = 0; i < 6; i++) nz(t + 0.12 + i * 0.045, 0.016, 6200 + (i % 2) * 1400, 6, 0.04);   // Hoard: bright crackle sprinkle
+      if (o.b >= 3) { nz(t + 0.1, 0.4, 420, 0.7, 0.14, 'lowpass'); sweep(t + 0.1, 0.35, 110, 42, 0.12); }   // Bulwark: deep soft whoomp
+      if (o.a >= 3) { const f = nz(t + 0.1, 0.22, 1500, 3, 0.07); f.frequency.exponentialRampToValueAtTime(6000, t + 0.3); nz(t + 0.3, 0.06, 5200, 4, 0.08); }   // Arsenal: charge-up zap
+      break; }
   }
 }
 
@@ -7372,7 +7564,7 @@ function resumeWave() {
   if (q) { const bi = q.findIndex((x) => x.kind === 'boss' || x.kind === 'sov'); if (bi > 0) q.unshift(q.splice(bi, 1)[0]); if (bi >= 0) WV.spawnT = 0; WV.queue = q; WV.full = rsSlimQ(q); WV.total = q.reduce((s, x) => s + (x.kind === 'swarm' ? ETYPES.swarm.pack : 1), 0); }
   rsCapture();
 }
-function gameOver(quit) { if (GS.over) return; GS.over = true; rsClear(); if (UI.st) closeStation('away'); SAVE.best = Math.max(SAVE.best, GS.wave); persist(); setTimeout(() => showMenu('over'), quit ? 0 : 900); }
+function gameOver(quit) { if (GS.over) return; rpBank(); GS.over = true; rsClear(); if (UI.st) closeStation('away'); SAVE.best = Math.max(SAVE.best, GS.wave); persist(); setTimeout(() => showMenu('over'), quit ? 0 : 900); }
 function tick(dt) {
   GS.t += dt;
   // run timers
@@ -7382,7 +7574,7 @@ function tick(dt) {
   GS.hp = Math.min(S.maxHp, GS.hp + S.regen * dt);
   GS.shieldT -= dt; if (GS.shieldT <= 0 && GS.shield < S.shieldMax) GS.shield = Math.min(S.shieldMax, GS.shield + S.shieldMax * dt / 2);
   GS.vanishT -= dt; GS.vanishCd -= dt; GS.csGrace = (GS.csGrace || 0) - dt; GS.hurtT = (GS.hurtT || 0) - dt;
-  updateDeck();
+  updateDeck(); guard('prism', updatePrism, dt);
   // movement
   { const [ix, iy] = inputVec(); if ((ix || iy) && !GS.moved) { GS.moved = true; hideHint(); } movePlayer(ix * S.speed * dt, iy * S.speed * dt); }
   deckBarrier();
@@ -7450,7 +7642,7 @@ function init() {
 window.Game = { get AC_() { return AC; }, get LIMITER_() { return LIMITER; }, EVT, evGeom, evBlackout, speedDR, spinMulOf, buyTower, sellTower, buyTowerTier, twActivate, twDef, twCost, twWhy, twOffer, twState, get TW_BTN() { return TW_BTN; }, TWR, get TWBUS() { return TWBUS; },
   get music() { return MUS; }, musicLevel, sfxLevel, get sfxBus() { return SFXB; },
   get GS() { return GS; }, P, M, V, SAVE, WG, get EN() { return EN; }, get BUL() { return BUL; }, get TOWERS() { return TOWERS; }, get ST() { return GS_ST; }, joy, keysDown,
-  startRun, startWave, mkEnemy, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
+  startRun, startWave, mkEnemy, prismInsert, prismGrab, buyChestTier, openChest, chestReady, chestAmount, chestEvery, CHEST_PATHS, PRISM, rpTotal, rpBank, get FX() { return FX; }, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
   get CS() { return CS; }, csSkip, csCancel, csIntro, continueRun, rsCapture, weaponDef, WEAPONS, CRAFTS, CRAFT_TIERS, DRONE, buyDroneTier, buyCraftTier, craftItem, droneDef, buyDrone, bodyHtml, endWave, get GARR() { return GARR; }, get XO() { return XO; }, hurt, audioInit, nz, get AC() { return AC; }, set AC(v) { AC = v; }, get SFXB() { return SFXB; }, set SFXB(v) { SFXB = v; }, get SAVE() { return SAVE; }, get WSFX_LAST() { return WSFX_LAST; }, wsfxPlay, weaponSfx, get WSFX_FAM() { return WSFX_FAM; }, get PORTALS() { return PORTALS; }, get WV() { return WV; }, xs, isBossWave, isSovWave, get MINES() { return MINES; }, MINE, INTERMISSION, FIRST_PREP,
   get cols() { return cols; }, get npInfo() { return { voices: MUS && MUS.info ? MUS.info() : null, track: MUS && MUS.track, failed: MUS && MUS.failed || '', state: typeof NP_STATE === 'string' ? NP_STATE : null, ac: AC ? AC.state : null, bus: MUS && MUS.bus ? MUS.bus.gain.value : null, dur: MUS && MUS.buf ? MUS.buf.duration : null, loop: MUS && MUS.src ? [MUS.src.loop, MUS.src.loopStart, MUS.src.loopEnd] : null, fallback: !!(MUS && !MUS.src && !MUS.buf && MUS.lay) }; }, musicApply, renderGame, drawStationsLive, get STA() { return STA; }, get mainCtx() { return mainCtx; }, get camX() { return camX; }, get camY() { return camY; },
   setCam(x, y) { camX = x; camY = y; }, setSpeed(k) { SPEED = k; }, tick, inputVec, get PORTALS() { return PORTALS; }, get WV() { return WV; }, get EBUL() { return EBUL; }, get TELE() { return TELE; }, get HAZ() { return HAZ; }, get SHOCK() { return SHOCK; }, MOVES, playerHit, HITLOG, deckBlocks, get DECK() { return DECK; }, flowDir,
@@ -7461,7 +7653,7 @@ window.Game = { get AC_() { return AC; }, get LIMITER_() { return LIMITER; }, EV
    snapshot, so resuming always restarts the current wave from its beginning. Format is versioned; a bad save is dropped quietly. */
 const RUN_KEY = 'glowgame.run.v1', RUN_VER = 1;
 let RUN_SNAP = null;
-const RS_SKIP = { stats: 1, active: 1, cpu: 1, over: 1, dead: 1, under: 1, panelPx: 1, leadX: 1, leadY: 1, camOff: 1, hurtT: 1 };
+const RS_SKIP = { rpPend: 1, stats: 1, active: 1, cpu: 1, over: 1, dead: 1, under: 1, panelPx: 1, leadX: 1, leadY: 1, camOff: 1, hurtT: 1 };
 const rsClone = (o) => JSON.parse(JSON.stringify(o));
 /* Snapshot rules (crash fix 2026-12-10): the snapshot is WRITTEN to localStorage at every capture, not only when the page is hidden.
    iOS kills a heavy tab without firing pagehide/visibilitychange, so the old write-on-hide-only rule left the save as old as the last time the app was backgrounded.
@@ -7533,6 +7725,9 @@ function continueRun() {
       if (!GS.weapons.length) GS.weapons.push(mkWeapon('blaster'));
     } }
   if (typeof GS.cores !== 'number') GS.cores = 0;
+  // v94: Research, Interest, Blast Radius and Chill are gone. Refund the Shards an older save spent on those upgrades; Research levels are dropped
+  { const old = { interest: [50, 1.13], blast: [60, 1.15], chill: [60, 1.15] }; for (const id in old) { const n = GS.lv && GS.lv[id] || 0; let r = 0; for (let i = 0; i < n; i++) r += Math.round(old[id][0] * Math.pow(old[id][1], i)); if (r) GS.shards += r; if (GS.lv) delete GS.lv[id]; } }
+  GS.res = {}; GS.rpPend = 0; if (!GS.chest) GS.chest = {}; if (GS.prism === undefined) GS.prism = null; if (typeof GS.barrier !== 'number') GS.barrier = 0;
   if (typeof GS.hatchUses !== 'number') GS.hatchUses = 0;
   if (typeof GS.warpUses !== 'number') GS.warpUses = 0;
   EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; PORTALS = []; PORTAL_RECENT = [];
