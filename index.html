@@ -289,7 +289,7 @@ body:has(#menu.on) #settings:not(.on){transform:translate(-50%,-48%)}
   <div id="hud">
     <div class="row1">
       <div id="bal" class="pill"><svg class="gl" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1.5c.7 5.8 4.7 9.8 10.5 10.5-5.8.7-9.8 4.7-10.5 10.5C11.3 16.7 7.3 12.7 1.5 12 7.3 11.3 11.3 7.3 12 1.5z"/></svg><b id="balNum">0</b><span id="balRate"></span></div>
-      <div id="cores" class="pill" title="Research Points (kept forever)"><svg class="co" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l8 10-8 10-8-10z"/></svg><b id="coreNum">0</b><span class="rpl">RP</span></div>
+      <div id="cores" class="pill" title="Cores (kept forever)"><svg class="co" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l8 10-8 10-8-10z"/></svg><b id="coreNum">0</b></div>
     </div>
     <div id="hp" class="pill"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/></svg><div class="hpbar"><i id="hpFill"></i><u id="shFill"></u></div><span id="hpTxt"></span></div>
     <div id="buffs"></div>
@@ -1905,10 +1905,9 @@ Object.assign(WEAPONS, {
   acidlob: { name: 'Acid Lob', icon: 'w_acid', price: 240, desc: 'Lobs an acid orb that bursts into a pool; enemies inside melt and lose half their toughness', type: 'x_acid', dmg: 7, pool: 8, rate: 0.7, mag: 6, reload: 2, range: RANGE.long, spd: 300, pr: 42, plife: 3, lob: true, col: '#b6ff5c', crafts: ['widespill', 'chainacid', 'stickyacid'] },
   needlewhip: { name: 'Needle Whip', icon: 'w_whip', price: 200, desc: 'A snappy lash along your aim; the very tip always crits', type: 'x_whip', dmg: 9, rate: 1.5, mag: 15, reload: 1.6, range: RANGE.shortmed, col: '#ffd36e', crafts: ['twinlash', 'barbedwhip', 'snapcrack'] },
   pulselance: { name: 'Pulse Lance', icon: 'w_pulselance', price: 270, desc: 'A spear that sticks into the first enemy or wall, then pulses shockwaves for 2 s', type: 'x_lance', dmg: 12, pulse: 8, rate: 0.7, mag: 6, reload: 2, range: RANGE.medlong, spd: 640, pr: 42, every: 0.4, stick: 2, col: '#7fe3ff', crafts: ['longburn', 'chainpulse', 'cryolance'] },
-  crossprism: { name: 'Crossfire Prism', icon: 'w_crossprism', price: 300, desc: 'A slow crystal drifts ahead, spinning four beams in a glowing +', type: 'x_prism', dmg: 4, rate: 0.5, mag: 5, reload: 2.2, range: RANGE.long, spd: 110, arms: 4, armLen: 62, spinR: 2.4, col: '#c9f2ff', crafts: ['starprism', 'anchorprism', 'longarms'] },
   mirrorshot: { name: 'Mirror Shot', icon: 'w_mirror', price: 210, desc: 'Two bolts split outward and meet again ahead; double damage where they cross', type: 'x_mirror', dmg: 9, rate: 1.2, mag: 12, reload: 1.6, range: RANGE.medlong, spd: 560, amp: 34, col: '#a6ffef', crafts: ['triplemirror', 'focalburst', 'longfocus'] },
   scattermines: { name: 'Scatter Mines', icon: 'w_mines', price: 230, desc: 'Lobs 3 small mines ahead that arm fast and blast enemies who step near', type: 'x_pmine', dmg: 18, rate: 0.6, mag: 6, reload: 2.2, range: RANGE.med, n: 3, blast: 46, lob: true, col: '#ffcf6b', crafts: ['chainmines', 'frostmines', 'heavymine'] },
-  haloring: { name: 'Halo Ring', icon: 'w_halo', price: 220, desc: 'A hollow ring flies out and shrinks to a point, bursting as it collapses', type: 'x_halo', dmg: 8, burst: 20, rate: 0.5, mag: 8, reload: 2, range: RANGE.medlong, spd: 162, R0: 42, col: '#fff0a8', crafts: ['twinhalo', 'bloomhalo', 'echohalo'] },
+  haloring: { name: 'Halo Ring', icon: 'w_halo', price: 220, desc: 'Throws three hollow rings side by side; they fly out, shrink to a point and burst as they collapse', type: 'x_halo', dmg: 15, burst: 38, rate: 0.5, mag: 8, reload: 2, range: RANGE.medlong, spd: 162, R0: 42, col: '#fff0a8', crafts: ['twinhalo', 'bloomhalo', 'echohalo'] },
   flarestar: { name: 'Flare Star', icon: 'w_flare', price: 250, desc: 'A slow bright star drifts down a lane, throwing heavy sparks in four directions', type: 'x_flare', dmg: 5, rate: 0.55, mag: 5, reload: 2, range: RANGE.long, spd: 120, every: 0.42, sparkR: 75, col: '#ffe066', crafts: ['supernova', 'twinstars', 'emberstar'] },
   siphonlash: { name: 'Siphon Lash', icon: 'w_siphon', price: 260, desc: 'A short tether to the first enemy on your aim; a sliver of the damage becomes shield (capped)', type: 'x_siphon', dmg: 10, rate: 1.4, mag: 14, reload: 1.8, range: RANGE.med, siphon: 0.06, col: '#7dffb0', crafts: ['forksiphon', 'drainburst', 'lifeline'] },
   spikedrop: { name: 'Spike Drop', icon: 'w_spike', price: 180, desc: 'Drops sharp caltrops where you stand; they burst when enemies run over them', type: 'x_spike', dmg: 16, rate: 1.1, mag: 12, reload: 2, range: RANGE.medlong, life: 8, uses: 1, col: '#e6e9ff', crafts: ['spikering', 'venomspikes', 'lastingspikes'] },
@@ -1948,18 +1947,15 @@ Object.assign(CRAFTS, {
   longburn: { from: 'pulselance', name: 'Long Burn', price: 440, desc: 'Pulses for 4 s instead of 2', stick: 4 },
   chainpulse: { from: 'pulselance', name: 'Chain Pulse', price: 480, desc: 'Each pulse also zaps the nearest enemy outside the wave', chainZap: true },
   cryolance: { from: 'pulselance', name: 'Cryo Lance', price: 450, desc: 'Pulses slow enemies by 40%', cryo: true },
-  starprism: { from: 'crossprism', name: 'Star Prism', price: 500, desc: 'Six beams in a star, 75% each', arms: 6, armK: 0.75 },
-  anchorprism: { from: 'crossprism', name: 'Anchor Prism', price: 470, desc: 'Stops at full reach and keeps spinning for 2 s more', anchor: 2 },
-  longarms: { from: 'crossprism', name: 'Long Arms', price: 480, desc: 'Beams are 60% longer and spin slower', armLen: 99, spinR: 1.5 },
   triplemirror: { from: 'mirrorshot', name: 'Triple Mirror', price: 430, desc: 'A third bolt flies straight down the middle to the focus', tripleM: true },
   focalburst: { from: 'mirrorshot', name: 'Focal Burst', price: 460, desc: 'A small blast goes off where the bolts cross', focalBurst: true },
   longfocus: { from: 'mirrorshot', name: 'Long Focus', price: 440, desc: 'The focus sits 50% farther out and the bolts pierce 2 enemies', longFocus: true },
   chainmines: { from: 'scattermines', name: 'Chain Mines', price: 450, desc: 'A blast sets off nearby mines, each one 20% stronger', chain: true },
   frostmines: { from: 'scattermines', name: 'Frost Mines', price: 440, desc: 'Blasts freeze enemies for 0.8 s', frost: true },
   heavymine: { from: 'scattermines', name: 'Heavy Mine', price: 470, desc: 'One big mine: double the blast size and triple the damage', n: 1, heavy: true },
-  twinhalo: { from: 'haloring', name: 'Twin Halo', price: 420, desc: 'A second ring follows right behind the first', twinHalo: true, dmg: 5.4, burst: 17 },
-  bloomhalo: { from: 'haloring', name: 'Bloom Halo', price: 450, desc: 'The ring grows instead of shrinking, bursting wide at the end', bloom: true, dmg: 15.5, burst: 60 },
-  echohalo: { from: 'haloring', name: 'Echo Halo', price: 460, desc: 'Each collapse throws out a smaller ring that keeps going', echoHalo: true },
+  twinhalo: { from: 'haloring', name: 'Twin Halo', price: 420, desc: 'A second row of three rings follows behind the first', twinHalo: true, dmg: 10.3, burst: 32 },
+  bloomhalo: { from: 'haloring', name: 'Bloom Halo', price: 450, desc: 'The rings grow instead of shrinking, bursting wide at the end', bloom: true, dmg: 50, burst: 66 },
+  echohalo: { from: 'haloring', name: 'Echo Halo', price: 460, desc: 'Each collapse throws out a smaller ring that keeps going', echoHalo: true, dmg: 16.5, burst: 41 },
   supernova: { from: 'flarestar', name: 'Supernova', price: 480, desc: 'At the end the star bursts into 7 heavy sparks', nova: true },
   twinstars: { from: 'flarestar', name: 'Twin Stars', price: 470, desc: 'Two stars drift side by side', twinStar: true },
   emberstar: { from: 'flarestar', name: 'Ember Star', price: 440, desc: 'Sparks set enemies burning', ember: true },
@@ -2029,7 +2025,7 @@ const TIER_SIG = {
   frost: ['slowT', 1.4, 'Chill lasts 40% longer'], arc: ['jumpR', 1.25, 'Arc jumps 25% farther'], focusbeam: ['bw', 1.25, 'The beam is 25% thicker'], returndisc: ['spd', 1.2, 'Discs fly 20% faster'],
   slashblade: ['arc', 1.15, 'Slash arc 15% wider'], lobmortar: ['blast', 1.25, 'Blast radius +25%'], tripwire: ['life', 1.4, 'Wires last 40% longer'], orbitalring: ['range', 1.2, 'Reach +20%'],
   chargerail: ['len', 1.2, 'The rail reaches 20% farther'], twinscythe: ['spd', 1.2, 'Scythes fly 20% faster'], acidlob: ['plife', 1.4, 'Acid pools last 40% longer'], needlewhip: ['range', 1.2, 'The whip reaches 20% farther'],
-  pulselance: ['pr', 1.25, 'Pulses are 25% wider'], crossprism: ['armLen', 1.2, 'Prism arms 20% longer'], mirrorshot: ['spd', 1.2, 'Shots fly 20% faster'],
+  pulselance: ['pr', 1.25, 'Pulses are 25% wider'], mirrorshot: ['spd', 1.2, 'Shots fly 20% faster'],
   scattermines: ['blast', 1.25, 'Mine blasts +25% radius'], haloring: ['range', 1.2, 'Halos reach 20% farther'], flarestar: ['sparkR', 1.25, 'Sparks reach 25% farther'], siphonlash: ['siphon', 1.3, 'Siphons 30% more'],
   spikedrop: ['life', 1.4, 'Spikes last 40% longer'], surgedet: ['blast', 1.25, 'Blast radius +25%'], drone: ['range', 1.2, 'Targets from 20% farther away'],
 };
@@ -2235,7 +2231,7 @@ function procFx(pr, x, y, a, d, w, e) {
           case 'pool': xAdd({ k: 'pool', w, d: dd, x: sx2, y: sy2, r: dd.pr * (pr.rk || 0.7), life: dd.plife, dps: dd.pool * sc * GS.stats.burnMul, tick: 0, col, chainOk: false, slowK: pr.slowK }); break;
           case 'spike': if (walkable(sx2, sy2)) xAdd({ k: 'spike', w, d: dd, x: sx2, y: sy2, life: dd.life, uses: dd.uses, cd: 0, scale: sc, col }); break;
           case 'mine': xAdd({ k: 'pmine', w, d: dd, x0: x, y0: y, x: sx2, y: sy2, fly: 0.3, arm: 0.5, life: 8, scale: sc, col, amp: 1, boom: -1 }); break;
-          case 'halo': xAdd({ k: 'halo', w, d: dd, x: sx2, y: sy2, a: aa, spd: dd.spd, R0: dd.R0 * (pr.rk || 1), life: dd.range / dd.spd * (pr.lk || 1), echo: false, scale: sc, col, hit: new Map(), r: dd.R0 }); break;
+          case 'halo': if (pr.atYou && !pr.around) { const ra = aa, rd = (dd.haloGap || HALO.gap) * (dd.twinHalo ? 2 : 1); setTimeoutGame(() => { if (GS.phase !== 'over') haloVolley(w, dd, ra, sc, col, dd.range / dd.spd * (pr.lk || 1), dd.spd, P.x, P.y, false, pr.rk); }, rd); } else xAdd({ k: 'halo', w, d: dd, x: sx2, y: sy2, a: aa, spd: dd.spd, R0: dd.R0 * (pr.rk || 1), life: dd.range / dd.spd * (pr.lk || 1), echo: false, scale: sc, col, hit: new Map(), r: dd.R0 * (pr.rk || 1) }); break;
           case 'flare': xAdd({ k: 'flare', w, d: dd, x: sx2, y: sy2, a: aa, spd: dd.spd, life: dd.range / dd.spd * (pr.lk || 1), em: 0, rot: 0, scale: sc, col }); break;
           case 'lance': xAdd({ k: 'lance', w, d: dd, x: P.x, y: P.y, a: aa, spd: dd.spd, s: 0, range: dd.range, scale: sc, col, stuck: null, ox: 0, oy: 0, pt: 0, life: 99 }); break;
           case 'prism': xAdd({ k: 'prism', w, d: dd, x: sx2, y: sy2, a: aa, spd: 0, life: 3, move: 0, rot: aa, tick: 0, scale: sc, col }); break;
@@ -2514,9 +2510,6 @@ Object.assign(V72_TIERS, {
   longburn: [['Pulses chill 15%', CHILL(0.15, 0.6), 'Control'], ['Pulses shred toughness', SHRED(1), 'Opens armour'], ['Chain: each pulse zaps the nearest enemy outside it', tF({ chainZap: true }), 'Standout: reach beyond the pulse'], ['Pulses 25% wider', tS('pr', 1.25), 'More area'], ['Cryo: pulses slow 40%', tF({ cryo: true }), 'Standout: a long-lasting freeze zone']],
   chainpulse: [['Pulses chill 20%', CHILL(0.2, 0.6), 'Control'], ['Pulses shred toughness', SHRED(1), 'Opens armour'], ['Long Burn: pulses for 4 s', tF({ stick: 4 }), 'Standout: twice the pulses and zaps'], ['Kills throw a spark', tH({ kZap: [2, 0.12] }), 'Clears clumps'], ['Cryo: pulses slow 40%', tF({ cryo: true }), 'Standout: control and reach']],
   cryolance: [['Pulses shred toughness', SHRED(1), 'Opens armour'], ['Chilled enemies take +25% from the lance', tH({ vsSlow: 0.25 }), 'Its own slow pays off'], ['Long Burn: pulses for 4 s', tF({ stick: 4 }), 'Standout: a long freeze zone'], ['Kills chill enemies nearby', tH({ kChill: 60 }), 'Spreads the slow'], ['Chain: pulses zap outside the ring', tF({ chainZap: true }), 'Standout: reach']],
-  starprism: [['Beams chill 15%', CHILL(0.15, 0.5), 'Control'], ['Arms 20% longer', tS('armLen', 1.2), 'More area'], ['Anchor: stops at full reach and spins 2 s more', tF({ anchor: 2 }), 'Standout: a spinning star that holds ground'], ['Beams shred toughness', SHRED(1), 'Opens armour'], ['Eight beams', tF({ arms: 8, armK: 0.7 }), 'Standout: full star']],
-  anchorprism: [['Anchors 1 s longer', (d) => { d.anchor += 1; }, 'Holds ground longer'], ['Beams chill 25%', CHILL(0.25, 0.5), 'Pins enemies in the spin'], ['Star: six beams', tF({ arms: 6, armK: 0.8 }), 'Standout: more beams spinning'], ['Beams shred toughness', SHRED(1), 'Opens armour'], ['Long Arms: beams 60% longer', tF({ armLen: 99 }), 'Standout: huge spinning area']],
-  longarms: [['Arms burn for 1.5 s', BURN(1.5, 0.4), 'Damage keeps going'], ['Arms chill 20%', CHILL(0.2, 0.5), 'Control'], ['Star: six arms', tF({ arms: 6, armK: 0.8 }), 'Standout: more arms'], ['Arms shred toughness', SHRED(1), 'Opens armour'], ['Anchor: stops at full reach and spins 2 s more', tF({ anchor: 2 }), 'Standout: holds ground']],
   triplemirror: [['Bolts chill 15%', CHILL(0.15, 1), 'Control'], ['Bolts shred toughness', SHRED(1.5), 'Opens armour'], ['Focal Burst: a blast where the bolts cross', tF({ focalBurst: true }), 'Standout: area at the focus'], ['Kills refund 1 round', tH({ kAmmo: 1 }), 'Fewer reloads'], ['Long Focus: focus 50% farther, bolts pierce 2', tF({ longFocus: true }), 'Standout: long piercing crossfire']],
   focalburst: [['Bursts chill 30%', CHILL(0.3, 1), 'Control at the focus'], ['Bolts shred toughness', SHRED(1.5), 'Opens armour'], ['Triple: a third bolt down the middle', tF({ tripleM: true }), 'Standout: more hits at the focus'], ['Burst kills set off another blast', tH({ kBurst: [40, 0.2] }), 'Chain reactions'], ['Long Focus: focus 50% farther, bolts pierce 2', tF({ longFocus: true }), 'Standout: reach']],
   longfocus: [['Bolts shred toughness', SHRED(1.5), 'Opens armour'], ['Far hits (past 140) +30%', tH({ vsFar: [140, 0.3] }), 'Rewards the long focus'], ['Triple: a third bolt down the middle', tF({ tripleM: true }), 'Standout: more hits'], ['Bolts chill 20%', CHILL(0.2, 1), 'Control'], ['Focal Burst: a blast where the bolts cross', tF({ focalBurst: true }), 'Standout: area at the focus']],
@@ -2524,8 +2517,8 @@ Object.assign(V72_TIERS, {
   frostmines: [['Frozen enemies take +40% (shatter-ready)', tH({ vsSlow: 0.4 }), 'Big damage on frozen'], ['Blasts shred toughness', SHRED(2), 'Opens armour'], ['Chain: a blast sets off nearby mines, each 20% stronger', tF({ chain: true }), 'Standout: freezing chains'], ['4 mines per lob', tF({ n: 4 }), 'More coverage'], ['Kills chill enemies nearby', tH({ kChill: 60 }), 'Standout: freeze spreads']],
   heavymine: [['Blast shreds toughness', SHRED(2), 'Opens armour'], ['Blast chills 30%', CHILL(0.3, 1), 'Control'], ['Frost: blast freezes 0.8 s', tF({ frost: true }), 'Standout: a big freeze'], ['Kills set off aftershocks', tH({ kBurst: [50, 0.25] }), 'Chain reactions'], ['Two heavy mines per lob', tF({ n: 2 }), 'Standout: double the big blasts']],
   twinhalo: [['Rings chill 15%', CHILL(0.15, 1), 'Control'], ['Rings shred toughness', SHRED(1.5), 'Opens armour'], ['Echo: each collapse throws a smaller ring', tF({ echoHalo: true }), 'Standout: more rings'], ['Kills spark', tH({ kZap: [2, 0.12] }), 'Clears clumps'], ['Hits expose for 1 s', tH({ expose: 1 }), 'Standout: team debuff']],
-  bloomhalo: [['Ring burns for 1.5 s', BURN(1.5, 0.4), 'Damage keeps going'], ['Burst chills 30%', CHILL(0.3, 1.2), 'Control'], ['Twin: a second ring follows', tF({ twinHalo: true }), 'Standout: two blooms'], ['Ring shreds toughness', SHRED(1.5), 'Opens armour'], ['Echo: each collapse throws a smaller ring', tF({ echoHalo: true }), 'Standout: more rings']],
-  echohalo: [['Rings chill 15%', CHILL(0.15, 1), 'Control'], ['Rings shred toughness', SHRED(1.5), 'Opens armour'], ['Twin: a second ring follows', tF({ twinHalo: true }), 'Standout: twice the echoes'], ['Kills spark', tH({ kZap: [2, 0.12] }), 'Clears clumps'], ['Hits expose for 1 s', tH({ expose: 1 }), 'Standout: team debuff']],
+  bloomhalo: [['Ring burns for 1.5 s', BURN(1.5, 0.4), 'Damage keeps going'], ['Burst chills 30%', CHILL(0.3, 1.2), 'Control'], ['Twin: a second row follows', tF({ twinHalo: true }), 'Standout: two rows of blooms'], ['Ring shreds toughness', SHRED(1.5), 'Opens armour'], ['Echo: each collapse throws a smaller ring', tF({ echoHalo: true }), 'Standout: more rings']],
+  echohalo: [['Rings chill 15%', CHILL(0.15, 1), 'Control'], ['Rings shred toughness', SHRED(1.5), 'Opens armour'], ['Twin: a second row follows', tF({ twinHalo: true }), 'Standout: twice the echoes'], ['Kills spark', tH({ kZap: [2, 0.12] }), 'Clears clumps'], ['Hits expose for 1 s', tH({ expose: 1 }), 'Standout: team debuff']],
   supernova: [['Sparks burn for 1.5 s', tF({ ember: true }), 'Damage keeps going'], ['Sparks shred toughness', SHRED(1.5), 'Opens armour'], ['Twin Stars: two stars side by side', tF({ twinStar: true }), 'Standout: two novas'], ['Sparks chill 15%', CHILL(0.15, 1), 'Control'], ['Kills spark', tH({ kZap: [2, 0.12] }), 'Standout: clears clumps']],
   twinstars: [['Sparks chill 15%', CHILL(0.15, 1), 'Control'], ['Sparks reach 25% farther', tS('sparkR', 1.25), 'More area'], ['Nova: each star bursts into 7 heavy sparks at the end', tF({ nova: true }), 'Standout: double nova'], ['Sparks shred toughness', SHRED(1.5), 'Opens armour'], ['Ember: sparks burn', tF({ ember: true }), 'Standout: damage keeps going']],
   emberstar: [['Burning enemies take +20% from sparks', tH({ vsBurn: 0.2 }), 'Stacks with its burn'], ['Burns shred toughness', tH({ burnShred: true }), 'Team value'], ['Nova: bursts into 7 heavy sparks at the end', tF({ nova: true }), 'Standout: burning nova'], ['Burning kills ignite neighbours', tH({ kBurn: 50 }), 'Spreads in crowds'], ['Twin Stars: two stars side by side', tF({ twinStar: true }), 'Standout: twice the fire']],
@@ -2588,18 +2581,15 @@ const V73_TIERS = {
   longburn: [['Pulses 25% wider', tS('pr', 1.25), 'More area'], ['Pulses 20% more often', tS('every', 0.8), 'More hits'], ['Lance Volley: reloading fires 3 spears in a fan', PR('lbVolley', 'reload', 'spawn', { kind: 'lance', n: 3, spread: 0.6 }), 'Standout: three pulsing zones'], ['Sticks 2 s longer', tS('stick', 1.5), 'Holds ground longer'], ['Aftershock: kills by a pulse send a 90 px shockwave', PR('lbWave', 'kill', 'ring', { r: 90, k: 1, cd: 0.3 }), 'Standout: the zone spreads its damage']],
   chainpulse: [['Zaps hit 2 enemies', tF({ zapN: 2 }), 'Reach more'], ['Zap reach +40%', tF({ zapR: 154 }), 'Hits spread crowds'], ['Arc Spear: every 3rd throw arcs to 5 enemies near the target', PR('cpArc', 'nth', 'zap', { nth: 3, k: 1.5, bk: 0.6, r: 140, n: 5 }), 'Standout: an instant chain'], ['+30% vs tough enemies', tH({ vsTough: 0.3 }), 'Late-wave value'], ['Static Field: every 3 s it shocks up to 6 enemies near you', PR('cpField', 'timer', 'jolt', { every: 3, r: 150, n: 6, k: 1, bk: 0.7 }), 'Standout: constant cover']],
   cryolance: [['Slow 55% (from 40%)', tF({ cryoA: 0.55 }), 'Stronger hold'], ['+25% vs slowed enemies', tH({ vsSlow: 0.25 }), 'Its own slow pays off'], ['Flash Freeze: the spear hits a fresh enemy again and freezes it for 1.2 s', PR('clFreeze', 'open', 'freeze', { r: 30, t: 1.2, k: 0.8 }), 'Standout: stops the target cold'], ['Pulses 25% wider', tS('pr', 1.25), 'More area'], ['Ice Burst: kills in the pulse hit and freeze enemies within 70 for 0.8 s', PR('clIce', 'kill', 'freeze', { r: 70, t: 0.8, k: 0.8, cd: 0.4 }), 'Standout: freezes spread through the crowd']],
-  starprism: [['Arms 20% longer', tS('armLen', 1.2), 'More area'], ['Spins 30% faster', tS('spinR', 1.3), 'More sweeps per second'], ['Flash: every 1.5 s each prism flashes rays twice as long', tF({ prismFlash: true }), 'Standout: hits far around the star'], ['Beams burn 1.5 s', BURN(1.5, 0.4), 'Damage keeps going'], ['Eight beams', tF({ arms: 8, armK: 0.7 }), 'Standout: a full star']],
-  anchorprism: [['Anchors 1 s longer', (d) => { d.anchor += 1; }, 'Holds ground longer'], ['Beams chill 25%', CHILL(0.25, 0.5), 'Pins enemies in the spin'], ['Pulse Anchor: while anchored it pulses a 70 px ring every 0.5 s', tF({ anchorPulse: true }), 'Standout: the anchor becomes a turret'], ['Arms 20% longer', tS('armLen', 1.2), 'More area'], ['Drop Prism: reloading anchors a spinning prism at your feet', PR('apDrop', 'reload', 'spawn', { kind: 'prism', atYou: true }), 'Standout: protection where you stand']],
-  longarms: [['Arms burn 1.5 s', BURN(1.5, 0.4), 'Damage keeps going'], ['Arms 20% longer', tS('armLen', 1.2), 'More area'], ['Arc Tips: hits past 160 from you arc to 2 enemies', PR('laArc', 'far', 'zap', { n: 2, k: 1, bk: 0.6, cd: 0.4 }), 'Standout: reach past the arms'], ['+25% vs tough enemies', tH({ vsTough: 0.25 }), 'Late-wave value'], ['Counter-Spin: a second set of arms spins the other way', tF({ counterSpin: true }), 'Standout: double the sweeps']],
   triplemirror: [['Bolts pierce 1 enemy', tF({ mirP: 1 }), 'Hits the second row'], ['Crossing point 2.5x (from 2x)', tF({ crossK: 2.5 }), 'Rewards the focus'], ['Wide Mirror: every 3rd shot adds a wide crossing pair', PR('tmWide', 'nth', 'spawn', { nth: 3, kind: 'mirror' }), 'Standout: two crossfires per shot'], ['Enemies hit twice in 0.3 s take +25%', tH({ pair: 0.25 }), 'The crossing pays off'], ['Shatter Glass: kills burst into 4 shards in an X', PR('tmX', 'kill', 'xshards', { k: 0.8, bk: 0.6, range: 110, cd: 0.2 }), 'Standout: kills spread hits']],
   focalburst: [['Burst 30% wider', tF({ focalR: 1.3 }), 'Covers more'], ['Burst chills 30%', tF({ focalSlow: 0.3 }), 'Control at the focus'], ['Far Flare: hits past 160 trigger an extra 50 px blast', PR('fbFar', 'far', 'blast', { r: 50, k: 1.2, cd: 0.4 }), 'Standout: long shots explode'], ['+25% vs slowed enemies', tH({ vsSlow: 0.25 }), 'Combo with its chill'], ['Focus Ring: every 4 s 6 blasts go off in a ring around you', PR('fbRing', 'timer', 'blastRing', { every: 4, n: 6, r: 40, k: 1.5, dist: 90 }), 'Standout: clears around you']],
   longfocus: [['Focus 20% farther', tF({ focusK: 1.8 }), 'Longer reach'], ['+30% to enemies past 160', tH({ vsFar: [160, 0.3] }), 'Rewards the long focus'], ['Piercing Focus: hitting a tough enemy fires a lance through it', PR('lfLance', 'tough', 'beam', { k: 2.5, len: 320, wd: 7, cd: 0.8 }), 'Standout: answers armour'], ['Bolts pierce 1 more enemy', tF({ mirP: 1 }), 'More hits'], ['Focus Spray: every 4th shot throws 5 shards forward from the focus', PR('lfSpray', 'nth', 'shards', { nth: 4, n: 5, k: 1, bk: 0.6, spread: 0.7, range: 140 }), 'Standout: hits past the focus']],
   chainmines: [['Chain reach +40%', tF({ chainD: 112 }), 'Longer chains'], ['Each link +30% (from 20%)', tF({ chainK: 1.3 }), 'Chains build harder'], ['Reseed: kills drop a fresh armed mine', PR('cmSeed', 'kill', 'spawn', { kind: 'mine', cd: 0.4 }), 'Standout: the field refills itself'], ['4 mines per lob', tF({ n: 4 }), 'More coverage'], ['Minefield: reloading scatters 6 mines around you', PR('cmField', 'reload', 'spawn', { kind: 'mine', n: 6, around: true, atYou: true, dist: 70 }), 'Standout: instant defence']],
   frostmines: [['Freeze 1.1 s (from 0.8 s)', tF({ frostT: 1.1 }), 'Longer freeze'], ['+40% vs frozen and chilled enemies', tH({ vsSlow: 0.4 }), 'Big damage on frozen'], ['Cold Snap: getting hit freezes enemies within 90 for 1 s', PR('fmSnap', 'hurt', 'freeze', { r: 90, t: 1 }), 'Standout: escape tool'], ['4 mines per lob', tF({ n: 4 }), 'More coverage'], ['Frost Field: mines that hit a tough enemy leave a 2 s field that slows 60%', PR('fmField', 'tough', 'zone', { r: 60, t: 2, dps: 0.1, slow: 0.6, zcol: 'rgba(160,230,255,0.14)', cd: 1 }), 'Standout: holds the big ones']],
   heavymine: [['Blast 20% bigger', tF({ heavyR: 2.4 }), 'Covers more'], ['Arms 50% faster and triggers from 50% farther', tF({ armK: 0.5, trigR: 33 }), 'Catches enemies sooner'], ['Cluster: the blast scatters 3 small mines', tF({ heavySplit: true }), 'Standout: one mine becomes four'], ['+30% vs tough enemies', tH({ vsTough: 0.3 }), 'Late-wave value'], ['Mega Mine: every 3rd mine has a double blast', tF({ megaMine: 3 }), 'Standout: a huge regular boom']],
-  twinhalo: [['Second ring follows 30% sooner', tF({ haloGap: 0.22 }), 'Tighter double hit'], ['Rings 20% bigger', tS('R0', 1.2), 'Catch more'], ['Third Ring: every 3rd shot adds a third ring', PR('thThird', 'nth', 'spawn', { nth: 3, kind: 'halo', atYou: true }), 'Standout: three rings'], ['Enemies hit by 2 rings in 0.3 s take +25%', tH({ pair: 0.25 }), 'The overlap pays'], ['Halo Cross: every 5 s it throws 4 halos in a +', PR('thCross', 'timer', 'spawn', { every: 5, kind: 'halo', n: 4, around: true, atYou: true }), 'Standout: covers every side']],
+  twinhalo: [['Second row follows 25% sooner', tF({ haloGap: 0.42 }), 'Tighter double hit'], ['Rings 20% bigger', tS('R0', 1.2), 'Catch more'], ['Third Row: every 3rd volley adds a third row', PR('thThird', 'nth', 'spawn', { nth: 3, kind: 'halo', atYou: true }), 'Standout: three rows'], ['Enemies hit by 2 rings in 0.3 s take +25%', tH({ pair: 0.25 }), 'The overlap pays'], ['Halo Cross: every 5 s it throws 4 halos in a +', PR('thCross', 'timer', 'spawn', { every: 5, kind: 'halo', n: 4, around: true, atYou: true }), 'Standout: covers every side']],
   bloomhalo: [['Bloom 20% wider', tS('R0', 1.2), 'Covers more'], ['Bloom burns 1.5 s', BURN(1.5, 0.4), 'Damage keeps going'], ['Seed: kills bloom a small halo where they die', PR('bhSeed', 'kill', 'spawn', { kind: 'halo', rk: 0.6, lk: 0.5, cd: 0.3 }), 'Standout: blooms spread'], ['+25% vs burning enemies', tH({ vsBurn: 0.25 }), 'Combo with its burn'], ['Sun Pulse: every 4 s a 150 px ring blooms around you', PR('bhSun', 'timer', 'ring', { every: 4, r: 150, k: 2, burn: 1.5 }), 'Standout: regular area clear']],
-  echohalo: [['Echo rings 80% size (from 60%)', tF({ echoHK: 0.8 }), 'Bigger echoes'], ['Echoes travel 30% farther', tF({ echoHL: 0.78 }), 'Reach more'], ['Double Echo: echoes echo once more', tF({ echo2: true }), 'Standout: three rings per shot'], ['Rings chill 15%', CHILL(0.15, 1), 'Control'], ['Far Echo: hits past 160 throw out a fresh full-size ring', PR('ehFar', 'far', 'spawn', { kind: 'halo', rk: 1, lk: 0.8, cd: 0.4 }), 'Standout: covers the far side']],
+  echohalo: [['Echo rings 80% size (from 60%)', tF({ echoHK: 0.8 }), 'Bigger echoes'], ['Echoes travel 30% farther', tF({ echoHL: 0.78 }), 'Reach more'], ['Double Echo: echoes echo once more', tF({ echo2: true }), 'Standout: three rings per shot'], ['Rings chill 15%', CHILL(0.15, 1), 'Control'], ['Far Echo: hits past 160 throw out a fresh full-size ring', PR('ehFar', 'far', 'spawn', { kind: 'halo', rk: 0.72, lk: 0.8, cd: 0.4 }), 'Standout: covers the far side']],
   supernova: [['Nova throws 9 sparks', tF({ novaN: 9 }), 'Fewer gaps'], ['Nova sparks reach 30% farther', tF({ novaR: 1.3 }), 'More area'], ['Midburst: the star also bursts halfway', tF({ novaMid: true }), 'Standout: two novas per star'], ['Sparks burn', tF({ ember: true }), 'Damage keeps going'], ['Starling: kills launch a small drifting star', PR('snStar', 'kill', 'spawn', { kind: 'flare', lk: 0.4, cd: 0.6 }), 'Standout: more stars in big waves']],
   twinstars: [['Stars 50% farther apart', tF({ starSep: 0.3 }), 'Cover more lanes'], ['Sparks 20% more often', tS('every', 0.83), 'More sparks'], ['Trio: every 3rd cast adds a third star', PR('tsTrio', 'nth', 'spawn', { nth: 3, kind: 'flare', atYou: true }), 'Standout: three stars'], ['Enemies hit by 2 sparks in 0.3 s take +25%', tH({ pair: 0.25 }), 'Overlap pays'], ['Constellation: reloading launches 4 stars in a +', PR('tsPlus', 'reload', 'spawn', { kind: 'flare', n: 4, around: true, atYou: true, lk: 0.6 }), 'Standout: covers every side']],
   emberstar: [['Burn 1.5 s longer', tF({ emberT: 3 }), 'More damage per spark'], ['+25% vs burning enemies', tH({ vsBurn: 0.25 }), 'Stacks with its burn'], ['Ember Trail: the star drops fire patches as it drifts', tF({ emberTrail: true }), 'Standout: a burning lane'], ['Burning enemies are slowed 15%', tH({ burnSlow: 0.15 }), 'Control'], ['Fire Ring: every 4 s a 2 s ring of fire lights around you', PR('esRing', 'timer', 'zone', { every: 4, r: 90, t: 2, dps: 0.5 }), 'Standout: you stand in safe fire']],
@@ -3522,7 +3512,7 @@ function killEnemy(e, src) {
   if (e.dead) return; e.dead = true; e.hp = 0; GS.kills++; WV.killed += 1;
   onWeaponKill(e, src);
   earn(e.sh * KILL_SH_MUL * GS.stats.golden);
-  if (e.cores) { rpEarn(e.cores); toast('+' + e.cores + (e.cores > 1 ? ' Research Points' : ' Research Point')); }
+  if (e.cores) { rpEarn(e.cores); toast('+' + e.cores + (e.cores > 1 ? ' Cores' : ' Core')); }
   if (HKW && HKW.prism) prismKillFx(e);
   FX.push({ en: 1,  type: 'ring', x: e.x, y: e.y, r: e.r, col: e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : e.kind === 'boss' ? BOSS.col : ETYPES[e.kind].col, t: 0, life: e.boss ? 0.8 : 0.32 });
   if (e.boss) { WV.boss = null; sfx('bossdown'); toastBig(e.kind === 'sov' ? 'Sovereign defeated' : 'Boss defeated', e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : BOSS.col); }
@@ -4242,11 +4232,11 @@ function updateWeapons(dt) {
     rate = speedDR(rate / d.rate) * d.rate;   // v68 (Chase): no ceiling; stacked fire-rate bonuses get diminishing returns
     w.spdMul = speedDR(rate / d.rate);   // the same DR'd multiplier drives spin / orbit speed
     w.aim = Math.atan2(tgt.y - origin.y, tgt.x - origin.x);
-    if (d.burst) { w.burstLeft = d.burst; w.burstTgt = tgt; w.bt = 0; w.cd = 1 / rate; continue; }
+    if (d.burst && d.type !== 'x_halo') { w.burstLeft = d.burst; w.burstTgt = tgt; w.bt = 0; w.cd = 1 / rate; continue; }   // v121: Halo Ring's 'burst' is its collapse damage, not a shot count
     w.cd += 1 / rate; if (w.cd < 0) w.cd = 0; fireWeapon(w, d, w.aim, tgt); w.ammo--;
     w.shotN++;
     procWeapon(w, d, 'nth', tgt.x, tgt.y, w.aim);
-    if (hasPerk('echo') && w.shotN % 4 === 0) fireWeapon(w, d, w.aim + 0.05, tgt, true);
+    if (hasPerk('echo') && w.shotN % 4 === 0) { if (d.type === 'x_halo') { const ea = w.aim; setTimeoutGame(() => { if (GS.phase !== 'over' && !w.inPrism) fireWeapon(w, d, ea, tgt, true); }, 0.8); } else fireWeapon(w, d, w.aim + 0.05, tgt, true); }
     if (w.ammo <= 0) { w.ammo = 0; w.rl = reloadOf(d); procWeapon(w, d, 'reload', P.x, P.y, w.aim || 0); if (d.type === 'x_surge') surgeDetonate(w, d); }
   }
 }
@@ -4488,7 +4478,7 @@ function playerHit(dmg, src, raw, rmpSrc) {
    cleared on wave end and run reset (resetBossFx), never written into run saves. Per-weapon state lives in a
    WeakMap (XW), not on the saved weapon object. */
 const XO = [], XO_CAP = 320;
-const XO_PER = { disc: 8, mortar: 10, stake: 10, scythe: 12, pool: 8, lance: 8, prism: 6, mirror: 12, pmine: 18, halo: 6, flare: 4, spike: 14, charge: 16, line: 10 };
+const XO_PER = { disc: 8, mortar: 10, stake: 10, scythe: 12, pool: 8, lance: 8, prism: 6, mirror: 12, pmine: 18, halo: 24, flare: 4, spike: 14, charge: 16, line: 10 };
 const XW = new WeakMap();
 const XSRC = Object.freeze({});
 let XCTX = null, XW_CUR = null;   // v72: the weapon def / weapon whose live object is being processed (tier hooks read it)
@@ -4510,6 +4500,18 @@ function xMinesLine(x0, y0, x1, y1, w) { for (const m of MINES) if (!m.pop && se
 function xMinesCircle(x, y, r) { for (const m of MINES) if (!m.pop && Math.hypot(m.x - x, m.y - y) < MINE.r + r) m.pop = true; }
 function xBlast(x, y, r, dmg, col, src) { xCircle(x, y, r, (e) => xHit(e, dmg, src)); xMinesCircle(x, y, r); if (FX.length < 480) FX.push({ type: 'blast', x, y, r, col, t: 0, life: 0.32 }); }
 const xEnd = (o, a, L) => [o.x + Math.cos(a) * L, o.y + Math.sin(a) * L];
+/* v121 (Chase): Halo Ring throws a volley of three rings side by side (78 px apart across the aim, 72% size) that fly out together.
+   Side rings never start inside or past a wall: the row slides away from a close wall, and a ring with no room is left out. */
+const HALO = { side: 78, k: 0.72, gap: 0.55 };
+function haloRoom(ox, oy, px, py, sg, max) { if (!walkable(ox, oy)) return max; for (let t = 6; t <= max; t += 6) if (!walkable(ox + px * t * sg, oy + py * t * sg)) return Math.max(0, t - 14); return max; }
+function haloVolley(w, d, a, scale, col, life, spd, ox, oy, echo, rk) {
+  const side = d.haloSide || HALO.side, R0 = d.R0 * HALO.k * (rk || 1), px = -Math.sin(a), py = Math.cos(a);
+  const rl = haloRoom(ox, oy, px, py, -1, side * 2 + 12), rr = haloRoom(ox, oy, px, py, 1, side * 2 + 12);
+  let c = 0; if (rl < side) c = Math.min(side - rl, Math.max(0, rr - side)); else if (rr < side) c = -Math.min(side - rr, Math.max(0, rl - side));
+  const used = [];
+  for (const k of [0, -1, 1]) { const off = Math.max(-rl, Math.min(rr, c + k * side)); if (used.some((u) => Math.abs(u - off) < side * 0.5)) continue; used.push(off);
+    xAdd({ k: 'halo', w, d, x: ox + px * off, y: oy + py * off, a, spd, R0, life, echo, scale, col, hit: new Map(), r: R0, full: true }); }
+}
 function xAimDist(o, a, tgt, max) { return tgt ? Math.min(max, Math.hypot(tgt.x - o.x, tgt.y - o.y)) : max; }
 
 /* ---------- firing ---------- */
@@ -4598,9 +4600,8 @@ function xFire0(w, d, a, tgt, scale, o, range, spd) {
       break;
     }
     case 'x_halo': {
-      const mk = (R0, life, echo, x, y) => xAdd({ k: 'halo', w, d, x, y, a, spd, R0, life, echo, scale, col, hit: new Map(), r: R0 });
-      mk(d.R0, range / spd, !!d.echoHalo, o.x, o.y);
-      if (d.twinHalo) setTimeoutGame(() => { if (GS.phase !== 'over') mk(d.R0, range / spd, !!d.echoHalo, P.x, P.y); }, d.haloGap || 0.32);
+      haloVolley(w, d, a, scale, col, range / spd, spd, o.x, o.y, !!d.echoHalo);   // v121: three rings side by side
+      if (d.twinHalo) setTimeoutGame(() => { if (GS.phase !== 'over') haloVolley(w, d, a, scale, col, range / spd, spd, P.x, P.y, !!d.echoHalo); }, d.haloGap || HALO.gap);   // second row behind, with a clear gap
       break;
     }
     case 'x_flare': { for (const da of d.twinStar ? [-(d.starSep || 0.2), d.starSep || 0.2] : [0]) xAdd({ k: 'flare', w, d, x: o.x, y: o.y, a: a + da, spd, life: range / spd, em: 0, rot: 0, scale, col }); break; }
@@ -4811,7 +4812,7 @@ function updateExt(dt) {
       }
       case 'halo': {
         const life = o.life; if (o.t >= life) {
-          o.dead = true; const R = o.d.bloom ? o.R0 * 1.7 : 30; xCircle(o.x, o.y, R, (e) => xHit(e, xRoll(o.d.burst, o.scale) * (o.R0 < o.d.R0 * 0.99 ? 0.6 : 1))); xMinesCircle(o.x, o.y, R); xFx({ f: 'ring', x: o.x, y: o.y, r: R, col: o.col, life: 0.3, soft: 1 }); // one thin, soft collapse ring, no blast glow
+          o.dead = true; const R = o.d.bloom ? o.R0 * 1.7 : 30; xCircle(o.x, o.y, R, (e) => xHit(e, xRoll(o.d.burst, o.scale) * (o.full || o.R0 >= o.d.R0 * 0.99 ? 1 : 0.6))); xMinesCircle(o.x, o.y, R); xFx({ f: 'ring', x: o.x, y: o.y, r: R, col: o.col, life: 0.3, soft: 1 }); // one thin, soft collapse ring, no blast glow
           if (o.echo) xAdd({ k: 'halo', w: o.w, d: o.d, x: o.x, y: o.y, a: o.a, spd: o.spd, R0: o.R0 * (o.d.echoHK || 0.6), life: life * (o.d.echoHL || 0.6), echo: !!(o.d.echo2 && !o.gen), gen: (o.gen || 0) + 1, scale: o.scale, col: o.col, hit: new Map(), r: o.R0 * 0.6 });
           break; }
         o.x += Math.cos(o.a) * o.spd * dt; o.y += Math.sin(o.a) * o.spd * dt;
@@ -7584,11 +7585,11 @@ function showMenu(kind) {
   let body;
   if (kind === 'over') {
     body = '<div class="mn-left"><div class="mt sm">Run over</div><div class="msub">You reached wave ' + GS.wave + '</div></div>' +
-      '<div class="mn-right"><div class="mstats wide">' + stat(GS.wave, 'wave') + stat(fmtN(GS.kills), 'kills') + stat(fmtN(GS.shardsEarned), 'Shards') + stat('+' + fmtN(GS.coresRun), 'Research Points') + '</div>' +
-      '<button class="go" data-m="play">Play again</button><button class="go alt set" data-m="settings">' + gear + '<span>Settings</span></button><div class="mfoot">Every run starts fresh. Research Points are kept: ' + fmtN(SAVE.rp || 0) + ' saved for the talent tree.</div></div>';
+      '<div class="mn-right"><div class="mstats wide">' + stat(GS.wave, 'wave') + stat(fmtN(GS.kills), 'kills') + stat(fmtN(GS.shardsEarned), 'Shards') + stat('+' + fmtN(GS.coresRun), 'Cores') + '</div>' +
+      '<button class="go" data-m="play">Play again</button><button class="go alt set" data-m="settings">' + gear + '<span>Settings</span></button><div class="mfoot">Every run starts fresh. Cores are kept: ' + fmtN(SAVE.rp || 0) + ' saved for the talent tree.</div></div>';
   } else {
     const rs = rsRead();
-    body = '<div class="mn-left"><div class="orb"></div><div class="mt">GLOW</div><div class="msub">Hold the station. Waves get heavier, then tougher.</div><div class="mstats">' + stat(SAVE.best, 'best wave') + stat(SAVE.runs, 'runs') + stat(fmtN(SAVE.rp || 0), 'research points') + '</div></div>' +
+    body = '<div class="mn-left"><div class="orb"></div><div class="mt">GLOW</div><div class="msub">Hold the station. Waves get heavier, then tougher.</div><div class="mstats">' + stat(SAVE.best, 'best wave') + stat(SAVE.runs, 'runs') + stat(fmtN(SAVE.rp || 0), 'cores') + '</div></div>' +
       '<div class="mn-right">' +
       (rs ? '<button class="go" data-m="continue">Continue<span class="gw">Wave ' + Math.max(1, rs.gs.wave) + '</span></button><button class="go alt" data-m="new">New Run</button>' : '<button class="go" data-m="play">Play</button>') +
       '<button class="go alt set" data-m="settings">' + gear + '<span>Settings</span></button>' +
@@ -8384,7 +8385,7 @@ function init() {
 window.Game = { get AC_() { return AC; }, get LIMITER_() { return LIMITER; }, EVT, evGeom, evBlackout, speedDR, spinMulOf, buyTower, sellTower, buyTowerTier, twActivate, twDef, twCost, twWhy, twOffer, twState, get TW_BTN() { return TW_BTN; }, TWR, get TWBUS() { return TWBUS; },
   get music() { return MUS; }, musicLevel, sfxLevel, get sfxBus() { return SFXB; },
   get GS() { return GS; }, P, M, V, SAVE, WG, get EN() { return EN; }, get BUL() { return BUL; }, get TOWERS() { return TOWERS; }, get ST() { return GS_ST; }, joy, keysDown,
-  startRun, startWave, mkEnemy, prismInsert, prismGrab, buyChestTier, openChest, chestReady, chestAmount, chestEvery, CHEST_PATHS, get LOOT() { return GS.loot; }, lootU, LK, chT, chestLock, upCost, waveClearBonus, evGeom, chestCost, invCap, invShare, invPayout, rushK, prismCost, get DRN() { return GS.drn; }, dropSpot, enemiesInWave, lootValue, launchDrone, dropNote, PRISM, rpTotal, rpBank, get FX() { return FX; }, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
+  startRun, startWave, mkEnemy, prismInsert, prismGrab, buyChestTier, openChest, chestReady, chestAmount, chestEvery, CHEST_PATHS, get LOOT() { return GS.loot; }, lootU, LK, chT, chestLock, upCost, waveClearBonus, evGeom, chestCost, invCap, invShare, invPayout, rushK, prismCost, get DRN() { return GS.drn; }, dropSpot, enemiesInWave, lootValue, launchDrone, dropNote, PRISM, rpTotal, rpBank, haloVolley, HALO, get FX() { return FX; }, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
   get CS() { return CS; }, get IGN() { return IGN; }, csSkip, csCancel, csIntro, continueRun, rsCapture, weaponDef, WEAPONS, CRAFTS, CRAFT_TIERS, DRONE, buyDroneTier, buyCraftTier, craftItem, droneDef, buyDrone, bodyHtml, endWave, get GARR() { return GARR; }, get XO() { return XO; }, hurt, audioInit, nz, get AC() { return AC; }, set AC(v) { AC = v; }, get SFXB() { return SFXB; }, set SFXB(v) { SFXB = v; }, get SAVE() { return SAVE; }, get WSFX_LAST() { return WSFX_LAST; }, wsfxPlay, weaponSfx, get WSFX_FAM() { return WSFX_FAM; }, get PORTALS() { return PORTALS; }, get WV() { return WV; }, xs, isBossWave, isSovWave, get MINES() { return MINES; }, MINE, INTERMISSION, FIRST_PREP,
   get cols() { return cols; }, get npInfo() { return { voices: MUS && MUS.info ? MUS.info() : null, track: MUS && MUS.track, failed: MUS && MUS.failed || '', state: typeof NP_STATE === 'string' ? NP_STATE : null, ac: AC ? AC.state : null, bus: MUS && MUS.bus ? MUS.bus.gain.value : null, dur: MUS && MUS.buf ? MUS.buf.duration : null, loop: MUS && MUS.src ? [MUS.src.loop, MUS.src.loopStart, MUS.src.loopEnd] : null, fallback: !!(MUS && !MUS.src && !MUS.buf && MUS.lay) }; }, musicApply, renderGame, drawStationsLive, get STA() { return STA; }, get mainCtx() { return mainCtx; }, get camX() { return camX; }, get camY() { return camY; },
   setCam(x, y) { camX = x; camY = y; }, setSpeed(k) { SPEED = k; }, tick, inputVec, get PORTALS() { return PORTALS; }, get WV() { return WV; }, get EBUL() { return EBUL; }, get TELE() { return TELE; }, get HAZ() { return HAZ; }, get SHOCK() { return SHOCK; }, MOVES, playerHit, HITLOG, deckBlocks, get DECK() { return DECK; }, flowDir,
@@ -8460,10 +8461,10 @@ function continueRun() {
     for (const w of GS.weapons || []) if (w && w.btier) { GS.shards += tb(w.btier); w.btier = 0; }
     if (GS.drone && GS.drone.btier) { GS.shards += tb(GS.drone.btier); GS.drone.btier = 0; } }
   // v88 (Chase): Rift Slash and its crafts were removed. A save holding one drops it and gets back everything spent on it (weapon, craft and tiers); the starter Blaster fills an empty loadout
-  { const gone = (w) => !w || !WEAPONS[w.id] || w.id === 'riftslash' || (w.craft && !CRAFTS[w.craft]);
+  { const gone = (w) => !w || !WEAPONS[w.id] || w.id === 'riftslash' || w.id === 'crossprism' || (w.craft && !CRAFTS[w.craft]);
     if (Array.isArray(GS.weapons) && GS.weapons.some(gone)) {
       GS.weapons = GS.weapons.filter((w) => !gone(w));
-      if (GS.spent) { const k = 'w_riftslash'; GS.shards += GS.spent[k] || 0; delete GS.spent[k]; }
+      if (GS.spent) for (const k of ['w_riftslash', 'w_crossprism']) { GS.shards += GS.spent[k] || 0; delete GS.spent[k]; }   // v121: Crossfire Prism removed too
       if (!GS.weapons.length) GS.weapons.push(mkWeapon('blaster'));
     } }
   if (typeof GS.cores !== 'number') GS.cores = 0;
@@ -8471,7 +8472,7 @@ function continueRun() {
   { const old = { interest: [50, 1.13], blast: [60, 1.15], chill: [60, 1.15] }; for (const id in old) { const n = GS.lv && GS.lv[id] || 0; let r = 0; for (let i = 0; i < n; i++) r += Math.round(old[id][0] * Math.pow(old[id][1], i)); if (r) GS.shards += r; if (GS.lv) delete GS.lv[id]; } }
   // Weapon station Burn boost removed. Refund the Shards an older save spent on Burn levels (cost 60, growth 1.15)
   { const n = GS.lv && GS.lv.burn || 0; let r = 0; for (let i = 0; i < n; i++) r += Math.round(60 * Math.pow(1.15, i)); if (r) GS.shards += r; if (GS.lv) delete GS.lv.burn; }
-  GS.res = {}; GS.rpPend = 0; if (!GS.chest) GS.chest = {}; if (GS.prism === undefined) GS.prism = null; 
+  GS.res = {}; GS.rpPend = 0; if (!GS.chest) GS.chest = {}; if (GS.prism === undefined) GS.prism = null; if (GS.prism && !WEAPONS[GS.prism.wid]) GS.prism = null; 
   // v96: the chest paths were rebuilt (Hoard / Bulwark / Arsenal -> Crates / Chase / Fortune). A save that bought old tiers gets every Shard back (the tiers cost the same, so the refund is exact) and starts the new paths from zero; old barrier, Ward and Overdrive boosts are dropped
   { const oc = GS.chest || {}, old = ['hoard', 'bulwark', 'arsenal']; let back = 0; const CC = [500, 1200, 3000, 7000, 16000];
     for (const id of old) { const n = oc[id] || 0; for (let i = 0; i < n; i++) back += CC[i]; delete oc[id]; }
