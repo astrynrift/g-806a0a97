@@ -3452,7 +3452,7 @@ function updateEnemies(dt) {
     if (!b.dead) {
       b.x += b.vx * dt; b.y += b.vy * dt; b.t += dt;
       if (b.t > 5 || b.x < WG.x0 - 40 || b.y < WG.y0 - 40 || b.x > WG.x0 + WG.W * WG.C + 40 || b.y > WG.y0 + WG.H * WG.C + 40) b.dead = true;   // enemy shots pass through walls; they end by lifetime or outside the map
-      else if (!GS.deck && Math.hypot(b.x - P.x, b.y - P.y) < b.r + P.r * 0.8) { b.dead = true; bmLog(b.src || b.kind, b.dmg); playerHit(b.dmg, null); }
+      else if (!GS.deck && Math.hypot(b.x - P.x, b.y - P.y) < b.r + P.r * 0.8) { b.dead = true; bmLog(b.src || b.kind, b.dmg); playerHit(b.dmg, null, false, b.own); }
     }
     if (b.dead) { if (EB_POOL.length < EB_CAP) EB_POOL.push(b); } else EBUL[j++] = b;
   }
@@ -3467,7 +3467,7 @@ function bossBrain(e, dt, dx, dy, dist, blind) {
   e.spin += dt * (sov ? 0.6 : 0.3);
   if (sov && k >= 3) { e.sumT -= dt; if (e.sumT <= 0 && EN.length < CROWD_CAP - 4) { e.sumT = 10; for (let i = 0; i < 4; i++) { const a = i / 4 * TAU, x = e.x + Math.cos(a) * e.r * 1.3, y = e.y + Math.sin(a) * e.r * 1.3; if (walkable(x, y)) { mkEnemy('chaser', x, y); WV.total++; } } } }
 }
-function enemyShot(x, y, a, spd, dmg, r, col, kind, owner) { if (EBUL.length >= EB_CAP) return; spd *= projMul(owner); const b = EB_POOL.pop() || {}; b.x = x; b.y = y; b.vx = Math.cos(a) * spd; b.vy = Math.sin(a) * spd; b.dmg = dmg; b.r = r; b.col = col; b.kind = kind; b.t = 0; b.a = a; b.dead = false; b.src = kind; EBUL.push(b); }
+function enemyShot(x, y, a, spd, dmg, r, col, kind, owner) { if (EBUL.length >= EB_CAP) return; spd *= projMul(owner); const b = EB_POOL.pop() || {}; b.x = x; b.y = y; b.vx = Math.cos(a) * spd; b.vy = Math.sin(a) * spd; b.dmg = dmg; b.r = r; b.col = col; b.kind = kind; b.t = 0; b.a = a; b.dead = false; b.src = kind; b.own = owner || null; EBUL.push(b); }
 function targetPoint() { return GS.deck ? [GS.deck.x, GS.deck.y] : [P.x, P.y]; }
 
 /* ---------- damage to enemies: wave armour divides damage by (1 + armour) unless the source ignores armour ---------- */
@@ -3640,7 +3640,7 @@ const MOVES = {
   slam: { name: 'Quake Slam', tele: 1.0, glow: true, slow: 0,
     start(e, m) { m.R = 280 + 15 * Math.min(e.sov, 6); const ng = 3, gw = e.sov >= 3 ? 0.8 : 0.95, g0 = Math.random() * TAU; m.gaps = []; for (let i = 0; i < ng; i++) m.gaps.push(g0 + (i / ng) * TAU); m.gw = gw;
       bmTele({ type: 'slam', x: e.x, y: e.y, r: m.R, gaps: m.gaps, gw, col: bmCol(e), life: m.tele, own: e }); sfx('tele'); },
-    act(e, m) { SHOCK.push({ x: e.x, y: e.y, r: e.r * 0.6, R: m.R, spd: 430, dmg: e.dmg * 0.35 * bmEase(GS.wave), gaps: m.gaps, gw: m.gw, col: bmCol(e), hit: false });
+    act(e, m) { SHOCK.push({ x: e.x, y: e.y, r: e.r * 0.6, R: m.R, spd: 430, dmg: e.dmg * 0.35 * bmEase(GS.wave), gaps: m.gaps, gw: m.gw, col: bmCol(e), hit: false, own: e });
       sfx('slam'); FX.push({ en: 1,  type: 'blast', x: e.x, y: e.y, r: e.r * 1.6, col: bmCol(e), t: 0, life: 0.35 }); return true; } },
   lance: { name: 'Lance Triad', tele: 0.55,
     start(e, m) { m.k = 0; m.next = 0; m.bursts = bmHalf(e) ? 4 : 3; bmTele({ type: 'aim', x: e.x, y: e.y, a: Math.atan2(P.y - e.y, P.x - e.x), len: 480, col: bmCol(e), life: m.tele, own: e, track: true }); },
@@ -3658,7 +3658,7 @@ function bmRush(e, m, dt, speed, dmgK) {
 }
 function bmShot(e, x, y, a, spd, dmgK, r, kind) {
   if (EBUL.length >= EB_CAP) return null;
-  const b = EB_POOL.pop() || {}; b.x = x; b.y = y; spd *= projMul(e); b.vx = Math.cos(a) * spd; b.vy = Math.sin(a) * spd; b.dmg = e.dmg * dmgK * bmEase(GS.wave); b.r = r; b.col = bmCol(e); b.kind = kind; b.t = 0; b.a = a; b.dead = false; b.src = BM_SRC;
+  const b = EB_POOL.pop() || {}; b.x = x; b.y = y; spd *= projMul(e); b.vx = Math.cos(a) * spd; b.vy = Math.sin(a) * spd; b.dmg = e.dmg * dmgK * bmEase(GS.wave); b.r = r; b.col = bmCol(e); b.kind = kind; b.t = 0; b.a = a; b.dead = false; b.src = BM_SRC; b.own = e;
   EBUL.push(b); return b;
 }
 function bmHaz(e, x, y, r, life, dpsK) { let n = 0; for (const h of HAZ) if (h.own === e) n++; if (n >= 2) return; HAZ.push({ x, y, r, t: 0, life, dps: e.dmg * dpsK * bmEase(GS.wave), col: bmCol(e), own: e, tick: 0 }); }
@@ -3699,12 +3699,12 @@ function updateBossFx(dt) {
     if (t.track && t.own && !t.own.dead) { t.x = t.own.x; t.y = t.own.y; if (t.life - t.t > 0.15) t.a = Math.atan2(P.y - t.y, P.x - t.x); }
     if (t.t >= t.life || (t.own && t.own.dead)) { TELE[i] = TELE[TELE.length - 1]; TELE.pop(); TELE_POOL.push(t); } }
   for (let i = HAZ.length - 1; i >= 0; i--) { const h = HAZ[i]; h.t += dt; h.tick -= dt;
-    if (h.tick <= 0 && Math.hypot(P.x - h.x, P.y - h.y) < h.r + P.r * 0.5) { h.tick = 0.25; bmLog('pool', h.dps * 0.25); playerHit(h.dps * 0.25, null); }
+    if (h.tick <= 0 && Math.hypot(P.x - h.x, P.y - h.y) < h.r + P.r * 0.5) { h.tick = 0.25; bmLog('pool', h.dps * 0.25); playerHit(h.dps * 0.25, null, false, h.own); }
     if (h.t >= h.life) { HAZ[i] = HAZ[HAZ.length - 1]; HAZ.pop(); } }
   for (let i = SHOCK.length - 1; i >= 0; i--) { const s = SHOCK[i]; const r0 = s.r; s.r += s.spd * dt;
     if (!s.hit) { const d = Math.hypot(P.x - s.x, P.y - s.y);
       if (d + P.r > r0 - 6 && d - P.r < s.r + 6) { const a = Math.atan2(P.y - s.y, P.x - s.x); let inGap = false; for (const g of s.gaps) { const dd = ((a - g) % TAU + TAU * 1.5) % TAU - Math.PI; if (Math.abs(dd) < s.gw / 2 - P.r / Math.max(60, d)) inGap = true; }
-        if (!inGap) { s.hit = true; bmLog('slam', s.dmg); playerHit(s.dmg, null); } } }
+        if (!inGap) { s.hit = true; bmLog('slam', s.dmg); playerHit(s.dmg, null, false, s.own); } } }
     if (s.r >= s.R) { SHOCK[i] = SHOCK[SHOCK.length - 1]; SHOCK.pop(); } }
 }
 function bmLog(k, d) { if (GS.deck || GS.vanishT > 0) return; HITLOG[k] = (HITLOG[k] || 0) + d; }
@@ -4440,10 +4440,11 @@ function updateTrail(dt) {
 }
 
 /* ---------- you get hit ---------- */
-function playerHit(dmg, src, raw) {
+function playerHit(dmg, src, raw, rmpSrc) {
   if (GS.deck || GS.over || GS.vanishT > 0 || GS.csGrace > 0) return;
   if (!raw) dmg *= evDmgMul() * (1 - GS.stats.def);
   if (!raw && GS.stats.thorns > 0 && src && !src.dead) { hurt(src, dmg * GS.stats.thorns, {}); if (upPerk('thorns')) applySlow(src, 0.3, 1); FX.push({ type: 'ring', x: P.x, y: P.y, r: P.r + 6, col: '#ffffff', t: 0, life: 0.18 }); }
+  if (!raw) dmg *= 1 + rampOf(rmpSrc || src);   // Chase 2026-12-15: enemy damage rises 1% for each 1% of the in-wave Ramp shown on the HUD (waveRamp for normal enemies, rampOf for bosses/Sovereigns); storm (raw) is not enemy damage
   GS.shieldT = 5;
   GS.dmgTaken = (GS.dmgTaken || 0) + dmg;   // test meter
   if (GS.shield > 0) { const a = Math.min(GS.shield, dmg); GS.shield -= a; dmg -= a; if (GS.shield <= 0 && upPerk('shield')) { SH.query(P.x, P.y, 130, (e) => { if (!e.dead) applySlow(e, 0.4, 1.5); }); FX.push({ type: 'pulse', x: P.x, y: P.y, r: 130, col: '#bfe8ff', t: 0, life: 0.45 }); } }
