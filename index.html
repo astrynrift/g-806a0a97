@@ -1869,6 +1869,8 @@ const ETYPES = {
   sower:    { name: 'Mine Sower', col: '#9c8cff', hp: 150, spd: 50, dmg: 6, sh: 6, r: 17, from: 60, w: 1.2, slot: 3, late: true },
   stalker:  { name: 'Veil Stalker', col: '#f2f5ff', hp: 120, spd: 105, dmg: 12, sh: 6, r: 13, from: 75, w: 1.2, slot: 2, late: true },
   titan:    { name: 'Cradle Titan', col: '#ff2e63', hp: 900, spd: 38, dmg: 20, sh: 25, r: 34, from: 100, w: 0.5, slot: 8, late: true },
+  /* v110 Juggernaut (Chase 2026-12-15): biggest regular enemy, slowest, tankiest. Not picked by weight (from 1e9): startWave adds JUGG.count(w) of them from wave 115 and removes 3 smaller enemies for each. */
+  jugg:     { name: 'Juggernaut', col: '#3fc4ff', hp: 6000, spd: 34, dmg: 22, sh: 40, r: 40, from: 1e9, w: 0, slot: 3, late: true },
   pod:      { name: 'Titan Pod', col: '#ff2e63', hp: 120, spd: 0, dmg: 7, sh: 2, r: 10, from: 1e9, w: 0, late: true },        // spawned by a Cradle Titan only
   shardcore:{ name: 'Shard Core', col: '#ff2e63', hp: 360, spd: 55, dmg: 10, sh: 6, r: 16, from: 1e9, w: 0, late: true },   // 3 split off a dead Titan (40% HP each)
 };
@@ -1881,7 +1883,7 @@ const CROWD_CAP = 200;
    toward a cap. Each group has its own cap on the multiplier. The Charger dash and Sovereign dash bursts are not scaled. */
 const ESPD = { start: 4, tau: 46.77804747387688, p: 1.3,   // stretched from 18 (Chase 2026-12-09) so the pacer, the regular Dodger, reaches T at wave 60; same caps
   cap: { normal: 3.565, fast: 2.425, heavy: 2.235, boss: 1.76 },   // 5% gentler than 3.7 / 2.5 / 2.3 / 1.8 (extra above 1 x 0.95)
-  group: { chaser: 'normal', splitter: 'normal', charger: 'normal', dodger: 'fast', swarm: 'fast', bruiser: 'heavy', mender: 'heavy', spitter: 'heavy', warden: 'heavy', sower: 'heavy', titan: 'heavy', pod: 'heavy', shardcore: 'heavy', stalker: 'fast', boss: 'boss', sov: 'boss' } };
+  group: { chaser: 'normal', splitter: 'normal', charger: 'normal', dodger: 'fast', swarm: 'fast', bruiser: 'heavy', mender: 'heavy', spitter: 'heavy', warden: 'heavy', sower: 'heavy', titan: 'heavy', jugg: 'heavy', pod: 'heavy', shardcore: 'heavy', stalker: 'fast', boss: 'boss', sov: 'boss' } };
 
 /* ---------- 20 open-space personal weapons + 3 crafts each (Chase 2026-12-12) ----------
    Rules: no homing / lock-on / seeking, no knockback, nothing bounces off walls. Every type starts with 'x_' and is run by 14b-weapons-ext.js.
@@ -3209,6 +3211,7 @@ function startWave(w) {
   while (slots < n) { const k = pickType(ws); list.push({ kind: k }); slots += k === 'swarm' ? 5 : (ETYPES[k].slot || 1); }
   // mini bosses mixed into every wave (miniBossCount): 1 before wave 20, 2 at wave 20, +1 more every 20 waves, no cap.
   // Each is a bigger version of a type this wave already has (types vary when possible), spread evenly through the wave with a little jitter.
+  juggAddToWave(list, w);   // v110: Juggernauts from wave 115, 3 smaller enemies out for each
   const regular = [...new Set(list.filter((q) => q.kind !== 'swarm' && !ETYPES[q.kind].late).map((q) => q.kind))];   // late types never become mini bosses if (!regular.length) regular.push('chaser');
   const nMini = miniBossCount(w), base = list.length;
   const spots = []; for (let i = 0; i < nMini; i++) spots.push(Math.min(base, Math.max(0, Math.round(base * ((i + 0.5) / nMini + (Math.random() - 0.5) * 0.5 / nMini)))));
@@ -3428,7 +3431,8 @@ function updateEnemies(dt) {
       const cx = P.x - e.x, cy = P.y - e.y, cd = Math.hypot(cx, cy), touch = e.r * 0.85 + P.r;
       if (cd < touch) {
         const push = (touch - cd) / (cd || 1); { const qx = e.x - cx * push * 0.6, qy = e.y - cy * push * 0.6; if (walkable(qx, qy) && !deckBlocks(qx, qy, e.r)) { e.x = qx; e.y = qy; } } // never shove an enemy into a wall
-        if (e.hitCd <= 0) { e.hitCd = e.boss ? 1 : 0.8; if (e.boss || e.mini) bmLog('contact', e.dmg); playerHit(e.dmg, e); if (e.st === 'dash') { e.st = 'walk'; e.cd = 2.2; } }
+        if (e.hitCd <= 0 && e.kind === 'jugg') { if (GS.csGrace <= 0 && !GS.over) juggTouch(e); else e.hitCd = 0.8; }
+        else if (e.hitCd <= 0) { e.hitCd = e.boss ? 1 : 0.8; if (e.boss || e.mini) bmLog('contact', e.dmg); playerHit(e.dmg, e); if (e.st === 'dash') { e.st = 'walk'; e.cd = 2.2; } }
       }
     }
     } catch (err) { guardLog('enemy ' + e.kind, err); e.dead = true; WV.killed++; }   // one bad enemy must not stop the frame loop
@@ -3764,7 +3768,25 @@ function deckSlide(e, mx, my, step, ok) {
    Cradle Titan: 3 orbiting pods (real enemies, 120 HP) fire slow straight shots; each broken pod makes the core take +1/6 more damage (+50% with all 3 gone).
                  On death it splits into 3 Shard Cores (40% of its HP). WV.total is bumped for every pod and core so waves always end.
    MINES and SIGILS are transient (cleared in resetBossFx, never written into run saves). */
-const LATE_KINDS = { warden: 1, sower: 1, stalker: 1, titan: 1, shardcore: 1, pod: 1 };
+const LATE_KINDS = { warden: 1, sower: 1, stalker: 1, titan: 1, shardcore: 1, pod: 1, jugg: 1 };
+/* v110 Juggernaut: 2 at wave 115, +1 about every 4.4 waves, 10 per wave from wave 150 on. Each one replaces 3 smaller enemies in its wave.
+   Every contact hit it lands adds a stack: +25% contact damage and +20% attack speed per stack (stacks last its whole life, no decay).
+   Attack speed is capped at 4x (0.2 s between contact hits) for sanity; damage has no cap. The ring around it lights one of 8 segments per stack. */
+const JUGG = { from: 115, full: 150, n0: 2, n1: 10, swap: 3, dmgPer: 0.25, spdPer: 0.2, cd: 0.8, cdMin: 0.2,
+  count(w) { return w < this.from ? 0 : w >= this.full ? this.n1 : Math.round(this.n0 + (this.n1 - this.n0) * (w - this.from) / (this.full - this.from)); },
+  swapOrder: ['chaser', 'dodger', 'charger', 'spitter', 'mender', 'splitter'] };
+function juggAddToWave(list, w) {
+  const n = JUGG.count(w); if (!n) return 0;
+  let need = n * JUGG.swap, removed = 0;
+  for (const k of JUGG.swapOrder) for (let i = list.length - 1; i >= 0 && need > 0; i--) if (list[i].kind === k && !list[i].mini) { list.splice(i, 1); need--; removed++; }
+  const base = list.length;
+  for (let i = n - 1; i >= 0; i--) list.splice(Math.min(list.length, Math.round(base * (i + 0.5) / n)), 0, { kind: 'jugg' });
+  return removed;
+}
+function juggTouch(e) {   // called when its contact hit lands
+  const k = e.stk || 0; playerHit(e.dmg * (1 + JUGG.dmgPer * k), e);
+  e.stk = k + 1; e.hitCd = Math.max(JUGG.cdMin, JUGG.cd / (1 + JUGG.spdPer * e.stk));
+}
 const MINES = [], SIGILS = [];
 const MINE = { every: 2.5, arm: 1, life: 14, perOwner: 12, cap: 60, r: 8, trig: 46, blast: 72, fuse: 0.3, dmgK: 2.5 };
 const WARDEN = { arc: Math.PI / 3, block: 0.85, turn: Math.PI / 2, bashWave: 60, bashTele: 0.6, bashR: 95, bashCone: 1.6, bashK: 1.6 };
@@ -3778,6 +3800,7 @@ function lateInit(e, o) {
   if (e.kind === 'warden') { e.face = a0; e.cd = rnd(1.5, 3); }
   else if (e.kind === 'sower') { e.mineT = rnd(0.8, 2); }
   else if (e.kind === 'stalker') { e.cd = rnd(2.5, 4); e.st = 'walk'; }
+  else if (e.kind === 'jugg') { e.stk = 0; const q = resolveCollisions(e.x, e.y, e.r * 0.7); if (walkable(q[0], q[1])) { e.x = q[0]; e.y = q[1]; } }
   else if (e.kind === 'titan') {
     { const q = resolveCollisions(e.x, e.y, e.r * 0.7); if (walkable(q[0], q[1])) { e.x = q[0]; e.y = q[1]; } }   // big body: settle into open floor
     e.pods = [];
@@ -3916,6 +3939,12 @@ function drawLateOver(ctx, e) {   // per-enemy extras, drawn right after the bod
     const bx = X - Math.cos(e.face) * e.r * 0.45 * s, by = Y - Math.sin(e.face) * e.r * 0.45 * s; ctx.fillStyle = '#ffe2cc'; ctx.beginPath(); ctx.arc(bx, by, 3.6 * s, 0, TAU); ctx.fill();   // weak rear core
   } else if (e.kind === 'stalker' && e.st === 'exposed') {
     ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.5 * d; ctx.setLineDash([3 * d, 4 * d]); ctx.beginPath(); ctx.arc(X, Y, (e.r + 8) * s, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  } else if (e.kind === 'jugg' && e.stk > 0) {   // ramp ring: 8 segments, one lit per stack (all lit from 8 on)
+    const R = e.r * 1.32 * s, N = 8, g = 0.2, lit = Math.min(N, e.stk); ctx.lineCap = 'round';
+    const seg = (i0, i1) => { ctx.beginPath(); for (let i = i0; i < i1; i++) { const a0 = -Math.PI / 2 + i * TAU / N + g / 2; ctx.moveTo(X + Math.cos(a0) * R, Y + Math.sin(a0) * R); ctx.arc(X, Y, R, a0, a0 + TAU / N - g); } ctx.stroke(); };
+    if (lit < N) { ctx.strokeStyle = 'rgba(63,196,255,0.3)'; ctx.lineWidth = 1.8 * d; seg(lit, N); }
+    ctx.strokeStyle = 'rgba(63,196,255,0.35)'; ctx.lineWidth = 7 * d; seg(0, lit);
+    ctx.strokeStyle = 'rgb(159,226,255)'; ctx.lineWidth = 3 * d; seg(0, lit);
   } else if (e.kind === 'titan' && e.pods) {
     ctx.strokeStyle = 'rgba(255,46,99,0.28)'; ctx.lineWidth = 1.5 * d; ctx.setLineDash([2 * d, 6 * d]);
     for (const p of e.pods) if (!p.dead) { ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(sx(p.x), sy(p.y)); ctx.stroke(); }
@@ -5475,6 +5504,10 @@ const SHAPES = {
   sower: { sil: [0, 1, 2].flatMap((i) => [pol(2.6, -99 + 120 * i), pol(2.6, -81 + 120 * i), pol(0.95, -30 + 120 * i)]), k: 2.6, ir: 1.1, rot: false, det: [{ c: 0.36, core: 0.8 }] },
   stalker: { sil: crescentPts(), k: 2.0, ir: 0.75, rot: true },   // simple: one clean crescent outline, no inner detail (like Chaser/Dodger)
   titan: { sil: reg(10, 3.2, -90), k: 3.2, ir: 2.6, rot: false, det: [{ s: reg(10, 2.3, -90), w: 0.28 }, { s: reg(5, 1.3, -90), w: 0.42 }, { c: 0.52, core: 0.85 }] },
+  /* v110 Juggernaut: tank hull that faces the player, two tread lines, inner plate, front ram bar, core (mockup B, Chase picked 2026-12-15) */
+  jugg: { sil: center([[2.5, -1.3], [2.5, 1.3], [1.7, 2.3], [-2.3, 2.3], [-2.7, 1.6], [-2.7, -1.6], [-2.3, -2.3], [1.7, -2.3]]), k: 2.9, ir: 1.8, rot: true, det: [
+    { s: [[-2.0, 1.45], [1.35, 1.45]], w: 0.3 }, { s: [[-2.0, -1.45], [1.35, -1.45]], w: 0.3 },
+    { s: [[1.0, -0.85], [1.0, 0.85], [-1.5, 0.85], [-1.5, -0.85]], w: 0.32 }, { f: [[1.85, -1.0], [2.15, -1.0], [2.15, 1.0], [1.85, 1.0]], core: 0.6 }, { c: 0.42, core: 0.75 }] },
   pod: { sil: reg(6, 2, 0), k: 2, ir: 1.5, rot: false, det: [{ c: 0.45, core: 0.7 }] },
   shardcore: { sil: reg(5, 2, -90), k: 2, ir: 1.4, rot: false, det: [{ c: 0.5, core: 0.85 }] },
   boss: { sil: buildSpiky(reg(6, 3.1, -60), { 0: { r: 5, w: 0.56 }, 1: { r: 5, w: 0.56 }, 2: { r: 5, w: 0.56 }, 3: { r: 5, w: 0.56 }, 4: { r: 5, w: 0.56 }, 5: { r: 5, w: 0.56 } }), k: 3.4, ir: 1.35, rot: false,
