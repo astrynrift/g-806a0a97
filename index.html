@@ -95,7 +95,7 @@ body:has(#pop.on) #tr{opacity:0;pointer-events:none}
 
 #toast{position:absolute;left:50%;bottom:calc(var(--fs)*2);transform:translate(-50%,16px);padding:calc(var(--fs)*.6) calc(var(--fs)*1.2);border-radius:calc(var(--fs)*1.4);background:rgba(14,18,30,.9);border:1px solid rgba(255,255,255,.18);font-size:var(--fs);font-weight:600;opacity:0;pointer-events:none;transition:opacity .25s,transform .3s;box-shadow:0 8px 30px rgba(0,0,0,.5);white-space:nowrap}
 #toast.show{opacity:1;transform:translate(-50%,0)}
-#hint{position:absolute;left:50%;bottom:calc(var(--fs)*1.6);transform:translateX(-50%);max-width:min(640px,90vw);text-align:center;font-size:calc(var(--fs)*.85);color:var(--mute);line-height:1.5;pointer-events:none;transition:opacity .8s;text-shadow:0 1px 8px #000}
+#hint{position:absolute;left:50%;bottom:calc(var(--fs)*1.8);transform:translateX(-50%);max-width:min(640px,90vw);text-align:center;font-size:calc(var(--fs)*1.05);font-weight:650;color:#f4f7ff;line-height:1.45;pointer-events:none;transition:opacity .8s;text-shadow:0 1px 8px #000;padding:calc(var(--fs)*.55) calc(var(--fs)*1.15);border-radius:calc(var(--fs)*1.3);background:rgba(8,12,22,.82);border:1px solid rgba(255,255,255,.28);box-shadow:0 8px 28px rgba(0,0,0,.45)}
 #hint.gone{opacity:0}
 body:has(#pop.on) #hint{opacity:0}
 kbd{display:inline-block;min-width:1.6em;padding:1px 6px;margin:0 2px;border-radius:6px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07);font:600 .85em Inter,system-ui,sans-serif;color:var(--text)}
@@ -306,7 +306,7 @@ body:has(#menu.on) #settings:not(.on){transform:translate(-50%,-48%)}
   <div id="evFlash"></div>
   <div id="big"></div>
   <div id="evBan"><b></b><i></i></div>
-  <div id="hint"><span class="hk">Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrows.</span><span class="ht2">Drag with your left thumb to move.</span> Your weapons fire on their own. Walk up to a station and tap Open to shop.</div>
+  <div id="hint" class="gone"><span class="hk">Move with WASD.</span><span class="ht2">Drag to move.</span> Weapons fire on their own. Tap Open at a station to shop.</div>
   <div id="joy" class="hidden"><div id="knob"></div></div>
   <div id="flash"></div>
   <div id="menu" class="overlay on"></div>
@@ -2060,7 +2060,7 @@ function computeStats() {
   s.rateMul = (1 + up('rate')) * buffMul('rate');
   s.crit = Math.min(1, up('crit')); s.critMul = 2 + up('critd');
   s.pierce = Math.round(up('pierce'));
-  s.burnMul = 1 + up('burn'); s.blastMul = 1; s.chillMul = 1; s.chillT = 1;   // v94: Blast Radius and Chill upgrades removed
+  s.burnMul = 1; s.blastMul = 1; s.chillMul = 1; s.chillT = 1;   // weapon station Burn boost removed; v94: Blast Radius and Chill upgrades removed
   s.maxHp = (PLAYER_BASE.hp + up('hp')) * buffMul('maxHp');
   s.def = Math.min(0.9, up('def')); s.regen = PLAYER_BASE.regen + up('regen');
   s.shieldMax = s.maxHp * up('shield'); s.thorns = up('thorns');
@@ -2663,7 +2663,7 @@ function prismGrab() {
 function updatePrism(dt) {
   const J = GS.prism; if (!J) return;
   if (!GS.weapons.some((x) => x.id === J.wid)) { GS.prism = null; return; }
-  if (!J.ready && GS.t >= J.end) { J.ready = true; J.popT = GS.t; sfx('pzpop'); const st = prismStation(); if (st && FX.length < 400) FX.push({ type: 'pulse', x: st.x, y: st.y, r: 70, col: '#b48cff', t: 0, life: 0.45 }); toast('The Prism is done: walk into the light to grab your weapon'); }
+  if (!J.ready && GS.t >= J.end) { J.ready = true; J.popT = GS.t; sfx('pzpop'); const st = prismStation(); if (st && FX.length < 400) FX.push({ type: 'pulse', x: st.x, y: st.y, r: 70, col: '#b48cff', t: 0, life: 0.45 }); }
   if (J.ready && !GS.deck) { const st = prismStation(); if (!st) { prismGrab(); return; } const g = prismGrabSpot(st); if (GS.t - J.popT > 0.35 && Math.hypot(P.x - g.x, P.y - g.y) < P.r + PRISM.grabR) prismGrab(); }
 }
 /* live drawing: working beam + progress arc, the popped-out weapon light, chest looks (T3 / T5). */
@@ -2940,7 +2940,7 @@ function updateLoot(dt) {
     if (o.k !== 'drop') { o.dead = true; dead = true; continue; }
     lootFix(o);
     if (o.sealed && o.sw === undefined) o.sw = LK.sealWin;   // a crate from an older save gets the full window
-    if (o.sealed && o.sw > 0 && (o.sw -= dt) <= 0) { o.sealed = false; o.v += o.sv; o.sv = 0; o.sw = 0; lstat('sealExpired'); if (FX.length < 400) FX.push({ type: 'ring', x: o.x, y: o.y, r: o.r + 6, col: '#9fb4c8', t: 0, life: 0.3 }); toast('Crate seal ran out \u00b7 it still pays its normal worth'); }   // v103: the crate stays, only the sealed bonus ends
+    if (o.sealed && o.sw > 0 && (o.sw -= dt) <= 0) { o.sealed = false; o.v += o.sv; o.sv = 0; o.sw = 0; lstat('sealExpired'); if (FX.length < 400) FX.push({ type: 'ring', x: o.x, y: o.y, r: o.r + 6, col: '#9fb4c8', t: 0, life: 0.3 }); }   // v103: the crate stays, only the sealed bonus ends
     if (o.sealed && o.drop <= 0) SH.query(o.x, o.y, o.r + 50, (e) => { if (!o.sealed || e.dead) return; if (Math.hypot(e.x - o.x, e.y - o.y) < e.r + o.r) { o.sealed = false; o.v += o.sv; o.sv = 0; o.sw = 0; lstat('sealBroken'); if (FX.length < 400) FX.push({ type: 'ring', x: o.x, y: o.y, r: o.r + 6, col: '#ff8a8a', t: 0, life: 0.3 }); } });
     if (canGrab && o.drop <= 0 && Math.hypot(P.x - o.x, P.y - o.y) < P.r + o.r + 2) { o.dead = true; dead = true; lootCollect(o); }
   }
@@ -6947,7 +6947,7 @@ function closeStation(why) { const st = GS.active; if (!st) return; if (why === 
 const paused = () => !!(GS.active && SAVE.pauseShop) || UI.menuOn || setEl.classList.contains('on') ;   // v75 (Chase): Settings open pauses everything
 
 /* ---------- buying ---------- */
-function buyUp(id) { const c = upCost(id); if (!canPay(c)) return false; payUp(c); GS.lv[id] = L(id) + 1; refreshStats(); if (id === 'mag') for (const w of GS.weapons) w.ammo = Math.min(magOf(weaponDef(w)), w.ammo); return true; }
+function buyUp(id) { if (id === 'burn') return false; const c = upCost(id); if (!canPay(c)) return false; payUp(c); GS.lv[id] = L(id) + 1; refreshStats(); if (id === 'mag') for (const w of GS.weapons) w.ammo = Math.min(magOf(weaponDef(w)), w.ammo); return true; }
 function buyRes(id) {
   const it = RES_BY_ID[id], lvl = resLv(id); if (it.once && lvl) return false; if (!resUnlocked(it)) return false;
   if (it.cap !== undefined && levelTotal(it, lvl) >= it.cap - 1e-9) return false;
@@ -7156,7 +7156,7 @@ function bodyHtml(st) {
   const k = st.key, S = GS.stats;
   if (k === 'weapons') {
     let h = head('Upgrades', 'every bench weapon and craft');
-    for (const id of ['dmg', 'rate', 'crit', 'critd', 'pierce', 'burn', 'range']) h += upRow(id);   // v94: Blast Radius and Chill out, Range in
+    for (const id of ['dmg', 'rate', 'crit', 'critd', 'pierce', 'range']) h += upRow(id);   // v94: Blast Radius and Chill out, Range in. Burn boost removed from the weapon station
     h += head('Equipped', GS.weapons.length + ' / ' + S.slots + ' slots');
     for (const w of GS.weapons) {
       const d = weaponDef(w), tg = w.target;
@@ -7368,7 +7368,7 @@ function showMenu(kind) {
       '<div class="mn-right">' +
       (rs ? '<button class="go" data-m="continue">Continue<span class="gw">Wave ' + Math.max(1, rs.gs.wave) + '</span></button><button class="go alt" data-m="new">New Run</button>' : '<button class="go" data-m="play">Play</button>') +
       '<button class="go alt set" data-m="settings">' + gear + '<span>Settings</span></button>' +
-      '<div class="mfoot">Move with your left thumb · weapons fire on their own · walk up to a station and tap Open</div></div>';
+      '</div>';
   }
   menuEl.innerHTML = '<canvas id="menuBg"></canvas><div class="mcard mn">' + body + '</div>';
   menuBgStart();
@@ -8069,7 +8069,7 @@ function startRun() {
   csCancel(); newRun(); LPOP = []; EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; PORTALS = []; PORTAL_RECENT = []; WV.queue = []; WV.full = null; WV.boss = null; WV.total = 0; WV.killed = 0;
   P.x = M.spawn.x; P.y = M.spawn.y; const q = resolveCollisions(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; camX = P.x; camY = P.y;
   for (const st of GS_ST) { st.blocked = boxDist(st, P.x, P.y) <= 6; }
-  SAVE.runs++; persist(); UI.menuOn = false; menuEl.classList.remove('on'); $('#hint').classList.remove('gone'); clearTimeout(hintTO); hintTO = setTimeout(hideHint, 12000);
+  const firstRun = !SAVE.runs; SAVE.runs++; persist(); UI.menuOn = false; menuEl.classList.remove('on'); clearTimeout(hintTO); if (firstRun) { $('#hint').classList.remove('gone'); hintTO = setTimeout(hideHint, 12000); } else $('#hint').classList.add('gone');
   WG.tx = -1; refreshStats(); GS.hp = GS.stats.maxHp;
   rsCapture();   // snapshot for the prep before wave 1
   csIntro();     // v47: run-start drop-in cutscene (New Run only)
@@ -8245,6 +8245,8 @@ function continueRun() {
   if (typeof GS.cores !== 'number') GS.cores = 0;
   // v94: Research, Interest, Blast Radius and Chill are gone. Refund the Shards an older save spent on those upgrades; Research levels are dropped
   { const old = { interest: [50, 1.13], blast: [60, 1.15], chill: [60, 1.15] }; for (const id in old) { const n = GS.lv && GS.lv[id] || 0; let r = 0; for (let i = 0; i < n; i++) r += Math.round(old[id][0] * Math.pow(old[id][1], i)); if (r) GS.shards += r; if (GS.lv) delete GS.lv[id]; } }
+  // Weapon station Burn boost removed. Refund the Shards an older save spent on Burn levels (cost 60, growth 1.15)
+  { const n = GS.lv && GS.lv.burn || 0; let r = 0; for (let i = 0; i < n; i++) r += Math.round(60 * Math.pow(1.15, i)); if (r) GS.shards += r; if (GS.lv) delete GS.lv.burn; }
   GS.res = {}; GS.rpPend = 0; if (!GS.chest) GS.chest = {}; if (GS.prism === undefined) GS.prism = null; 
   // v96: the chest paths were rebuilt (Hoard / Bulwark / Arsenal -> Crates / Chase / Fortune). A save that bought old tiers gets every Shard back (the tiers cost the same, so the refund is exact) and starts the new paths from zero; old barrier, Ward and Overdrive boosts are dropped
   { const oc = GS.chest || {}, old = ['hoard', 'bulwark', 'arsenal']; let back = 0; const CC = [500, 1200, 3000, 7000, 16000];
