@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0a0c12">
@@ -2717,7 +2717,7 @@ function rpEarn(n) { GS.coresRun += n; GS.cores += n; GS.rpPend = (GS.rpPend || 
 function rpBank() { if (!GS || !GS.rpPend) return; SAVE.rp = (SAVE.rp || 0) + GS.rpPend; GS.rpPend = 0; persist(); }
 
 /* ---------- v96 (Chase 2026-12-15): Treasury chest paths, rebuilt. Every path is ONLY about gaining Shards, and none pays for kills.
-   CRATES  (explore)      money crates drop on the map, marked by light beams
+   CRATES  (explore)      money crates drop on the map (v97: crate light beams removed)
    CHASE   (catch loot)   orbs and golden runners that move; you cut them off
    FORTUNE (choose when)  the chest fills while it waits; no randomness anywhere
    Every payout is a multiple of the wave-clear bonus (U) at the moment the chest opens, so it keeps its worth late in a run.
@@ -2734,9 +2734,9 @@ const LK = {   // tuning table (units: U = waveClearBonus(wave) when the chest o
 const lx = (n) => String(+n.toFixed(3)) + '\u00d7';
 const CHEST_PATHS = [
   { id: 'crates', name: 'Crates', col: '#ffc94a', icon: 'chest', role: 'Explore', tiers: [
-    ['Supply Drop', 'Opening the chest drops a money crate somewhere on the map, marked with a light beam. It pays ' + lx(LK.crate) + ' the wave-clear bonus'],
+    ['Supply Drop', 'Opening the chest drops a money crate somewhere on the map. It pays ' + lx(LK.crate) + ' the wave-clear bonus'],
     ['Shard Trail', 'A trail of ' + LK.trailN + ' small Shards leads from the chest toward the crate, ' + lx(LK.trailN * LK.trailEach) + ' the wave-clear bonus in all, so following it pays on the way'],
-    ['Gold Stash', 'A second crate lands, a gold crate worth ' + lx(LK.gold) + '. Both crates have beams'],
+    ['Gold Stash', 'A second crate lands, a gold crate worth ' + lx(LK.gold) + '.'],
     ['Echo Crate', 'Grabbing a crate makes the next drop worth 50% more, and a marker shows where its first crate will land'],
     ['Vault Drop', 'The first crate becomes a vault worth ' + lx(LK.vault) + '. Walking into it throws out 3 crates, worth ' + lx(LK.thrownEach) + ' each, across the map'] ] },
   { id: 'chase', name: 'Chase', col: '#5eead4', icon: 'bolt', role: 'Catch loot', tiers: [
@@ -2913,12 +2913,27 @@ function updateLoot(dt) {
 }
 /* ---------- drawing: plain fills and strokes only, nothing blurred ---------- */
 const LCOL = { crate: '#ffc94a', gold: '#ffe27a', vault: '#ffb23d', orb: '#5eead4', run: '#ffe27a', shard: '#ffd36e' };
+/* v97 (Chase): chest loot must stand out in big crowded late waves, with no light beam. Every loot item gets a dark backing plate
+   (it cuts a clean hole in enemy bodies, glows and bullets) and a bright rim that gently pulses, drawn right on the item itself. */
+function lootMark(ctx, o, t, s, a) {
+  const X = sx(o.x), Y = sy(o.y) - (o.drop > 0 ? (o.drop / 0.55) ** 2 * 90 * s : 0), pu = 0.5 + 0.5 * Math.sin(t * 4.5 + (o.ph || o.x * 0.013));
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (o.k === 'shard') {
+    const w = 8 * s;
+    ctx.globalAlpha = a * 0.82; ctx.fillStyle = '#04060c'; ctx.beginPath(); ctx.moveTo(X, Y - w * 1.35); ctx.lineTo(X + w, Y); ctx.lineTo(X, Y + w * 1.35); ctx.lineTo(X - w, Y); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = a * (0.7 + 0.3 * pu); ctx.strokeStyle = '#fff3b0'; ctx.lineWidth = 1.5 * V.dpr; ctx.stroke(); return;
+  }
+  const R = (o.k === 'vault' ? o.r * 1.45 : o.k === 'orb' ? o.r * 1.35 : o.r * 1.5) * s;
+  ctx.globalAlpha = a * 0.72; ctx.fillStyle = '#04060c'; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.fill();
+  ctx.globalAlpha = a * (0.65 + 0.35 * pu); ctx.strokeStyle = o.k === 'orb' ? '#c8fff4' : '#fff1a8'; ctx.lineWidth = (o.k === 'vault' ? 2.6 : 2.1) * V.dpr;
+  ctx.beginPath(); ctx.arc(X, Y, R + (1.5 + pu * 1.5) * s, 0, TAU); ctx.stroke();
+}
 function lootSprite(ctx, o, t, s, a) {
   const X = sx(o.x), Y = sy(o.y) - (o.drop > 0 ? (o.drop / 0.55) ** 2 * 90 * s : 0), col = LCOL[o.k], r = o.r * s;
   ctx.globalAlpha = a; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (o.k === 'shard') {
     const k = (o.life - o.t) < 6 ? 0.5 + 0.5 * Math.sin(t * 14) : 1, w = 5 * s * (0.85 + 0.15 * Math.sin(t * 4 + o.ph));
-    ctx.globalAlpha = a * (0.55 + 0.45 * k); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(X, Y - w * 1.3); ctx.lineTo(X + w, Y); ctx.lineTo(X, Y + w * 1.3); ctx.lineTo(X - w, Y); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = a * (0.8 + 0.2 * k); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(X, Y - w * 1.3); ctx.lineTo(X + w, Y); ctx.lineTo(X, Y + w * 1.3); ctx.lineTo(X - w, Y); ctx.closePath(); ctx.fill();
     ctx.globalAlpha = a * 0.9; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(X, Y, w * 0.28, 0, TAU); ctx.fill(); return;
   }
   if (o.k === 'orb') {
@@ -2932,8 +2947,8 @@ function lootSprite(ctx, o, t, s, a) {
   if (o.k === 'run') {   // a golden crate on two quick legs
     const sw = Math.sin(t * 16 + o.ph) * h * 0.5; ctx.strokeStyle = col; ctx.lineWidth = 2.2 * V.dpr; ctx.beginPath(); ctx.moveTo(X - h * 0.4, Y + h * 0.7); ctx.lineTo(X - h * 0.4 + sw, Y + h * 1.45); ctx.moveTo(X + h * 0.4, Y + h * 0.7); ctx.lineTo(X + h * 0.4 - sw, Y + h * 1.45); ctx.stroke();
   }
-  ctx.fillStyle = col; ctx.globalAlpha = a * (gold ? 0.5 : 0.32); rr(ctx, X - h, Y - h * 0.85, h * 2, h * 1.7, h * 0.3); ctx.fill();
-  ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = (big ? 2.8 : 2.2) * V.dpr; rr(ctx, X - h, Y - h * 0.85, h * 2, h * 1.7, h * 0.3); ctx.stroke();
+  ctx.fillStyle = gold ? '#ffd24a' : col; ctx.globalAlpha = a * (gold ? 0.85 : 0.8); rr(ctx, X - h, Y - h * 0.85, h * 2, h * 1.7, h * 0.3); ctx.fill();
+  ctx.globalAlpha = a; ctx.strokeStyle = '#fff6d0'; ctx.lineWidth = (big ? 3 : 2.4) * V.dpr; rr(ctx, X - h, Y - h * 0.85, h * 2, h * 1.7, h * 0.3); ctx.stroke();
   ctx.lineWidth = 1.5 * V.dpr; ctx.beginPath(); ctx.moveTo(X - h, Y - h * 0.15); ctx.lineTo(X + h, Y - h * 0.15); ctx.moveTo(X, Y - h * 0.85); ctx.lineTo(X, Y - h * 0.15); ctx.stroke();
   if (big) { ctx.lineWidth = 1.5 * V.dpr; rr(ctx, X - h * 1.25, Y - h * 1.1, h * 2.5, h * 2.2, h * 0.4); ctx.globalAlpha = a * 0.6; ctx.stroke(); }
   ctx.globalAlpha = a; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(X, Y - h * 0.15, h * 0.17, 0, TAU); ctx.fill();
@@ -2941,36 +2956,34 @@ function lootSprite(ctx, o, t, s, a) {
 function drawLoot(ctx, t) {
   const L = GS.loot; if (!L.length && !LPOP.length && !GS.echoSpot) return;
   const s = V.s, masked = evMasked(); ctx.save();
-  if (GS.echoSpot && chT('crates') >= 4 && onScreen(GS.echoSpot.x, GS.echoSpot.y, 60 * s)) {   // Echo Crate: where the next drop's first crate will land
-    const X = sx(GS.echoSpot.x), Y = sy(GS.echoSpot.y), k = 0.6 + 0.4 * Math.sin(t * 4); ctx.globalAlpha = (masked ? evFade(GS.echoSpot.x, GS.echoSpot.y) : 1) * k * 0.9; ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 1.8 * V.dpr; ctx.setLineDash([5 * V.dpr, 5 * V.dpr]); ctx.beginPath(); ctx.arc(X, Y, 18 * s, t * 0.8, t * 0.8 + TAU); ctx.stroke(); ctx.setLineDash([]);
-  }
+  drawEchoMarker(ctx, t);
   for (const o of L) {
     if (!onScreen(o.x, o.y, 90 * s)) continue;
     const a = masked ? evFade(o.x, o.y) : 1; if (a <= 0.01) continue;
-    if (o.beam && !masked) lootBeam(ctx, o, t, s, 1);
-    lootSprite(ctx, o, t, s, a);
+    lootMark(ctx, o, t, s, a); lootSprite(ctx, o, t, s, a);
   }
   ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '800 ' + Math.round(13 * s) + 'px system-ui,sans-serif';
   for (const p of LPOP) { ctx.globalAlpha = 1 - p.t * p.t; ctx.fillText(p.s, sx(p.x), sy(p.y) - 24 * s - p.t * 30 * s); }
   ctx.restore(); ctx.globalAlpha = 1;
 }
-function lootBeam(ctx, o, t, s, k) {
-  const X = sx(o.x), Y = sy(o.y), H = (o.k === 'vault' ? 190 : 150) * s, col = LCOL[o.k], w = (o.k === 'vault' ? 6 : 4) * V.dpr;
-  ctx.globalAlpha = 0.26 * k * (0.8 + 0.2 * Math.sin(t * 3 + o.x)); ctx.fillStyle = col; ctx.fillRect(X - w, Y - H, w * 2, H);
-  ctx.globalAlpha = 0.85 * k; ctx.fillStyle = '#ffffff'; ctx.fillRect(X - 0.8 * V.dpr, Y - H, 1.6 * V.dpr, H);
-}
-/* above the darkness: beams stay visible in a Blackout, loot outside the light shows as a dim dot, and off-screen loot gets an edge arrow (the 4 nearest) */
+/* v97 (Chase): crate light beams removed. Above the darkness: in a Blackout crates (and the vault) are drawn again as their full sprite so they stay findable, loot outside the light shows as a dim dot, and off-screen loot gets an edge arrow (the 4 nearest) */
 const _arr = [];
+function drawEchoMarker(ctx, t) {
+  const s = V.s, masked = evMasked();
+  if (GS.echoSpot && chT('crates') >= 4 && onScreen(GS.echoSpot.x, GS.echoSpot.y, 60 * s)) {   // Echo Crate: where the next drop's first crate will land
+    const X = sx(GS.echoSpot.x), Y = sy(GS.echoSpot.y), k = 0.6 + 0.4 * Math.sin(t * 4); ctx.globalAlpha = 0.7; ctx.strokeStyle = '#04060c'; ctx.lineWidth = 6 * V.dpr; ctx.beginPath(); ctx.arc(X, Y, 20 * s, 0, TAU); ctx.stroke();   /* v97: dark backing ring so the marker reads in a crowd */
+    ctx.globalAlpha = Math.max((masked ? evFade(GS.echoSpot.x, GS.echoSpot.y) : 1), 0.85) * (0.7 + 0.3 * k); ctx.strokeStyle = '#fff1a8'; ctx.lineWidth = 2.6 * V.dpr; ctx.setLineDash([6 * V.dpr, 5 * V.dpr]); ctx.beginPath(); ctx.arc(X, Y, 20 * s, t * 0.8, t * 0.8 + TAU); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 0.9; ctx.fillStyle = '#fff1a8'; ctx.beginPath(); ctx.arc(X, Y, 3 * s, 0, TAU); ctx.fill();
+  }
+}
 function drawLootTop(ctx, t) {
+  if (GS.echoSpot) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); drawEchoMarker(ctx, t); ctx.restore(); }   // v97: marker drawn above the player and effects so it is not hidden
   const L = GS.loot; if (!L.length) return;
   const s = V.s, masked = evMasked(), d = V.dpr; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   _arr.length = 0;
   for (const o of L) {
-    if (o.k === 'shard') continue;
     const on = onScreen(o.x, o.y, 20 * s);
-    if (on) {
-      if (masked) { if (o.beam) lootBeam(ctx, o, t, s, 0.7); else { ctx.globalAlpha = 0.6; ctx.fillStyle = LCOL[o.k]; ctx.beginPath(); ctx.arc(sx(o.x), sy(o.y), 4 * s, 0, TAU); ctx.fill(); } }
-    } else _arr.push(o);
+    if (!on) { if (o.k !== 'shard') _arr.push(o); continue; }
+    if (masked) { lootMark(ctx, o, t, s, 1); lootSprite(ctx, o, t, s, 1); }   // v97: in a Blackout every loot item is redrawn in full above the dark (was a beam for crates, a tiny dim dot for other loot)
   }
   if (_arr.length) {
     _arr.sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y));
@@ -2978,8 +2991,10 @@ function drawLootTop(ctx, t) {
       const o = _arr[i], px = V.W / 2 - (GS.camOff || 0) * d, py = V.H / 2, dx = sx(o.x) - px, dy = sy(o.y) - py, a = Math.atan2(dy, dx), m = 26 * d;
       const kx = dx ? (dx > 0 ? (V.W - m - px) / dx : (m - px) / dx) : 1e9, ky = dy ? (dy > 0 ? (V.H - m - py) / dy : (m - py) / dy) : 1e9, kk = Math.min(kx, ky);
       const X = px + dx * kk, Y = py + dy * kk, u = 9 * d;
-      ctx.globalAlpha = 0.9; ctx.fillStyle = LCOL[o.k]; ctx.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), X, Y);
-      ctx.beginPath(); ctx.moveTo(u, 0); ctx.lineTo(-u * 0.7, -u * 0.75); ctx.lineTo(-u * 0.35, 0); ctx.lineTo(-u * 0.7, u * 0.75); ctx.closePath(); ctx.fill();
+      ctx.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), X, Y);
+      ctx.beginPath(); ctx.moveTo(u * 1.25, 0); ctx.lineTo(-u * 0.85, -u * 0.95); ctx.lineTo(-u * 0.42, 0); ctx.lineTo(-u * 0.85, u * 0.95); ctx.closePath();
+      ctx.globalAlpha = 0.85; ctx.fillStyle = '#04060c'; ctx.strokeStyle = '#04060c'; ctx.lineWidth = 5 * d; ctx.lineJoin = 'round'; ctx.stroke(); ctx.fill();   // v97: bigger arrow on a dark backing, outlined
+      ctx.globalAlpha = 1; ctx.fillStyle = LCOL[o.k]; ctx.fill(); ctx.strokeStyle = '#fff6d0'; ctx.lineWidth = 1.2 * d; ctx.stroke();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
   }
