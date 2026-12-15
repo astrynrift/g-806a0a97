@@ -3577,12 +3577,14 @@ function onWeaponKill(e, src) {
   }
   if (e.shatter && e.freezeT > 0) { e.shatter = false; const dm = Math.max(10, e.baseHp * 0.3); FX.push({ type: 'blast', x: e.x, y: e.y, r: 55, col: '#bfefff', t: 0, life: 0.3 }); SH.query(e.x, e.y, 55, (o) => { if (o !== e) hurt(o, dm, {}); }); }
 }
+let CLUSTER_GRP = 0;
 function explode(b, x, y) {
   const r = b.blast * GS.stats.blastMul;
   if (b.cluster) {
+    const CG = ++CLUSTER_GRP;   // v93: one group per rocket, so its blasts share one outline
     for (let i = 0; i < b.cluster; i++) {
-      const a = i / b.cluster * TAU + Math.random(), px = x + Math.cos(a) * r * 0.6, py = y + Math.sin(a) * r * 0.6; areaHit(px, py, r * 0.7, b.dmg, b); FX.push({ type: 'blast', x: px, y: py, r: r * 0.7, col: b.col, t: 0, life: 0.3 });
-      if (b.cluster2) for (const s of [-1, 1]) { const qx = px + Math.cos(a + s * 1.2) * r * 0.45, qy = py + Math.sin(a + s * 1.2) * r * 0.45; areaHit(qx, qy, r * 0.4, b.dmg * 0.5, b); FX.push({ type: 'blast', x: qx, y: qy, r: r * 0.4, col: b.col, t: 0, life: 0.26 }); }
+      const a = i / b.cluster * TAU + Math.random(), px = x + Math.cos(a) * r * 0.6, py = y + Math.sin(a) * r * 0.6; areaHit(px, py, r * 0.7, b.dmg, b); FX.push({ type: 'blast', x: px, y: py, r: r * 0.7, col: b.col, t: 0, life: 0.24, cl: 1, grp: CG });   // v93: cluster blasts are drawn as one clean merged outline (see drawClusterFx)
+      if (b.cluster2) for (const s of [-1, 1]) { const qx = px + Math.cos(a + s * 1.2) * r * 0.45, qy = py + Math.sin(a + s * 1.2) * r * 0.45; areaHit(qx, qy, r * 0.4, b.dmg * 0.5, b); FX.push({ type: 'blast', x: qx, y: qy, r: r * 0.4, col: b.col, t: 0, life: 0.2, cl: 2, grp: CG }); }
     }
   }
   else { areaHit(x, y, r, b.dmg, b); FX.push({ type: 'blast', x, y, r, col: b.col, t: 0, life: 0.32 }); }
@@ -5281,6 +5283,7 @@ function drawShots(ctx, part) {   // part: undefined = all, 'pl' = player shots 
 }
 function drawFx(ctx, part) {
   for (const f of FX) {
+    if (f.cl) continue;   // v93: cluster blasts are drawn together below
     if (part === 'en' ? !f.en : part === 'pl' ? f.en : false) continue;
     const k = f.t / f.life, X = sx(f.x || 0), Y = sy(f.y || 0);
     if (f.type === 'ring') { ctx.globalAlpha = (1 - k) * 0.9; ctx.strokeStyle = f.col; ctx.lineWidth = 2.2 * V.dpr * (1 - k * 0.5); ctx.beginPath(); ctx.arc(X, Y, (f.r + 18 * k) * V.s, 0, TAU); ctx.stroke(); }
@@ -5289,6 +5292,60 @@ function drawFx(ctx, part) {
     else if (f.type === 'cone') { ctx.globalAlpha = (1 - k) * 0.28; ctx.fillStyle = f.col; ctx.beginPath(); ctx.moveTo(X, Y); ctx.arc(X, Y, f.r * V.s, f.a - f.cone / 2, f.a + f.cone / 2); ctx.closePath(); ctx.fill(); ctx.globalAlpha = (1 - k) * 0.5; ctx.strokeStyle = f.col; ctx.lineWidth = 1.5 * V.dpr; ctx.stroke(); }
     else if (f.type === 'zap') { ctx.globalAlpha = 1 - k; ctx.strokeStyle = f.col; ctx.lineWidth = 2 * V.dpr; ctx.lineJoin = 'round'; ctx.beginPath(); for (let i = 0; i < f.pts.length; i++) { const p = f.pts[i]; if (!i) { ctx.moveTo(sx(p[0]), sy(p[1])); continue; } const q = f.pts[i - 1], mx = (p[0] + q[0]) / 2 + (f.j || (f.j = Math.random() - 0.5)) * 14, my = (p[1] + q[1]) / 2 - f.j * 14; ctx.lineTo(sx(mx), sy(my)); ctx.lineTo(sx(p[0]), sy(p[1])); } ctx.stroke(); }
     else if (f.type === 'spark') { ctx.globalAlpha = 1 - k; ctx.fillStyle = f.col; ctx.beginPath(); ctx.arc(X, Y, 4 * V.s * (1 - k), 0, TAU); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+  if (part !== 'en') drawClusterFx(ctx);
+}
+/* v93 (Chase: Cluster path has a bit too many circles, looks messy): each cluster rocket used to draw one ring + fill per blast
+   (3 rings at base, 4 at T3, 5 + 10 mini rings at T5), all overlapping. Now the blasts of one rocket share ONE merged outline
+   that hugs the outside of all of them (sampled as a union of circles on a half-res mask, its edge traced as a soft band),
+   plus one soft fill. Same orange, same expand-and-fade timing. Plain fills and one blit, no shadowBlur. */
+const CLU = { cv: null, ctx: null, mc: null, md: null };
+function cluMask(w, h) {
+  if (!CLU.cv) { CLU.cv = document.createElement('canvas'); CLU.ctx = CLU.cv.getContext('2d', { willReadFrequently: true }); }
+  if (CLU.cv.width < w || CLU.cv.height < h) { CLU.cv.width = Math.max(w, CLU.cv.width); CLU.cv.height = Math.max(h, CLU.cv.height); }
+  return CLU;
+}
+function drawClusterFx(ctx) {
+  let groups = null;
+  for (const f of FX) if (f.cl) { (groups || (groups = new Map())); let g = groups.get(f.grp); if (!g) groups.set(f.grp, g = []); g.push(f); }
+  if (!groups) return;
+  for (const g of groups.values()) {
+    const mains = g.filter((f) => f.cl === 1); if (!mains.length) continue;
+    const k = Math.min(1, mains[0].t / mains[0].life), ex = 0.55 + 0.45 * Math.sqrt(k);   // same growth curve as the old blast rings
+    // bounding box in screen px
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const f of g) { const R = f.r * ex * V.s + 8 * V.dpr, X = sx(f.x), Y = sy(f.y); x0 = Math.min(x0, X - R); y0 = Math.min(y0, Y - R); x1 = Math.max(x1, X + R); y1 = Math.max(y1, Y + R); }
+    x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(V.W, Math.ceil(x1)); y1 = Math.min(V.H, Math.ceil(y1));
+    const W = x1 - x0, H = y1 - y0; if (W < 2 || H < 2) continue;
+    const q = 0.5, mw = Math.ceil(W * q), mh = Math.ceil(H * q);
+    const C = cluMask(mw, mh), m = C.ctx;
+    m.setTransform(1, 0, 0, 1, 0, 0); m.globalCompositeOperation = 'source-over'; m.clearRect(0, 0, mw, mh);
+    m.fillStyle = '#fff';
+    // union of the main blasts; the outline is the outer edge of that union (mini blasts sit inside it)
+    for (const f of mains) { m.beginPath(); m.arc((sx(f.x) - x0) * q, (sy(f.y) - y0) * q, f.r * ex * V.s * q, 0, TAU); m.fill(); }
+    const img = m.getImageData(0, 0, mw, mh), d = img.data, out = m.createImageData(mw, mh), o = out.data;
+    const lw = Math.max(1.2, 3 * V.dpr * (1 - k * 0.6) * q * 1.0), fade = 1 - k;
+    const col = hex2rgb(mains[0].col);
+    // soft union of the T5 mini blasts, for a faint inner fill only
+    let mini = null;
+    if (g.length > mains.length) { mini = new Uint8Array(mw * mh); }
+    const A = (x, y) => (x < 0 || y < 0 || x >= mw || y >= mh) ? 0 : d[(y * mw + x) * 4 + 3];
+    for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
+      const i = y * mw + x, a = d[i * 4 + 3];
+      // edge strength: difference between the mask and its neighbours, gives a band ~lw wide
+      let mn = a, mx = a;
+      for (let oy = -2; oy <= 2; oy++) for (let ox = -2; ox <= 2; ox++) { if (ox * ox + oy * oy > 4.5) continue; const v = A(x + ox, y + oy); if (v < mn) mn = v; if (v > mx) mx = v; }
+      const edge = (mx - mn) / 255;
+      const al = Math.min(1, a / 255 * 0.14 + edge * 0.85) * fade;
+      o[i * 4] = col[0]; o[i * 4 + 1] = col[1]; o[i * 4 + 2] = col[2]; o[i * 4 + 3] = Math.round(al * 255);
+    }
+    m.putImageData(out, 0, 0);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true;
+    // mini blasts (T5): soft filled puffs, no rings
+    for (const f of g) if (f.cl === 2) { const kk = Math.min(1, f.t / f.life), rr = f.r * (0.55 + 0.45 * Math.sqrt(kk)) * V.s; ctx.globalAlpha = (1 - kk) * 0.22; ctx.fillStyle = f.col; ctx.beginPath(); ctx.arc(sx(f.x), sy(f.y), rr, 0, TAU); ctx.fill(); }
+    ctx.globalAlpha = 1; ctx.drawImage(C.cv, 0, 0, mw, mh, x0, y0, mw / q, mh / q);
+    ctx.restore();
   }
   ctx.globalAlpha = 1;
 }
@@ -5697,16 +5754,17 @@ function drawStationsLive(ctx, t) {
     ctx.save(); ctx.setTransform(s, 0, 0, s, sx(st.x), sy(st.y)); ctx.rotate(st.r || 0);
     if (notReady) { ctx.fillStyle = 'rgba(12,15,24,0.55)'; if (round) circ(ctx, 0, 0, Math.min(W, H) / 2 - 1); else rr(ctx, -W / 2 + 1, -H / 2 + 1, W - 2, H - 2, Math.min(W, H) * 0.16); ctx.fill(); }
     ctx.restore();
-    // v69 (Chase): bring back the v43 proximity outline. As you walk closer a crisp outer outline (with a fainter second line)
-    // fades in and closes in around the station; it breathes gently while the station is open, and fades out as you walk away.
+    // v93 (Chase): the proximity outline now fits the station. It used to be a loose chamfered box 16+ units outside the
+    // station (and a bigger square for the Treasury). Now, as you walk closer, a line in the station's OWN shape (same rounded
+    // rectangle / circle and corner radius as its drawn edge) closes in from a little outside and finishes exactly on the
+    // station's edge, fully closed all the way round, with no offset box and no gaps. It fades out as you walk away.
     const isA = GS.active === st, nk = isA ? 1 : clamp(1 - ((st.d || 0) - 6) / 150, 0, 1);
     if (nk > 0.02) {
       ctx.save(); ctx.setTransform(s, 0, 0, s, sx(st.x), sy(st.y)); ctx.rotate(st.r || 0);
-      const k = nk * nk, P = 16 + (1 - k) * 8 + (isA ? 1.2 * Math.sin((t || 0) * 5) : 0);
-      const ww = st.key === 'treasury' ? Math.max(W, H) * 1.3 : W, hh = st.key === 'treasury' ? Math.max(W, H) * 1.17 : H;
-      ctx.globalAlpha = k * (isA ? 1 : 0.85); ctx.lineWidth = 1.6; ctx.strokeStyle = STA_COL;
-      if (round) { const r = Math.min(W, H) / 2 + P + 2; circ(ctx, 0, 0, r); ctx.stroke(); ctx.globalAlpha *= 0.4; circ(ctx, 0, 0, r + 4); ctx.stroke(); }
-      else { chamf(ctx, -ww / 2 - P, -hh / 2 - P, ww + P * 2, hh + P * 2, 12); ctx.stroke(); ctx.globalAlpha *= 0.4; chamf(ctx, -ww / 2 - P - 4, -hh / 2 - P - 4, ww + P * 2 + 8, hh + P * 2 + 8, 14); ctx.stroke(); }
+      const k = nk * nk, P = (1 - k) * 14;
+      ctx.globalAlpha = k * (isA ? 1 : 0.85); ctx.lineWidth = 1.8; ctx.strokeStyle = STA_COL; ctx.lineJoin = 'round';
+      if (round) { circ(ctx, 0, 0, Math.min(W, H) / 2 - 2 + P); ctx.stroke(); }
+      else { const cr = Math.min(W, H) * 0.16; rr(ctx, -W / 2 + 2 - P, -H / 2 + 2 - P, W - 4 + P * 2, H - 4 + P * 2, cr + P); ctx.stroke(); }
       ctx.restore();
     }
   }
