@@ -2731,18 +2731,18 @@ function rpBank() { if (!GS || !GS.rpPend) return; SAVE.rp = (SAVE.rp || 0) + GS
 const CHEST_COSTS = [500, 1200, 3000, 7000, 16000];
 const LK = {
   crate: 1.7, goldX: 2, seal: 0.3, near: 130, clear: 170, wait: 25, heavyX: 1.5, vaultX: 4,                    // Drone Drop: crate = crate*U at the opening; vault = vaultX crates
-  dIn: 2.4, dHold: 0.7, dOut: 2.2,                                           // drone flight times (s)
+  dLift: 1.0, dSpd: 90, dMin: 3.6, dMax: 10, dHover: 0.7, dLower: 1.0, dRel: 0.45, dBack: 0.85, dLand: 0.9,   // v100 drone flight: lift off the chest, slow eased flight out (world units/s), hover, lower, home
   inv1: 0.08, inv2: 0.13, bigW: 3, big: 0.12, inv4: 0.04, stepAdd: 0.025, stepMax: 4, caps: [8, 12, 16, 24, 24], pay5: 0.25,   // Investor
   win: 10, quick: 0.75, fast: 0.9, clean: 0.9, rStep: 0.15, rMax: 5, clQ: 0.3, r5: 0.25, perfect: 2.2, perfectAt: 3,          // Rush, in U per minute of wave
 };
 const pc = (x) => Math.round(x * 1000) / 10 + '%';
 const CHEST_PATHS = [
   { id: 'drone', name: 'Drone Drop', col: '#ffc94a', icon: 'drone', role: 'Collect', costs: CHEST_COSTS, tiers: [
-    ['Supply Drop', 'Each time you open the chest, a drone flies in, drops a money crate in the middle of the map and flies back out. Walk into the crate to collect it. It never expires, and a new crate stacks onto one still waiting'],
+    ['Supply Drop', 'Each time you open the chest, a cargo drone lifts off from the chest, flies slowly out to the middle of the map, lowers a money crate and flies home. Walk into the crate to collect it. It never expires, and a new crate stacks onto one still waiting'],
     ['Gold Crate', 'The drone brings a gold crate worth double'],
-    ['Careful Drop', 'The drone hovers over the middle until you are close and no enemy is near, then lowers the crate sealed. Grab it before any enemy touches it and it pays +' + pc(LK.seal)],
+    ['Careful Drop', 'Open the chest while enemies are still in the wave and the crate comes sealed: the drone waits over the middle until you are close and no enemy is near, then lowers it. Grab it before any enemy touches it and it pays +' + pc(LK.seal) + '. Opened after the enemies are gone, or in the break, the crate comes unsealed at its normal worth'],
     ['Heavy Haul', 'The drone brings a bigger gold crate, worth 50% more'],
-    ['Vault Delivery', 'The drone drops a vault worth ' + LK.vaultX + ' times a Supply Drop crate, plus the +' + pc(LK.seal) + ' sealed bonus'] ] },
+    ['Vault Delivery', 'The drone drops a vault worth ' + LK.vaultX + ' times a Supply Drop crate. Sent while enemies are still in the wave, it comes sealed for the +' + pc(LK.seal) + ' bonus too'] ] },
   { id: 'invest', name: 'Investor', col: '#7ee08a', icon: 'income', role: 'Spend', costs: CHEST_COSTS, tiers: [
     ['Invest', pc(LK.inv1) + ' of the Shards you spend on upgrades, weapons and crafts is saved into the chest, up to a cap that grows with the wave. Selling something takes its share back out'],
     ['Better Return', 'The chest saves ' + pc(LK.inv2) + ' of what you spend instead of ' + pc(LK.inv1) + ', and holds ' + pc(LK.caps[1] / LK.caps[0] - 1) + ' more'],
@@ -2814,45 +2814,103 @@ function openChest() {
   if (GS.lootCarry >= 1) { const c = Math.round(GS.lootCarry); GS.lootCarry = 0; earn(c); toast('+' + fmtN(c) + ' Shards from old chest loot'); }
   GS.ipot = 0; GS.rpot = 0; GS.invK = {};
   GS.chestAt = GS.t + CHEST.every;
-  if (chT('drone')) guard('drop', () => launchDrone(chT('drone'), lootU()));
+  DROP_NOTE = ''; if (chT('drone')) guard('drop', () => launchDrone(chT('drone'), lootU(), enemiesInWave()));
   refreshStats(); sfx('chest');
   return n;
 }
 /* ---------- Drone Drop ---------- */
 let LPOP = [];   // floating "+N" numbers (not saved)
 function lstat(k) { const q = GS.lstat || (GS.lstat = {}); q[k] = (q[k] || 0) + 1; }
-function dropSpot() { const g = evGeom(), c = nearestWalkable(g.cx, g.cy); return { x: cellX(c), y: cellY(c), R: g.maxD + 260 }; }   // the middle of the map (also the middle of the Storm's safe circle)
+/* v100 (Chase): the crate lands in the middle area but never against the Upper Deck: the spot is the open floor closest to the middle of the map
+   (also the middle of the Storm's safe circle) that keeps DROP_GAP world units of clear floor between the biggest crate's outer ring and the deck,
+   stays clear of every station, and has walkable floor all round it. Worked out once per map and cached. */
+const DROP_RING = 40, DROP_GAP = 90;   // the vault outer pulsing ring reaches ~40 from its centre; then 90 of open floor to the deck
+let DROP_SPOT = null;
+function dropSpot() {
+  const g = evGeom(); if (DROP_SPOT && DROP_SPOT.n === WG.cells.length) return DROP_SPOT;
+  const deck = (typeof M !== 'undefined' && M.shapes || []).find((q) => q.kind === 'prop' && q.prop === 'wk_platform' && !q.hid);
+  const floorOk = (x, y) => { for (let i = 0; i < 12; i++) { const q = i * TAU / 12; for (const r of [DROP_RING * 0.5, DROP_RING + 8]) if (!WG.ok[cellOf(x + Math.cos(q) * r, y + Math.sin(q) * r)]) return false; } return WG.ok[cellOf(x, y)]; };
+  let best = null, bd = 1e18;
+  for (const i of WG.cells) {
+    const x = cellX(i), y = cellY(i), d = (x - g.cx) ** 2 + (y - g.cy) ** 2; if (d >= bd) continue;
+    if (deck && boxDist(deck, x, y) < DROP_RING + DROP_GAP) continue;
+    if (GS_ST.some((st) => boxDist(st, x, y) < DROP_RING + 50)) continue;
+    if (!floorOk(x, y)) continue;
+    best = i; bd = d;
+  }
+  if (best == null) best = nearestWalkable(g.cx, g.cy);
+  return (DROP_SPOT = { n: WG.cells.length, x: cellX(best), y: cellY(best), R: g.maxD + 260 });
+}
 const KIND_R = { crate: 13, gold: 15, heavy: 18, vault: 21 }, KIND_N = { crate: 0, gold: 1, heavy: 2, vault: 3 };
-function launchDrone(D, U) {
+/* v100 (Chase): the sealed +30% only counts when the drone is sent while the wave still has enemies (still arriving or still alive).
+   Opened after the enemies are gone, or in the break, the crate still comes and pays its normal amount, just unsealed. */
+let DROP_NOTE = '';
+function enemiesInWave() { if (GS.phase !== 'wave') return false; if (WV.queue.length) return true; for (let i = 0; i < EN.length; i++) if (!EN[i].dead) return true; return false; }
+function dropNote() { return DROP_NOTE; }
+function lootValue(o) { return (o.v || 0) + (o.sv || 0) * (o.sealed && chT('drone') >= 3 ? 1 + LK.seal : 1); }
+/* v100: the cargo drone lifts off the Treasury chest, flies slowly out to the middle on a smooth curve, hovers, lowers the crate on two cables,
+   then flies home on a mirrored curve and settles back onto the chest. One object, a few numbers per frame. */
+function drnHome(s) { const st = chestSt(); if (st) return { x: st.x, y: st.y }; return { x: s.x - 400, y: s.y }; }
+function drnCurve(x0, y0, x1, y1, side) {   // a cubic bezier that leaves and arrives gently, bowed slightly to one side
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, b = L * 0.16 * side;
+  return [x0, y0, x0 + dx * 0.34 - uy * b, y0 + dy * 0.34 + ux * b, x1 - dx * 0.34 - uy * b, y1 - dy * 0.34 + ux * b, x1, y1, L];
+}
+function bez(c, k, o) { const m = 1 - k; o.x = m * m * m * c[0] + 3 * m * m * k * c[2] + 3 * m * k * k * c[4] + k * k * k * c[6]; o.y = m * m * m * c[1] + 3 * m * m * k * c[3] + 3 * m * k * k * c[5] + k * k * k * c[7]; return o; }
+const ease5 = (k) => { const a = 0.28, g = (u) => { const X = u / a; return a * (X * X * X - X * X * X * X / 2); };   // smooth speed-up, a calm steady cruise, smooth slow-down (no jolt at either end, peak speed only 1.4x the average)
+  return (k < a ? g(k) : k < 1 - a ? a / 2 + (k - a) : 1 - a - g(1 - k)) / (1 - a); };
+function launchDrone(D, U, live) {
   if (GS.drn && !GS.drn.done) dropCrate(GS.drn);   // never lose a crate still on its way
   const kind = D >= 5 ? 'vault' : D >= 4 ? 'heavy' : D >= 2 ? 'gold' : 'crate';
   const v = D >= 5 ? LK.vaultX * LK.crate * U : LK.crate * U * (D >= 2 ? LK.goldX : 1) * (D >= 4 ? LK.heavyX : 1);
-  const s = dropSpot(), a = Math.random() * TAU;
-  GS.drn = { t: 0, a, x: s.x + Math.cos(a) * s.R, y: s.y + Math.sin(a) * s.R, cx: s.x, cy: s.y, R: s.R, v, kind, sealed: D >= 3, done: false };
+  const s = dropSpot(), h = drnHome(s), side = Math.random() < 0.5 ? -1 : 1, sealed = D >= 3 && !!live;
+  const c = drnCurve(h.x, h.y, s.x, s.y, side), T = clamp(c[8] / LK.dSpd, LK.dMin, LK.dMax);
+  GS.drn = { v2: 1, ph: 'lift', pt: 0, t: 0, x: h.x, y: h.y, hx: h.x, hy: h.y, cx: s.x, cy: s.y, side, T, v, kind, sealed, done: false,
+    ang: Math.atan2(c[3] - h.y, c[2] - h.x), bank: 0, alt: 0, hang: 0, spin: 0, w: 0, al: 0 };
+  if (D >= 3) DROP_NOTE = sealed ? ' \u00b7 crate sealed: grab it before an enemy does for +' + pc(LK.seal) : ' \u00b7 no enemies left in the wave, so this crate comes unsealed';
 }
 function dropCrate(d) {
   d.done = true; const ex = GS.loot.find((o) => o.k === 'drop');
-  if (ex) { ex.v += d.v; if (KIND_N[d.kind] > KIND_N[ex.kind]) ex.kind = d.kind; ex.r = KIND_R[ex.kind]; ex.sealed = d.sealed; ex.drop = 0.5; }
-  else GS.loot.push({ k: 'drop', kind: d.kind, x: d.cx, y: d.cy, v: d.v, r: KIND_R[d.kind], sealed: d.sealed, t: 0, drop: 0.5, ph: Math.random() * TAU });
+  if (ex) { lootFix(ex); if (d.sealed) { ex.sv += d.v; ex.sealed = true; } else ex.v += d.v; if (KIND_N[d.kind] > KIND_N[ex.kind]) ex.kind = d.kind; ex.r = KIND_R[ex.kind]; ex.drop = 0.18; }
+  else GS.loot.push({ k: 'drop', kind: d.kind, x: d.cx, y: d.cy, v: d.sealed ? 0 : d.v, sv: d.sealed ? d.v : 0, r: KIND_R[d.kind], sealed: d.sealed, t: 0, drop: 0.18, ph: Math.random() * TAU });
+  if (FX.length < 400) FX.push({ type: 'ring', x: d.cx, y: d.cy, r: KIND_R[d.kind] + 4, col: d.sealed ? '#bfe8ff' : LCOL[d.kind], t: 0, life: 0.45 });
   sfx('ldrop');
 }
+function lootFix(o) { if (o.sv === undefined) { o.sv = o.sealed ? o.v : 0; if (o.sealed) o.v = 0; } }   // crates saved before v100 kept one value
 function dropClear(d) { let ok = true; SH.query(d.cx, d.cy, LK.clear + 40, (e) => { if (ok && !e.dead && Math.hypot(e.x - d.cx, e.y - d.cy) < LK.clear + e.r) ok = false; }); return ok; }
 const ease = (k) => k * k * (3 - 2 * k);
+const DRN_P = { x: 0, y: 0 };
+const angWrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 function updateDrn(dt) {
-  const d = GS.drn; if (!d) return; d.t += dt;
-  const T1 = LK.dIn, T2 = T1 + LK.dHold, T3 = T2 + LK.dOut, ux = Math.cos(d.a), uy = Math.sin(d.a);
-  if (d.t < T1) { const k = 1 - ease(Math.min(1, d.t / T1)) ; d.x = d.cx + ux * d.R * k * k; d.y = d.cy + uy * d.R * k * k; }   // comes in fast, slows over the middle
-  else if (d.t < T2) {
-    d.x = d.cx; d.y = d.cy;
-    if (d.sealed && !d.done && (Math.hypot(P.x - d.cx, P.y - d.cy) > LK.near || !dropClear(d)) && (d.w = (d.w || 0) + dt) < LK.wait) { d.t = T1; return; }   // Careful Drop: hovers until you are close and no enemy is near the spot (gives up after LK.wait s)
-    if (!d.done && d.t >= T1 + LK.dHold * 0.35) { dropCrate(d); }
+  const d = GS.drn; if (!d || !(dt > 0)) return;
+  if (!d.v2) { if (!d.done) dropCrate(d); GS.drn = null; return; }   // a drone saved mid-flight by an older version just lands its crate
+  d.t += dt; d.pt += dt; const px = d.x, py = d.y; let face = null;
+  const go = (ph) => { d.ph = ph; d.pt = 0; };
+  if (d.ph === 'lift') { const k = Math.min(1, d.pt / LK.dLift); d.alt = ease(k); d.al = Math.min(1, d.pt / 0.35); if (k >= 1) go('out'); }
+  else if (d.ph === 'out' || d.ph === 'back') {
+    const out = d.ph === 'out', T = out ? d.T : d.T * LK.dBack, k = Math.min(1, d.pt / T);
+    const c = out ? (d.c1 || (d.c1 = drnCurve(d.hx, d.hy, d.cx, d.cy, d.side))) : (d.c2 || (d.c2 = drnCurve(d.cx, d.cy, d.hx, d.hy, d.side)));
+    bez(c, ease5(k), DRN_P); d.x = DRN_P.x; d.y = DRN_P.y; d.alt = 1;
+    if (k >= 1) go(out ? 'hover' : 'land');
   }
-  else { if (!d.done) dropCrate(d); const k = Math.min(1, (d.t - T2) / LK.dOut); d.x = d.cx - ux * d.R * k * k; d.y = d.cy - uy * d.R * k * k; }   // leaves through the far side
-  if (d.t >= T3) GS.drn = null;
+  else if (d.ph === 'hover') {
+    const q = d.pt; d.x = d.cx + Math.sin(q * 0.9) * 3; d.y = d.cy + Math.sin(q * 1.3) * 2; face = d.ang + Math.sin(q * 0.7) * 0.004;
+    const wait = d.sealed && (Math.hypot(P.x - d.cx, P.y - d.cy) > LK.near || !dropClear(d)) && (d.w += dt) < LK.wait;   // Careful Drop: waits until you are close and no enemy is near the spot (gives up after LK.wait s)
+    if (d.pt >= LK.dHover && !wait) go('lower');
+  }
+  else if (d.ph === 'lower') { const k = Math.min(1, d.pt / LK.dLower); d.x += (d.cx - d.x) * Math.min(1, dt * 6); d.y += (d.cy - d.y) * Math.min(1, dt * 6); d.hang = ease(k); d.alt = 1 - 0.12 * Math.sin(k * Math.PI * 0.5); if (k >= 1) { if (!d.done) dropCrate(d); go('rel'); } }
+  else if (d.ph === 'rel') { const k = Math.min(1, d.pt / LK.dRel); d.alt = 0.88 + 0.12 * ease(k); if (k >= 1) go('back'); }
+  else if (d.ph === 'land') { const k = Math.min(1, d.pt / LK.dLand); d.alt = 1 - ease(k); d.al = 1 - Math.max(0, (k - 0.6) / 0.4); d.x += (d.hx - d.x) * Math.min(1, dt * 5); d.y += (d.hy - d.y) * Math.min(1, dt * 5); if (k >= 1) { if (!d.done) dropCrate(d); GS.drn = null; return; } }
+  // heading turns smoothly toward the way it is flying, and the airframe banks into the turn (no snapping, no jitter)
+  const vx = (d.x - px) / dt, vy = (d.y - py) / dt, sp = Math.hypot(vx, vy);
+  if (face == null && sp > 14) face = Math.atan2(vy, vx);
+  const prev = d.ang; if (face != null) d.ang = angWrap(d.ang + angWrap(face - d.ang) * Math.min(1, dt * 3.2));
+  const tb = clamp(angWrap(d.ang - prev) / dt * 0.55, -0.55, 0.55); d.bank += (tb - d.bank) * Math.min(1, dt * 4);
+  d.spin += dt * (14 + 30 * d.alt);
+  if (d.ph !== 'lower' && d.ph !== 'rel') d.hang += (0 - d.hang) * Math.min(1, dt * 8);
 }
 function lootPop(x, y, v) { if (LPOP.length < 8) LPOP.push({ x, y, t: 0, s: '+' + fmtN(Math.round(v)) }); }
 function lootCollect(o) {
-  const v = o.v * (o.sealed && chT('drone') >= 3 ? 1 + LK.seal : 1);
+  lootFix(o); const v = lootValue(o);
   lstat(o.sealed ? 'grabSealed' : 'grabOpen'); GS.cpaid = (GS.cpaid || 0) + v;
   earn(v); lootPop(o.x, o.y, v); sfx('lcrate');
 }
@@ -2868,51 +2926,106 @@ function updateLoot(dt) {
   for (const o of L) {
     o.t += dt; if (o.drop > 0) o.drop -= dt;
     if (o.k !== 'drop') { o.dead = true; dead = true; continue; }
-    if (o.sealed && o.drop <= 0) SH.query(o.x, o.y, o.r + 50, (e) => { if (!o.sealed || e.dead) return; if (Math.hypot(e.x - o.x, e.y - o.y) < e.r + o.r) { o.sealed = false; lstat('sealBroken'); if (FX.length < 400) FX.push({ type: 'ring', x: o.x, y: o.y, r: o.r + 6, col: '#ff8a8a', t: 0, life: 0.3 }); } });
+    lootFix(o);
+    if (o.sealed && o.drop <= 0) SH.query(o.x, o.y, o.r + 50, (e) => { if (!o.sealed || e.dead) return; if (Math.hypot(e.x - o.x, e.y - o.y) < e.r + o.r) { o.sealed = false; o.v += o.sv; o.sv = 0; lstat('sealBroken'); if (FX.length < 400) FX.push({ type: 'ring', x: o.x, y: o.y, r: o.r + 6, col: '#ff8a8a', t: 0, life: 0.3 }); } });
     if (canGrab && o.drop <= 0 && Math.hypot(P.x - o.x, P.y - o.y) < P.r + o.r + 2) { o.dead = true; dead = true; lootCollect(o); }
   }
   if (dead) GS.loot = GS.loot.filter((o) => !o.dead);
 }
 /* ---------- drawing: plain fills and strokes only, nothing blurred ---------- */
-const LCOL = { crate: '#ffc94a', gold: '#ffe27a', heavy: '#ffd24a', vault: '#ffb23d' };
-function crateY(o, s) { return sy(o.y) - (o.drop > 0 ? (o.drop / 0.5) ** 2 * 70 * s : 0); }
+const LCOL = { crate: '#ffb347', gold: '#ffd84a', heavy: '#ffc83a', vault: '#ffb23d' };
+/* v100 crate looks (Chase: clean, slick, each kind tells apart at a glance). Plain fills and strokes only, nothing blurred, no beam.
+   crate = amber case with a Shard mark;  gold = bright gold case with an inset trim line;  heavy = wider gold case with dark armour corners and latches;
+   vault = dark steel octagon safe with a gold rim, bolts and a slowly turning gold dial;  sealed (any kind) = ice-blue band and a lock badge */
+const CR = {
+  crate: { lid: '#ffc874', body: '#f39a2e', rim: '#ffe7bd', seam: '#7a3f06' },
+  gold: { lid: '#ffe98c', body: '#ffcc2e', rim: '#fffbe6', seam: '#8a5a00' },
+  heavy: { lid: '#ffe680', body: '#f5b81c', rim: '#fff6cf', seam: '#6e4500' },
+};
+function crateY(o, s) { return sy(o.y) - (o.drop > 0 ? (o.drop / 0.18) ** 2 * 10 * s : 0); }
 /* chest loot must stand out in big crowded late waves with no light beam: a dark backing plate cuts a clean hole in enemies, glows and bullets, and a bright rim gently pulses */
 function lootMark(ctx, o, t, s, a) {
-  const X = sx(o.x), Y = crateY(o, s), pu = 0.5 + 0.5 * Math.sin(t * 4.5 + (o.ph || 0)), R = o.r * 1.55 * s;
-  ctx.globalAlpha = a * 0.75; ctx.fillStyle = '#04060c'; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.fill();
-  ctx.globalAlpha = a * (0.65 + 0.35 * pu); ctx.strokeStyle = '#fff1a8'; ctx.lineWidth = (o.kind === 'vault' ? 2.6 : 2.1) * V.dpr;
+  const X = sx(o.x), Y = crateY(o, s), pu = 0.5 + 0.5 * Math.sin(t * 4.5 + (o.ph || 0)), R = o.r * 1.6 * s, sealed = o.sealed && chT('drone') >= 3;
+  ctx.globalAlpha = a * 0.78; ctx.fillStyle = '#04060c'; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.fill();
+  ctx.globalAlpha = a * (0.6 + 0.4 * pu); ctx.strokeStyle = sealed ? '#bfe8ff' : '#fff1a8'; ctx.lineWidth = (o.kind === 'vault' ? 2.6 : 2.1) * V.dpr;
   ctx.beginPath(); ctx.arc(X, Y, R + (1.5 + pu * 1.5) * s, 0, TAU); ctx.stroke();
+  ctx.globalAlpha = a * 0.9; ctx.lineWidth = 2.4 * V.dpr; const q = t * 0.9 + (o.ph || 0);   // two short arcs orbit the rim: motion catches the eye in a crowd
+  for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.arc(X, Y, R + 5.5 * s, q + i * Math.PI, q + i * Math.PI + 0.7); ctx.stroke(); }
 }
+function crShard(ctx, X, Y, r, fill, line) { ctx.beginPath(); ctx.moveTo(X, Y - r); ctx.lineTo(X + r * 0.68, Y); ctx.lineTo(X, Y + r); ctx.lineTo(X - r * 0.68, Y); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); if (line) { ctx.strokeStyle = line; ctx.lineWidth = 1.1 * V.dpr; ctx.stroke(); } }
 function crateBody(ctx, X, Y, kind, h, a, sealed, t) {
-  const col = LCOL[kind], big = kind === 'vault', gold = kind !== 'crate';
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  ctx.globalAlpha = a * (gold ? 0.88 : 0.8); ctx.fillStyle = gold ? '#ffd24a' : col; rr(ctx, X - h, Y - h * 0.85, h * 2, h * 1.7, h * 0.3); ctx.fill();
-  ctx.globalAlpha = a; ctx.strokeStyle = '#fff6d0'; ctx.lineWidth = (big ? 3 : 2.4) * V.dpr; rr(ctx, X - h, Y - h * 0.85, h * 2, h * 1.7, h * 0.3); ctx.stroke();
-  ctx.lineWidth = 1.5 * V.dpr; ctx.beginPath(); ctx.moveTo(X - h, Y - h * 0.15); ctx.lineTo(X + h, Y - h * 0.15); ctx.moveTo(X, Y - h * 0.85); ctx.lineTo(X, Y - h * 0.15); ctx.stroke();
-  if (kind === 'heavy' || big) { ctx.beginPath(); ctx.moveTo(X - h * 0.6, Y - h * 0.85); ctx.lineTo(X - h * 0.6, Y + h * 0.85); ctx.moveTo(X + h * 0.6, Y - h * 0.85); ctx.lineTo(X + h * 0.6, Y + h * 0.85); ctx.globalAlpha = a * 0.7; ctx.stroke(); ctx.globalAlpha = a; }
-  if (big) { ctx.lineWidth = 1.5 * V.dpr; rr(ctx, X - h * 1.25, Y - h * 1.1, h * 2.5, h * 2.2, h * 0.4); ctx.globalAlpha = a * 0.6; ctx.stroke(); ctx.globalAlpha = a; }
-  if (sealed) {   // the seal: a cool white-blue strap and a lock dot (gone once an enemy touches it)
-    ctx.strokeStyle = '#04060c'; ctx.lineWidth = 4.2 * V.dpr; ctx.beginPath(); ctx.moveTo(X - h * 0.25, Y - h * 0.85); ctx.lineTo(X - h * 0.25, Y + h * 0.85); ctx.stroke();
-    ctx.strokeStyle = '#bfe8ff'; ctx.lineWidth = 2.4 * V.dpr; ctx.stroke();
-    ctx.fillStyle = '#bfe8ff'; ctx.beginPath(); ctx.arc(X - h * 0.25, Y + h * 0.3, h * 0.2, 0, TAU); ctx.fill();
+  const d = V.dpr; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.globalAlpha = a;
+  if (kind === 'vault') {   // octagon safe
+    const R = h * 1.05, oct = (r) => { ctx.beginPath(); for (let i = 0; i < 8; i++) { const q = Math.PI / 8 + i * TAU / 8; i ? ctx.lineTo(X + Math.cos(q) * r, Y + Math.sin(q) * r) : ctx.moveTo(X + Math.cos(q) * r, Y + Math.sin(q) * r); } ctx.closePath(); };
+    oct(R + 1.6 * d); ctx.fillStyle = '#04060c'; ctx.fill();
+    oct(R); ctx.fillStyle = '#1b2338'; ctx.fill(); ctx.strokeStyle = '#ffc94a'; ctx.lineWidth = 3 * d; ctx.stroke();
+    oct(R * 0.8); ctx.strokeStyle = 'rgba(255,214,120,0.45)'; ctx.lineWidth = 1.2 * d; ctx.stroke();
+    ctx.fillStyle = '#ffe9a8'; for (let i = 0; i < 8; i += 2) { const q = Math.PI / 8 + i * TAU / 8 + TAU / 16; ctx.beginPath(); ctx.arc(X + Math.cos(q) * R * 0.9, Y + Math.sin(q) * R * 0.9, h * 0.075 + 0.6 * d, 0, TAU); ctx.fill(); }
+    const dr = h * 0.46, sp = t * 0.6; ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2.4 * d; ctx.beginPath(); ctx.arc(X, Y, dr, 0, TAU); ctx.stroke();
+    ctx.lineWidth = 1.8 * d; ctx.beginPath(); for (let i = 0; i < 4; i++) { const q = sp + i * Math.PI / 2; ctx.moveTo(X + Math.cos(q) * dr * 0.32, Y + Math.sin(q) * dr * 0.32); ctx.lineTo(X + Math.cos(q) * dr, Y + Math.sin(q) * dr); } ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(X, Y, dr * 0.26, 0, TAU); ctx.fill();
+  } else {
+    const c = CR[kind] || CR.crate, W = h * (kind === 'heavy' ? 1.18 : 1), H = h * 0.86, r = h * 0.28, lidH = H * 0.62;
+    rr(ctx, X - W - 1.6 * d, Y - H - 1.6 * d, W * 2 + 3.2 * d, H * 2 + 3.2 * d, r + 1.6 * d); ctx.fillStyle = '#04060c'; ctx.fill();   // dark outline keeps it readable on any glow
+    rr(ctx, X - W, Y - H, W * 2, H * 2, r); ctx.fillStyle = c.body; ctx.fill();
+    ctx.save(); rr(ctx, X - W, Y - H, W * 2, H * 2, r); ctx.clip(); ctx.fillStyle = c.lid; ctx.fillRect(X - W, Y - H, W * 2, lidH);   // lighter lid on top: reads as a box, not a flat tile
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(X - W, Y - H, W * 2, Math.max(1, H * 0.16)); ctx.restore();
+    ctx.strokeStyle = c.seam; ctx.lineWidth = 1.4 * d; ctx.beginPath(); ctx.moveTo(X - W, Y - H + lidH); ctx.lineTo(X + W, Y - H + lidH); ctx.stroke();
+    if (kind === 'gold') { rr(ctx, X - W + h * 0.2, Y - H + h * 0.2, W * 2 - h * 0.4, H * 2 - h * 0.4, r * 0.6); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.1 * d; ctx.stroke(); }
+    if (kind === 'heavy') {   // dark armour corners and two latches
+      ctx.strokeStyle = '#3b2600'; ctx.lineWidth = 2.6 * d; const k = h * 0.42; ctx.beginPath();
+      for (const [ex, ey] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const cx = X + ex * (W - h * 0.12), cy = Y + ey * (H - h * 0.12); ctx.moveTo(cx - ex * k, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy - ey * k); }
+      ctx.stroke(); ctx.fillStyle = '#3b2600'; for (const ex of [-0.55, 0.55]) { rr(ctx, X + ex * W - h * 0.12, Y - H + lidH - h * 0.18, h * 0.24, h * 0.36, h * 0.06); ctx.fill(); }
+    }
+    rr(ctx, X - W, Y - H, W * 2, H * 2, r); ctx.strokeStyle = c.rim; ctx.lineWidth = (kind === 'crate' ? 1.8 : 2.2) * d; ctx.stroke();
+    crShard(ctx, X, Y - H + lidH * 0.52, h * (kind === 'crate' ? 0.34 : 0.4), '#ffffff', kind === 'crate' ? null : c.seam);
   }
-  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(X + (sealed ? h * 0.3 : 0), Y - h * 0.15, h * 0.17, 0, TAU); ctx.fill();
+  if (sealed) {   // the seal: an ice-blue band across the case and a lock badge (gone once an enemy touches it)
+    const bw = h * 0.26, bh = kind === 'vault' ? h * 1.1 : h * 0.9, bx = X + h * (kind === 'vault' ? 0.78 : 0.62);
+    ctx.fillStyle = '#04060c'; rr(ctx, bx - bw * 0.5 - d, Y - bh - d, bw + 2 * d, bh * 2 + 2 * d, bw * 0.4); ctx.fill();
+    ctx.fillStyle = '#bfe8ff'; rr(ctx, bx - bw * 0.5, Y - bh, bw, bh * 2, bw * 0.4); ctx.fill();
+    const lx = bx, ly = Y + h * 0.22, lw = h * 0.42, lh = h * 0.34;
+    ctx.strokeStyle = '#04060c'; ctx.lineWidth = 3.4 * d; ctx.beginPath(); ctx.arc(lx, ly - lh * 0.5, lw * 0.3, Math.PI, 0); ctx.stroke();
+    ctx.strokeStyle = '#e8f7ff'; ctx.lineWidth = 1.6 * d; ctx.stroke();
+    ctx.fillStyle = '#04060c'; rr(ctx, lx - lw / 2 - d, ly - lh * 0.5 - d, lw + 2 * d, lh + 2 * d, lh * 0.25); ctx.fill();
+    ctx.fillStyle = '#e8f7ff'; rr(ctx, lx - lw / 2, ly - lh * 0.5, lw, lh, lh * 0.25); ctx.fill();
+    ctx.fillStyle = '#20344e'; ctx.beginPath(); ctx.arc(lx, ly - lh * 0.05, lh * 0.16, 0, TAU); ctx.fill();
+  }
 }
 function lootSprite(ctx, o, t, s, a) { crateBody(ctx, sx(o.x), crateY(o, s), o.kind, o.r * s, a, o.sealed && chT('drone') >= 3, t); }
-/* the cargo drone: drawn with the same parts as your own drone (arms, rotor rings, dark hull), gold trim, a crate hanging under it */
+/* v100 cargo drone: same family as your own drones (dark hull, pale arms, rotor rings with a spinning arc) but its own shape:
+   a long carrier hull with a pointed nose, twin side booms with four rotors, a gold trim line, a cargo bay that shows when loaded, and amber tail lights */
+const CG_HULL = [[12.5, 0], [8.5, -4.4], [-6.5, -5.2], [-10, -3], [-10, 3], [-6.5, 5.2], [8.5, 4.4]];
+function drawCargoBody(ctx, spin, t, loaded) {
+  ctx.strokeStyle = '#8fc4ee'; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.beginPath();
+  for (const y of [-10.5, 10.5]) { ctx.moveTo(-8.5, y); ctx.lineTo(8.5, y); ctx.moveTo(1, Math.sign(y) * 4.9); ctx.lineTo(1, y); }   // two booms, each tied to the hull by one strut
+  ctx.stroke();
+  for (const [x, y] of [[8.5, -10.5], [8.5, 10.5], [-8.5, -10.5], [-8.5, 10.5]]) droneRotor(ctx, x, y, 4.3, (x > 0) === (y > 0) ? spin : -spin, '#ffd98a', true);
+  droneHull(ctx, CG_HULL, '#ffd98a', 1.5);
+  ctx.strokeStyle = 'rgba(255,217,138,0.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(-5.6, -3, 9, 6, 1.6); ctx.stroke();   // cargo bay
+  if (loaded) { ctx.fillStyle = 'rgba(255,201,74,0.85)'; ctx.beginPath(); ctx.roundRect(-4.4, -1.9, 6.6, 3.8, 1); ctx.fill(); }
+  ctx.fillStyle = '#bfe8ff'; ctx.beginPath(); ctx.moveTo(10.6, 0); ctx.lineTo(7.4, -1.9); ctx.lineTo(6.2, 0); ctx.lineTo(7.4, 1.9); ctx.closePath(); ctx.fill();   // nose canopy
+  const bl = (Math.sin(t * 5) > 0) ? 1 : 0.35; ctx.fillStyle = '#ffb23d';
+  ctx.globalAlpha *= bl; ctx.beginPath(); ctx.arc(-9.2, -2, 0.95, 0, TAU); ctx.arc(-9.2, 2, 0.95, 0, TAU); ctx.fill();
+}
 function drawCargo(ctx, t, a) {
-  const d = GS.drn; if (!d) return; const s = V.s; if (!onScreen(d.x, d.y, 120 * s)) return;
-  const X = sx(d.x), Y = sy(d.y), alt = 46 * s, carry = !d.done;
-  ctx.save(); ctx.globalAlpha = a * 0.3; ctx.fillStyle = '#04060c'; ctx.beginPath(); ctx.ellipse(X, Y, 22 * s, 9 * s, 0, 0, TAU); ctx.fill();   // ground shadow
-  const DY = Y - alt + Math.sin(t * 3) * 2 * s;
-  if (carry) { const h = KIND_R[d.kind] * 0.85 * s, cy = DY + 22 * s; ctx.globalAlpha = a; ctx.strokeStyle = '#cfe0ff'; ctx.lineWidth = 1.3 * V.dpr; ctx.beginPath(); ctx.moveTo(X - 5 * s, DY + 4 * s); ctx.lineTo(X - h * 0.7, cy - h * 0.85); ctx.moveTo(X + 5 * s, DY + 4 * s); ctx.lineTo(X + h * 0.7, cy - h * 0.85); ctx.stroke(); crateBody(ctx, X, cy, d.kind, h, a, d.sealed, t); }
-  ctx.globalAlpha = a; ctx.translate(X, DY); ctx.rotate(d.a + Math.PI); ctx.scale(2.1 * s, 2.1 * s);
-  const pods = [[8.5, -9], [8.5, 9], [-8.5, -9], [-8.5, 9]], spin = t * 40;
-  for (const [x, y] of pods) droneArm(ctx, Math.sign(x) * 5, Math.sign(y) * 3.5, x - Math.sign(x) * 3.16, y - Math.sign(y) * 3.34, 2.4);
-  for (const [x, y] of pods) droneRotor(ctx, x, y, 4.6, x > 0 ? spin : -spin, '#ffe27a', true);
-  droneHull(ctx, [[-8.5, -3.4], [-6, -6], [6, -6], [9, -3.4], [9, 3.4], [6, 6], [-6, 6], [-8.5, 3.4]], '#ffe27a', 1.6);
-  ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(-3.5, -2.5); ctx.lineTo(3.5, -2.5); ctx.moveTo(-3.5, 2.5); ctx.lineTo(3.5, 2.5); ctx.stroke();
-  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(6.4, 0, 1.3, 0, TAU); ctx.fill();
+  const d = GS.drn; if (!d || !d.v2) return; const s = V.s; if (!onScreen(d.x, d.y, 140 * s)) return;
+  const X = sx(d.x), Y = sy(d.y), altPx = 48 * s * d.alt + Math.sin(t * 2.2) * 2.2 * s * d.alt, al = a * (d.al == null ? 1 : d.al), carry = !d.done;
+  ctx.save();
+  ctx.globalAlpha = al * (0.16 + 0.16 * (1 - d.alt * 0.5)); ctx.fillStyle = '#04060c'; ctx.beginPath(); ctx.ellipse(X + d.bank * 6 * s, Y, 24 * s * (1 - 0.25 * d.alt), 10 * s * (1 - 0.25 * d.alt), 0, 0, TAU); ctx.fill();   // ground shadow, smaller and lighter the higher it flies
+  const DY = Y - altPx;
+  const cableOn = carry || d.ph === 'rel';
+  if (cableOn && d.alt > 0.05) {   // crate hangs on two cables and swings a little with the bank; on 'lower' the cables pay out until it sits on the ground
+    const h = KIND_R[d.kind] * s * (carry ? 0.85 + 0.15 * d.hang : 1), top = DY + 6 * s, base = DY + 9 * s + h * 0.9 + 6 * s;
+    const cy = carry ? base + (Y - base) * d.hang : DY + 6 * s + 4 * s, cx = X - d.bank * 5 * s * (1 - d.hang);
+    const relK = d.ph === 'rel' ? Math.min(1, d.pt / LK.dRel) : 0, cEnd = carry ? cy - h * 0.86 : Y - h * 0.86 + (DY + 8 * s - (Y - h * 0.86)) * relK;
+    ctx.globalAlpha = al * 0.9; ctx.strokeStyle = '#cfe0ff'; ctx.lineWidth = 1.2 * V.dpr; ctx.beginPath();
+    ctx.moveTo(X - 4 * s, top); ctx.lineTo(cx - h * 0.6, cEnd); ctx.moveTo(X + 4 * s, top); ctx.lineTo(cx + h * 0.6, cEnd); ctx.stroke();
+    if (carry) crateBody(ctx, cx, cy, d.kind, h, al, d.sealed && chT('drone') >= 3, t);
+  }
+  ctx.globalAlpha = al; ctx.translate(X, DY); ctx.rotate(d.ang); const sc = 2.0 * s * (0.82 + 0.18 * d.alt);
+  ctx.scale(sc * (1 - Math.abs(d.bank) * 0.08), sc * (1 - Math.abs(d.bank) * 0.32));
+  drawCargoBody(ctx, d.spin, t, carry);
   ctx.restore();
 }
 function drawLoot(ctx, t) {
@@ -7111,7 +7224,7 @@ function bodyHtml(st) {
     const I = chT('invest'), R = chT('rush'), crate = GS.loot.find((o) => o.k === 'drop'), parts = [];
     if (I) parts.push('Invested ' + fmtN(Math.round(GS.ipot || 0)) + ' / ' + fmtN(Math.round(invCap())) + (I >= 5 ? ' (pays \u00d7' + (1 + LK.pay5) + ')' : '') + (I >= 4 && GS.invN ? ' \u00b7 spend streak ' + GS.invN : ''));
     if (R) parts.push('Rush ' + fmtN(Math.round(GS.rpot || 0)) + (R >= 4 && GS.rStreak ? ' \u00b7 streak ' + GS.rStreak : ''));
-    if (crate) parts.push('a crate worth ' + fmtN(Math.round(crate.v * (crate.sealed && chT('drone') >= 3 ? 1 + LK.seal : 1))) + ' waits in the middle');
+    if (crate) parts.push('a crate worth ' + fmtN(Math.round(lootValue(crate))) + ' waits in the middle');
     let h = row({ id: 'chest', icon: 'chest', name: 'Treasure Chest', desc: (ready ? 'Ready: ' + fmtN(Math.round(chestAmount())) + ' Shards inside' : 'Refills in ' + fmtTime(GS.chestAt - GS.t) + ' \u00b7 ' + fmtN(Math.round(chestAmount())) + ' saved so far') + ' \u00b7 every ' + chestEvery() + ' s' + (parts.length ? ' \u00b7 ' + parts.join(' \u00b7 ') : '') + (GS.lootCarry >= 1 ? ' \u00b7 +' + fmtN(GS.lootCarry) + ' from old loot' : ''), cls: ready ? 'running' : '', btns: btn({ act: 'chest', label: ready ? 'Open' : 'Wait', ok: ready }) });
     h += head('Chest paths', 'up to 2 paths \u00b7 only one past Tier 2');
     for (const p of CHEST_PATHS) {
@@ -7165,7 +7278,7 @@ popEl.addEventListener('click', (ev) => {
     case 'buyd': ok = buyDrone(); break; case 'buyt': ok = buyTower(arg); break; case 'sellt': ok = sellTower(arg); break; case 'ttier': ok = buyTowerTier(arg); break; case 'selld': ok = sellDrone(); break;
     case 'craft': ok = craftItem(arg); break; case 'ctier': ok = buyCraftTier(arg); break; case 'dtier': ok = buyDroneTier(arg); break; case 'perk': ok = buyPerk(arg); break;
     case 'vend': ok = buyVend(arg); break;
-    case 'chest': { const n = openChest(); ok = n > 0; if (ok) toast('+' + fmtN(n) + ' Shards from the chest'); break; }
+    case 'chest': { const n = openChest(); ok = n > 0; if (ok) toast('+' + fmtN(n) + ' Shards from the chest' + dropNote()); break; }
     case 'warp': ok = warp(UI.st); if (ok) { closeStation('away'); flash(); sfx('warp'); return; } break;
     case 'hatch': ok = useHatch(); if (ok) { closeStation('away'); flash(); sfx('warp'); toast('Up on the Upper Deck: you are safe'); return; } break;
   }
@@ -7979,7 +8092,7 @@ function init() {
 window.Game = { get AC_() { return AC; }, get LIMITER_() { return LIMITER; }, EVT, evGeom, evBlackout, speedDR, spinMulOf, buyTower, sellTower, buyTowerTier, twActivate, twDef, twCost, twWhy, twOffer, twState, get TW_BTN() { return TW_BTN; }, TWR, get TWBUS() { return TWBUS; },
   get music() { return MUS; }, musicLevel, sfxLevel, get sfxBus() { return SFXB; },
   get GS() { return GS; }, P, M, V, SAVE, WG, get EN() { return EN; }, get BUL() { return BUL; }, get TOWERS() { return TOWERS; }, get ST() { return GS_ST; }, joy, keysDown,
-  startRun, startWave, mkEnemy, prismInsert, prismGrab, buyChestTier, openChest, chestReady, chestAmount, chestEvery, CHEST_PATHS, get LOOT() { return GS.loot; }, lootU, LK, chT, chestLock, upCost, waveClearBonus, evGeom, chestCost, invCap, invShare, invPayout, rushK, prismCost, get DRN() { return GS.drn; }, PRISM, rpTotal, rpBank, get FX() { return FX; }, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
+  startRun, startWave, mkEnemy, prismInsert, prismGrab, buyChestTier, openChest, chestReady, chestAmount, chestEvery, CHEST_PATHS, get LOOT() { return GS.loot; }, lootU, LK, chT, chestLock, upCost, waveClearBonus, evGeom, chestCost, invCap, invShare, invPayout, rushK, prismCost, get DRN() { return GS.drn; }, dropSpot, enemiesInWave, lootValue, launchDrone, dropNote, PRISM, rpTotal, rpBank, get FX() { return FX; }, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
   get CS() { return CS; }, get IGN() { return IGN; }, csSkip, csCancel, csIntro, continueRun, rsCapture, weaponDef, WEAPONS, CRAFTS, CRAFT_TIERS, DRONE, buyDroneTier, buyCraftTier, craftItem, droneDef, buyDrone, bodyHtml, endWave, get GARR() { return GARR; }, get XO() { return XO; }, hurt, audioInit, nz, get AC() { return AC; }, set AC(v) { AC = v; }, get SFXB() { return SFXB; }, set SFXB(v) { SFXB = v; }, get SAVE() { return SAVE; }, get WSFX_LAST() { return WSFX_LAST; }, wsfxPlay, weaponSfx, get WSFX_FAM() { return WSFX_FAM; }, get PORTALS() { return PORTALS; }, get WV() { return WV; }, xs, isBossWave, isSovWave, get MINES() { return MINES; }, MINE, INTERMISSION, FIRST_PREP,
   get cols() { return cols; }, get npInfo() { return { voices: MUS && MUS.info ? MUS.info() : null, track: MUS && MUS.track, failed: MUS && MUS.failed || '', state: typeof NP_STATE === 'string' ? NP_STATE : null, ac: AC ? AC.state : null, bus: MUS && MUS.bus ? MUS.bus.gain.value : null, dur: MUS && MUS.buf ? MUS.buf.duration : null, loop: MUS && MUS.src ? [MUS.src.loop, MUS.src.loopStart, MUS.src.loopEnd] : null, fallback: !!(MUS && !MUS.src && !MUS.buf && MUS.lay) }; }, musicApply, renderGame, drawStationsLive, get STA() { return STA; }, get mainCtx() { return mainCtx; }, get camX() { return camX; }, get camY() { return camY; },
   setCam(x, y) { camX = x; camY = y; }, setSpeed(k) { SPEED = k; }, tick, inputVec, get PORTALS() { return PORTALS; }, get WV() { return WV; }, get EBUL() { return EBUL; }, get TELE() { return TELE; }, get HAZ() { return HAZ; }, get SHOCK() { return SHOCK; }, MOVES, playerHit, HITLOG, deckBlocks, get DECK() { return DECK; }, flowDir,
