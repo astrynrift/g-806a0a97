@@ -2166,7 +2166,7 @@ function hkAfter(e, amt, h, killed) {
    d.hk.procs = [{ id, on, fx, ...params }]. Triggers: nth (every Nth shot, at the target), reload / timer / hurt (at you),
    kill / open (first hit on a fresh enemy) / execute (hit drops it under 25%) / tough (boss, mini or armoured) / far (>160 from you) /
    near (<75 from you), all at the enemy. Effect damage = k x the weapon's power (about 0.7 s of its damage), never chains into more procs. */
-function procPow(d) { const b = Math.max(d.dmg || 0, d.blastDmg || 0, d.burst || 0, d.pulse || 0); return Math.max(b, b * (d.rate || 1)) * 0.7 * (d.isDrone ? mountScale() : GS.stats.dmgMul); }   // the Drone scales like mounts, not with weapon Damage
+function procPow(d) { const b = Math.max(d.dmg || 0, d.blastDmg || 0, d.burst || 0, d.pulse || 0); return Math.max(b, b * (d.rate || 1)) * 0.7 * (d.isDrone ? GS.stats.dmgMul * mountScale() : GS.stats.dmgMul); }   // v123 (Chase): the Drone scales like mounts and gets your Damage upgrades
 const PROC_CD = { kill: 0.15, open: 0.25, execute: 0.3, tough: 0.8, far: 0.5, near: 0.6, hurt: 1.5 };
 function procReady(w, pr) { if (!w) return true; const m = w._pc || (w._pc = {}), cd = pr.cd !== undefined ? pr.cd : PROC_CD[pr.on] || 0; if (GS.t - (m[pr.id] || -99) < cd) return false; m[pr.id] = GS.t; return true; }
 function procHit(e, amt, h, killed) {
@@ -4409,7 +4409,7 @@ function updateTimers(dt) { for (const g of GT) { g.t -= dt; if (g.t <= 0) { g.d
 function updateDrone(dt) {
   const D = GS.drone; if (!D) return; const d = droneDef(D), n = d.twin ? 2 : 1;
   if (!D.bots || D.bots.length !== n) D.bots = Array.from({ length: n }, (_, i) => ({ x: P.x + (i ? -24 : 24), y: P.y - 20, vx: 0, vy: 0, cd: i * 0.15, ang: -Math.PI / 2, bank: 0, pitch: 0, kick: 0, ph: Math.random() * TAU, spin: 0, vant: 0, vx0: 0, vy0: 0 }));
-  const range = d.range, leash = range * 1.8, sc = mountScale(), heavy = d.model === 'heavy';
+  const range = d.range * GS.stats.rangeMul, leash = range * 1.8, sc = GS.stats.dmgMul * mountScale(), heavy = d.model === 'heavy', rate = d.rate * GS.stats.rateMul;   // v123 (Chase): the Drone gets your Damage, Range and Fire Rate upgrades (keeps its toughness scaling and the 0.9 PLAYER_ATK_SPD cut)
   if (d.hk && d.hk.procs) procWeapon(D, d, 'timer', dt);
   /* spring-damper flight: stiffness/damping per chassis give each drone its own personality (light wings dart, heavy hauls, guard hugs you) */
   const K = d.guard ? 26 : heavy ? 9 : d.twin ? 20 : 14, C = d.guard ? 9 : heavy ? 5.2 : d.twin ? 7 : 6.2, VMAX = heavy ? 300 : d.twin ? 520 : 420;
@@ -4456,8 +4456,8 @@ function updateDrone(dt) {
     b.kick *= Math.exp(-dt * 14); b.spin += dt * (38 + sp * 0.06);
     b.cd -= dt;
     if (tgt && b.cd <= 0 && Math.hypot(tgt.x - b.x, tgt.y - b.y) <= range * 1.05 && Math.abs(da) < 0.5) {
-      b.cd = 1 / d.rate; const a = Math.atan2(tgt.y - b.y, tgt.x - b.x), r = 2.6 * (d.size || 1);
-      const fire = (o) => bolt({ x: b.x + Math.cos(a) * 9 - Math.sin(a) * o, y: b.y + Math.sin(a) * 9 + Math.cos(a) * o, a, spd: heavy ? 520 : 640, dmg: d.dmg * sc * (d.pierce ? 1 : 1), range: range * 1.1, homeT: tgt, r, col: d.col || '#d9f2ff', ghost: true, scale: sc, pierce: d.pierce || 0, hk: d.hk, wpn: D });
+      b.cd = 1 / rate; const a = Math.atan2(tgt.y - b.y, tgt.x - b.x), r = 2.6 * (d.size || 1);
+      const fire = (o) => { const [dm, crit] = rollDmg(d.dmg, sc); return bolt({ x: b.x + Math.cos(a) * 9 - Math.sin(a) * o, y: b.y + Math.sin(a) * 9 + Math.cos(a) * o, a, spd: heavy ? 520 : 640, dmg: dm, crit, range: range * 1.1, homeT: tgt, r, col: d.col || '#d9f2ff', ghost: true, scale: sc, pierce: (d.pierce || 0) + GS.stats.pierce, hk: d.hk, wpn: D }); };
       if (heavy) { fire(-3); fire(3); } else fire(0);
       if (i === 0 && d.hk && d.hk.procs) { D.shotN = (D.shotN || 0) + 1; D.aim = a; procWeapon(D, d, 'nth', tgt.x, tgt.y, a); }
       weaponSfx('drone'); b.kick = heavy ? 1 : 0.55; b.vx -= Math.cos(a) * (heavy ? 70 : 28); b.vy -= Math.sin(a) * (heavy ? 70 : 28); // recoil pushes the airframe back, spring settles it
