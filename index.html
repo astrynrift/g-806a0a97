@@ -1846,8 +1846,8 @@ const VEND = [
   { id: 'vita', name: 'Vitality Bottle', icon: 'n_vita', price: 60, secs: 45, stat: 'maxHp', mul: 0.3, desc: '+30% max health for 45 s' },
   { id: 'bite', name: 'Big Bite', icon: 'n_bite', price: 60, secs: 20, stat: 'dmg', mul: 0.15, desc: '+15% damage for 20 s' },
 ];
-const HATCH = { cost: 150, growth: 1.3, cd: 180, cdAdd: 60, stay: 8 };
-const PORTAL = { cost: 150, growth: 1.3, cd: 180, cdAdd: 60 }; // same price and cooldown ladder as the Hatch (the chute)
+const HATCH = { cost: 200, growth: 2, cd: 180, cdAdd: 60, stay: 8 }; // v126 (Chase): Upper Deck starts at 200 and doubles each use; cooldown is 2 waves
+const PORTAL = { cost: 100, growth: 2, cd: 180, cdAdd: 60 }; // v126 (Chase): starts at 100 and doubles each use; cooldown is 2 waves
 const CHEST = { every: 120, base: 50 };
 const REUP = 40;
 const SELL_BASE = 0.5;
@@ -2101,11 +2101,13 @@ function payWaveEnd() {
 
 /* ---------- Hatch (growth scales within the run, resets on new run) ---------- */
 function hatchGrowth() { const k = 1 - res('stab'); return { g: 1 + (HATCH.growth - 1) * k, add: HATCH.cdAdd * k }; }
-function hatchCost() { const gr = hatchGrowth(); return Math.round(HATCH.cost * (1 - res('liftd')) * Math.pow(gr.g, GS.hatchUses || 0)); }
+function wavesDone() { return GS.phase === 'wave' ? Math.max(0, (GS.wave || 0) - 1) : (GS.wave || 0); }   // v126: waves already finished, so a 2-wave cooldown survives jumps and breaks
+function waveCdLeft(readyAt) { return Math.max(0, (readyAt || 0) - wavesDone()); }
+function hatchCost() { return Math.round(HATCH.cost * Math.pow(2, GS.hatchUses || 0)); }   // v126 (Chase): 200, then doubles after each use
 function hatchCooldown() { const gr = hatchGrowth(); return Math.max(10, HATCH.cd - res('vents')) + gr.add * (GS.hatchUses || 0); }
 
 /* ---------- Portals (same ladder as the Hatch: price x1.3 and cooldown +60 s with every use this run) ---------- */
-function portalCost() { return Math.round(PORTAL.cost * Math.pow(PORTAL.growth, GS.warpUses || 0)); }
+function portalCost() { return Math.round(PORTAL.cost * Math.pow(2, GS.warpUses || 0)); }   // v126 (Chase): 100, then doubles after each use
 function portalCooldown() { return PORTAL.cd + PORTAL.cdAdd * (GS.warpUses || 0); }
 
 /* ---------- armour / scaling helpers ---------- */
@@ -6416,7 +6418,7 @@ function drawStationsLive(ctx, t) {
   for (const st of GS_ST) {
     if (!onScreen(st.x, st.y, Math.max(st.w, st.h) * s + 40)) continue;
     const near = GS.active === st || st.d < 46, W = st.w, H = st.h, round = staRound(st);
-    const notReady = (st.key === 'hatch' && (GS.hatchCd > GS.t || GS.deck)) || (st.key === 'portal' && GS.warpCd > GS.t) || (st.key === 'treasury' && !chestReady());
+    const notReady = (st.key === 'hatch' && (waveCdLeft(GS.hatchReady) > 0 || GS.deck)) || (st.key === 'portal' && waveCdLeft(GS.warpReady) > 0) || (st.key === 'treasury' && !chestReady()) || (st.key === 'vending' && waveCdLeft(GS.vendReady) > 0);
     if (!near && !notReady) continue;
     ctx.save(); ctx.setTransform(s, 0, 0, s, sx(st.x), sy(st.y)); ctx.rotate(st.r || 0);
     if (notReady) { ctx.fillStyle = 'rgba(12,15,24,0.55)'; if (round) circ(ctx, 0, 0, Math.min(W, H) / 2 - 1); else rr(ctx, -W / 2 + 1, -H / 2 + 1, W - 2, H - 2, Math.min(W, H) * 0.16); ctx.fill(); }
@@ -7077,7 +7079,7 @@ const ST_CFG = {
   tbl_holo: { key: 'prism', title: 'The Prism', sub: 'Supercharge a Tier 5 weapon', color: '#b48cff', icon: 'prism', round: true },   // v94: replaces Research
   tbl_lab: { key: 'lab', title: 'Laboratory', sub: 'Wild perks. Buy them all: each new one costs double', color: '#3ddc84', icon: 'flask' },
   tbl_assembly: { key: 'crafting', title: 'Crafting', sub: 'Turn a weapon into something new. One way', color: '#ffedb3', icon: 'gear' },
-  vending: { key: 'vending', title: 'Vending Machine', sub: 'Quick boosts between waves', color: '#4f8cff', icon: 'cup' },
+  vending: { key: 'vending', title: 'Vending Machine', sub: 'Quick boosts', color: '#4f8cff', icon: 'cup' },
   teleporter_pad: { key: 'portal', title: 'Portal', sub: 'Warp to the other pad', color: '#8b5cf6', icon: 'warp', round: true },
   fan_treasure_chest_open: { key: 'treasury', title: 'Treasury', sub: 'The chest, and 3 ways to craft it', color: '#ff9f43', icon: 'chest' },
   wk_hatch_round: { key: 'hatch', title: 'Hatch', sub: 'A paid lift to the safe Upper Deck', color: '#c8febe', icon: 'hatch', round: true },
@@ -7171,8 +7173,8 @@ function buyCraftTier(wid) { const w = GS.weapons.find((x) => x.id === wid); if 
 function buyDroneTier(kind) { const D = GS.drone; if (!D || !D.craft) return false; const t = D.tier || 0; if (t >= 5 || !canPay(TIER_COSTS[t])) return false; payUp(TIER_COSTS[t], 'drone'); D.tier = t + 1; return true; }   // v66: tiers only on crafted drone paths
 function reUp() { if (!canPay(REUP)) return false; pay(REUP); for (const w of GS.weapons) { w.ammo = magOf(weaponDef(w)); w.rl = 0; } return true; }
 /* vending: intermissions only; always online right before a boss wave; lockout counted in waves and growing */
-function vendOnline() { if (GS.phase === 'wave') return false; const next = GS.wave + 1; return isBossWave(next) || GS.vendLock <= 0; }
-const vendPrice = (it) => Math.round(it.price * Math.pow(1.3, GS.vendBuys[it.id] || 0));
+function vendOnline() { return waveCdLeft(GS.vendReady) <= 0; }   // v126 (Chase): always online, including during waves, except for 2 waves after a visit you bought in
+const vendPrice = (it) => Math.round(it.price * Math.pow(2, GS.vendBuys[it.id] || 0));   // v126 (Chase): each grab doubles that item's cost
 function buyVend(id) {
   const it = VEND.find((x) => x.id === id), c = vendPrice(it); if (!vendOnline() || !canPay(c)) return false;
   pay(c); GS.vendBuys[id] = (GS.vendBuys[id] || 0) + 1;
@@ -7181,16 +7183,16 @@ function buyVend(id) {
   const b = GS.buffs.find((x) => x.id === id); if (b) b.end = GS.t + it.secs; else GS.buffs.push({ id, stat: it.stat, mul: it.mul, end: GS.t + it.secs, icon: it.icon });
   refreshStats(); return true;
 }
-function vendVisitEnd() { if (!GS.vendVisitBuy) return; GS.vendVisitBuy = false; GS.vendUses++; GS.vendLock = GS.vendUses + 1; }
+function vendVisitEnd() { if (!GS.vendVisitBuy) return; GS.vendVisitBuy = false; GS.vendUses++; GS.vendReady = wavesDone() + 2; }   // v126: 2-wave cooldown, fixed
 const chestReady = () => GS.t >= GS.chestAt;
 function warp(st) {
-  const dest = GS_ST.find((s) => s.key === 'portal' && s !== st); if (!dest || GS.warpCd > GS.t || !canPay(portalCost())) return false;
+  const dest = GS_ST.find((s) => s.key === 'portal' && s !== st); if (!dest || waveCdLeft(GS.warpReady) > 0 || !canPay(portalCost())) return false;
   const c = portalCost();
-  pay(c); GS.warpUses = (GS.warpUses || 0) + 1; GS.warpCd = GS.t + portalCooldown(); P.x = dest.x; P.y = dest.y; camX = P.x; camY = P.y; dest.blocked = true; st.blocked = false; return true;
+  pay(c); GS.warpUses = (GS.warpUses || 0) + 1; GS.warpReady = wavesDone() + 2; P.x = dest.x; P.y = dest.y; camX = P.x; camY = P.y; dest.blocked = true; st.blocked = false; return true;   // v126 (Chase): teleporter cooldown is 2 waves
 }
 function useHatch() {
-  if (GS.hatchCd > GS.t || GS.deck || !DECK) return false; const c = hatchCost(); if (!canPay(c)) return false;
-  pay(c); GS.hatchUses = (GS.hatchUses || 0) + 1; GS.hatchCd = GS.t + hatchCooldown() + GS.stats.deckStay;
+  if (waveCdLeft(GS.hatchReady) > 0 || GS.deck || !DECK) return false; const c = hatchCost(); if (!canPay(c)) return false;
+  pay(c); GS.hatchUses = (GS.hatchUses || 0) + 1; GS.hatchReady = wavesDone() + 2;   // v126 (Chase): Upper Deck cooldown is 2 waves
   GS.deck = { x: DECK.x, y: DECK.y, end: GS.t + GS.stats.deckStay };
   P.x = DECK.x; P.y = DECK.y; camX = P.x; camY = P.y; return true; // you arrive in the middle of the deck and can walk around on it
 }
@@ -7492,10 +7494,10 @@ function bodyHtml(st) {
     return h;
   }
   if (k === 'vending') {
-    const on = vendOnline(), nb = isBossWave(GS.wave + 1);
-    const why = GS.phase === 'wave' ? 'Offline during waves. Open in the break between waves.' : on ? (nb && GS.vendLock > 0 ? 'Online: always open before a boss wave.' : 'Online now. Each visit you buy in starts a lockout of ' + (GS.vendUses + 2) + ' waves.') : 'Locked for ' + GS.vendLock + ' more wave' + (GS.vendLock > 1 ? 's' : '') + '. Always open before boss waves.';
+    const on = vendOnline(), left = waveCdLeft(GS.vendReady);
+    const why = on ? 'Online now. Each visit you buy in starts a 2-wave cooldown.' : 'Cooling down for ' + left + ' more wave' + (left > 1 ? 's' : '') + '.';
     let h = '<div class="banner' + (on ? ' ok' : '') + '">' + why + '</div>';
-    for (const it of VEND) { const b = GS.buffs.find((x) => x.id === it.id); h += row({ id: it.id, icon: it.icon, name: it.name, desc: esc(it.desc), fx: b ? 'Active · ' + fmtTime(b.end - GS.t) + ' left' : (GS.vendBuys[it.id] ? 'bought ' + GS.vendBuys[it.id] + '× · price ×1.3 each buy' : ''), btns: btn({ cost: vendPrice(it), act: 'vend', arg: it.id, ok: on }) }); }
+    for (const it of VEND) { const b = GS.buffs.find((x) => x.id === it.id); h += row({ id: it.id, icon: it.icon, name: it.name, desc: esc(it.desc), fx: b ? 'Active · ' + fmtTime(b.end - GS.t) + ' left' : (GS.vendBuys[it.id] ? 'bought ' + GS.vendBuys[it.id] + '× · price doubles each buy' : ''), btns: btn({ cost: vendPrice(it), act: 'vend', arg: it.id, ok: on }) }); }
     return h;
   }
   if (k === 'treasury') {
@@ -7517,12 +7519,12 @@ function bodyHtml(st) {
     h += upRow('golden');
     return h;
   }
-  if (k === 'portal') { const cd = GS.warpCd > GS.t; return row({ id: 'warp', icon: 'warp', name: 'Warp', desc: 'Jump to the ' + (st.pad === 0 ? 'East' : 'North') + ' Portal', fx: cd ? 'Cooling down · ' + fmtTime(GS.warpCd - GS.t) : 'Next cooldown ' + fmtTime(portalCooldown()), btns: btn({ cost: portalCost(), act: 'warp', ok: !cd }) }) +
-      '<div class="note">Used ' + (GS.warpUses || 0) + '× this run. Price ×' + fnum(PORTAL.growth) + ' and cooldown +' + PORTAL.cdAdd + ' s with every use this run, just like the Hatch.</div>'; }
+  if (k === 'portal') { const left = waveCdLeft(GS.warpReady), cd = left > 0; return row({ id: 'warp', icon: 'warp', name: 'Warp', desc: 'Jump to the ' + (st.pad === 0 ? 'East' : 'North') + ' Portal', fx: cd ? 'Cooling down · ' + left + ' wave' + (left > 1 ? 's' : '') : 'Cooldown 2 waves', btns: btn({ cost: portalCost(), act: 'warp', ok: !cd }) }) +
+      '<div class="note">Used ' + (GS.warpUses || 0) + '× this run. Starts at 100 and doubles after each use. Cooldown is 2 waves.</div>'; }
   if (k === 'hatch') {
-    const cd = GS.hatchCd > GS.t, c = hatchCost();
-    return row({ id: 'lift', icon: 'hatch', name: 'Lift to the Upper Deck', desc: 'Safe for ' + fnum(S.deckStay) + ' s: nothing can hit you, and you can still shoot. Then you drop back here.', fx: cd ? 'Cooling down · ' + fmtTime(GS.hatchCd - GS.t) : 'Next cooldown ' + fmtTime(hatchCooldown()), cls: 'running', btns: btn({ cost: c, act: 'hatch', ok: !cd && !GS.deck }) }) +
-      '<div class="note">Used ' + (GS.hatchUses || 0) + '× this run. Price ×' + fnum(hatchGrowth().g) + ' and cooldown +' + Math.round(hatchGrowth().add) + ' s with every use this run. An emergency save, not a habit.</div>';
+    const left = waveCdLeft(GS.hatchReady), cd = left > 0, c = hatchCost();
+    return row({ id: 'lift', icon: 'hatch', name: 'Lift to the Upper Deck', desc: 'Safe for ' + fnum(S.deckStay) + ' s: nothing can hit you, and you can still shoot. Then you drop back here.', fx: cd ? 'Cooling down · ' + left + ' wave' + (left > 1 ? 's' : '') : 'Cooldown 2 waves', cls: 'running', btns: btn({ cost: c, act: 'hatch', ok: !cd && !GS.deck }) }) +
+      '<div class="note">Used ' + (GS.hatchUses || 0) + '× this run. Starts at 200 and doubles after each use. Cooldown is 2 waves. An emergency save, not a habit.</div>';
   }
   return '';
 }
