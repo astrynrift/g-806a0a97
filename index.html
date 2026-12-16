@@ -1812,9 +1812,9 @@ const UPG = {
   thorns: { st: 'armour', name: 'Thorns', icon: 'n_thorns', desc: "of each hit's damage sent back", v: 0.04, mile: 8.5, fl: 0.0008, u: 'pct', c: 60, g: 1.165 },   // v94: cost +20%, ramp +10%, full-value cap (milestone) 15% lower: 10 -> 8.5
   step: { st: 'armour', name: 'Move Speed', icon: 'n_step', desc: 'move speed', v: 0.024, mile: 5, fl: 0.001, u: 'pct', c: 50, g: 1.16 },   // v94: moved here from Research
   // Ammo Station
-  mag: { st: 'ammo', name: 'Magazine', icon: 'n_ammo', desc: "of each weapon's base magazine", v: 0.05, mile: 10, fl: 0.001, u: 'pct', c: 25, g: 1.13 },
-  reload: { st: 'ammo', name: 'Reload Speed', icon: 'n_reload', desc: 'reload time', v: 0.12, mile: 5, fl: 0.1, u: 'sec', neg: true, c: 40, g: 1.18 },
-  regammo: { st: 'ammo', name: 'Regenerated Ammo', icon: 'n_refill', desc: 'rounds refilled every 2 s', v: 1, mile: 3, fl: 0.1, u: 'frac', c: 80, g: 1.2 },
+  mag: { st: 'ammo', name: 'Magazine', icon: 'n_ammo', desc: "of each weapon's base magazine", v: 0.015, mile: 25, fl: 0.001, u: 'pct', c: 25, g: 1.13 },   // v131 (Chase): ammo station nerf, full value through level 25
+  reload: { st: 'ammo', name: 'Reload Speed', icon: 'n_reload', desc: 'reload time', v: 0.03, mile: 20, fl: 0.02, u: 'sec', neg: true, c: 40, g: 1.18 },   // v131 (Chase): ammo station nerf, full value through level 20
+  regammo: { st: 'ammo', name: 'Regenerated Ammo', icon: 'n_refill', desc: 'rounds refilled every 2 s', v: 0.1, mile: 20, fl: 0.1, u: 'frac', c: 80, g: 1.2 },   // v131 (Chase): ammo station nerf, full value through level 20
   // Treasury
   golden: { st: 'treasury', name: 'Golden Touch', icon: 'n_gold', desc: 'Shards from kills', v: 0.05, mile: 10, fl: 0.001, u: 'pct', c: 80, g: 1.15 },
 };
