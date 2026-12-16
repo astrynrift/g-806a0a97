@@ -5095,8 +5095,9 @@ const TW_BASE = {
   R: { name: 'Spotlight', icon: 'n_spot', lights: 1, rad: 150, amp: 0.25, spd: 380, dur: 5, linger: 0.4, col: '#ffffff' },
 };
 const TW_DESC = { L: 'A rainbow volley: quick beams hit enemies one after another for 5 s, 70 per beam', R: 'A spotlight finds the biggest crowd for 5 s. Lit enemies take 25% more damage' };
-const TW_COOL = 12;   // seconds after a show ends before the button is ready again
-function twCost(uses) { return Math.round((120 + 6 * Math.max(1, GS.wave)) * Math.pow(1.3, uses || 0) / 5) * 5; }   // rises 30% each use, resets each run
+/* v128 (Chase): no 12 s cooldown any more. Each tower is a button use, once per wave (the two towers separately), on every wave. */
+function twCost(uses) { return Math.round(50 * Math.pow(1.5, uses || 0)); }   // v128 (Chase): 50 Shards first use, +50% per later use of that same tower, rounded half-up from the base (50, 75, 113, 169, ...); each tower counted separately, resets each run
+function twUsedNow(st) { return st.usedWave != null && st.usedWave === GS.wave; }   // v128: this tower was already used in the current wave
 Object.assign(CRAFTS, {
   strobe:     { from: 'twL', name: 'Strobe Rig', price: 600, desc: 'Beams fire in strobing bursts on the beat, 100 each. Every beam slows its target by 25%', strobe: true, slow: 0.25, hit: 100 },
   bassdrop:   { from: 'twL', name: 'Bass Drop', price: 600, desc: 'Thicker, harder beams, 95 each', hit: 95, wid: 6.3, bass: true },
@@ -5159,11 +5160,11 @@ function twOffer() {
   for (const b of TW_BTN) { if (!twState(b.s).own) continue; const d = Math.hypot(P.x - b.x, P.y - b.y); if (d < TW_RANGE && d < bd) { bd = d; best = b; } }
   return best;
 }
-function twWhy(s) { const st = twState(s); if (evBlackout()) return 'Power out'; if (st.actT > 0) return 'Running ' + Math.ceil(st.actT) + 's'; if (st.cdT > 0) return 'Ready in ' + Math.ceil(st.cdT) + 's'; if (GS.phase !== 'wave') return 'Waves only'; return ''; }
+function twWhy(s) { const st = twState(s); if (evBlackout()) return 'Power out'; if (st.actT > 0) return 'Running ' + Math.ceil(st.actT) + 's'; if (GS.phase !== 'wave') return 'Waves only'; if (twUsedNow(st)) return 'Used this wave'; return ''; }
 function twActivate(s) {
   const st = twState(s); if (!st.own || twWhy(s)) return false;
   const c = twCost(st.uses); if (!canPay(c)) { toast('Not enough Shards'); return false; }
-  pay(c); st.uses = (st.uses || 0) + 1; const d = twDef(s); st.actT = d.dur; st.dur = d.dur;
+  pay(c); st.uses = (st.uses || 0) + 1; st.usedWave = GS.wave; const d = twDef(s); st.actT = d.dur; st.dur = d.dur;
   const R = TWR[s]; R.t = 0; R.step = -1; R.ptr = 0; R.last = null; R.run = 0; R.recent = null; R.sn = 0; R.bp = 0; R.beat = -1; R.flashT = 0; R.fx = []; R.list = null; R.ptr = 0; R.cc = R.cc || 0; R.kickT = 0; R.t0 = performance.now();
   if (R.spots) for (const sp of R.spots) { sp.re = 0; sp.vx = 0; sp.vy = 0; }
   twStartSound(s, d); return true;
@@ -5194,9 +5195,8 @@ function twUpdate(dt) {
     if (act) {
       const d = twDef(s); R.t += dt; st.actT -= dt;
       if (s === 'L') twLeft(d, R, dt); else twRight(d, R, dt);
-      if (st.actT <= 0) { st.actT = 0; st.cdT = TW_COOL; twFinish(s, d, R); }
+      if (st.actT <= 0) { st.actT = 0; twFinish(s, d, R); }
     } else {
-      if (st.cdT > 0) st.cdT = Math.max(0, st.cdT - dt);
       if (s === 'R' && R.spots && R.vis > 0) twMoveSpots(R, twDef('R'), dt, false);
       if (s === 'R') twAim(R, dt);
     }
@@ -5349,7 +5349,6 @@ function drawTowers(ctx, t) {
     const ready = !twWhy(b.s), cr = 4.6 * s;
     ctx.beginPath(); ctx.arc(x0, y0, cr, 0, TAU); ctx.fillStyle = on ? (b.s === 'L' ? 'hsl(' + (t * 90 % 360) + ',90%,68%)' : '#f4f8ff') : ready ? (b.s === 'L' ? '#ff7ad9' : '#dfe9ff') : 'rgba(142,166,232,0.35)'; ctx.fill();
     if (on) { ctx.beginPath(); ctx.arc(x0, y0, cr + 3 * s, -Math.PI / 2, -Math.PI / 2 + TAU * (st.actT / (st.dur || 5))); ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 1.6 * s; ctx.stroke(); }
-    else if (st.cdT > 0) { ctx.beginPath(); ctx.arc(x0, y0, cr + 3 * s, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - st.cdT / TW_COOL)); ctx.strokeStyle = 'rgba(142,166,232,0.9)'; ctx.lineWidth = 1.6 * s; ctx.stroke(); }
     else if (ready) { const p = 0.5 + 0.5 * Math.sin(t * 4); ctx.beginPath(); ctx.arc(x0, y0, cr + (2.5 + p * 1.5) * s, 0, TAU); ctx.strokeStyle = 'rgba(255,255,255,' + (0.25 + p * 0.25) + ')'; ctx.lineWidth = 1.2 * s; ctx.stroke(); }
   }
   const L = GS.tw.L, Rr = GS.tw.R;
