@@ -4081,7 +4081,7 @@ Object.assign(MOVES, {
       if (done && (m.n || 1) < (bmHalf(e) ? 3 : 2)) { e.mv = { id: 'crownrush', t: 0, tele: 0.5, again: true, n: (m.n || 1) + 1 }; MOVES.crownrush.start(e, e.mv); return false; }
       return done; } },
   arena: { name: 'Closing Arena', tele: 0.05, slow: 0.6,
-    start(e, m) { m.skip = SOVX.some((o) => o.type === 'arena' && o.own === e); if (m.skip) return; SOVX.push({ type: 'arena', own: e, src: 'arena', t: 0, tele: 1.0, close: 5.0, life: 8.0, x: P.x, y: P.y, W0: 620, H0: 340, W1: 230, H1: 150, hw: 620, hh: 340, col: '#ff2a4d', cd: 0 }); sfx('tele'); },
+    start(e, m) { m.skip = SOVX.some((o) => o.type === 'arena' && o.own === e); if (m.skip) return; SOVX.push({ type: 'arena', own: e, src: 'arena', t: 0, tele: 1.0, close: 5.0, life: 7.0, x: P.x, y: P.y, W0: 620, H0: 340, W1: 230, H1: 150, hw: 620, hh: 340, col: '#ff2a4d', cd: 0 }); sfx('tele'); },
     act(e, m) { return m.skip || m.t > 1.0; } },
 });
 /* kits: Sovereign 9 is mostly the old kit; each later one swaps more old moves for its own, Sovereign 15 has none of the old ones */
@@ -6906,7 +6906,7 @@ function drawStationsLive(ctx, t) {
   for (const st of GS_ST) {
     if (!onScreen(st.x, st.y, Math.max(st.w, st.h) * s + 40)) continue;
     const near = GS.active === st || st.d < 46, W = st.w, H = st.h, round = staRound(st);
-    const notReady = (st.key === 'hatch' && (waveCdLeft(GS.hatchReady) > 0 || GS.deck)) || (st.key === 'portal' && waveCdLeft(GS.warpReady) > 0) || (st.key === 'treasury' && !chestReady()) || (st.key === 'vending' && waveCdLeft(GS.vendReady) > 0);
+    const notReady = (st.key === 'hatch' && (waveCdLeft(GS.hatchReady) > 0 || GS.deck || hatchSovOff())) || (st.key === 'portal' && waveCdLeft(GS.warpReady) > 0) || (st.key === 'treasury' && !chestReady()) || (st.key === 'vending' && waveCdLeft(GS.vendReady) > 0);
     if (!near && !notReady) continue;
     ctx.save(); ctx.setTransform(s, 0, 0, s, sx(st.x), sy(st.y)); ctx.rotate(st.r || 0);
     if (notReady) { ctx.fillStyle = 'rgba(12,15,24,0.55)'; if (round) circ(ctx, 0, 0, Math.min(W, H) / 2 - 1); else rr(ctx, -W / 2 + 1, -H / 2 + 1, W - 2, H - 2, Math.min(W, H) * 0.16); ctx.fill(); }
@@ -7678,8 +7678,9 @@ function warp(st) {
   const c = portalCost();
   pay(c); GS.warpUses = (GS.warpUses || 0) + 1; GS.warpReady = wavesDone() + 2; P.x = dest.x; P.y = dest.y; camX = P.x; camY = P.y; dest.blocked = true; st.blocked = false; return true;   // v126 (Chase): teleporter cooldown is 2 waves
 }
+function hatchSovOff() { return GS.phase === 'wave' && isSovWave(GS.wave); }   // v134 (Chase): the Upper Deck is disabled during Sovereign waves
 function useHatch() {
-  if (waveCdLeft(GS.hatchReady) > 0 || GS.deck || !DECK) return false; const c = hatchCost(); if (!canPay(c)) return false;
+  if (hatchSovOff() || waveCdLeft(GS.hatchReady) > 0 || GS.deck || !DECK) return false; const c = hatchCost(); if (!canPay(c)) return false;
   pay(c); GS.hatchUses = (GS.hatchUses || 0) + 1; GS.hatchReady = wavesDone() + 2;   // v126 (Chase): Upper Deck cooldown is 2 waves
   GS.deck = { x: DECK.x, y: DECK.y, end: GS.t + GS.stats.deckStay };
   P.x = DECK.x; P.y = DECK.y; camX = P.x; camY = P.y; return true; // you arrive in the middle of the deck and can walk around on it
@@ -7705,7 +7706,7 @@ function deckInside(x, y, r) { // keep a circle of radius r on the deck
 }
 function deckBlocks(x, y, r) { const q = deckOutside(x, y, r); return Math.abs(q[0] - x) > 1e-6 || Math.abs(q[1] - y) > 1e-6; }
 function updateDeck() {
-  if (GS.deck && GS.t >= GS.deck.end) { GS.deck = null; if (HATCH_ST) { P.x = HATCH_ST.x + 34; P.y = HATCH_ST.y; const q = resolveCollisions(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; HATCH_ST.blocked = true; } toast('Back down from the Upper Deck'); }
+  if (GS.deck && (GS.t >= GS.deck.end || hatchSovOff())) { GS.deck = null; if (HATCH_ST) { P.x = HATCH_ST.x + 34; P.y = HATCH_ST.y; const q = resolveCollisions(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; HATCH_ST.blocked = true; } toast('Back down from the Upper Deck'); }
 }
 // enemies path on the walk grid, so mark the deck (plus a small enemy-sized margin) as not walkable for them:
 // the flow field then routes them around the deck instead of pressing them straight into its edge. Shots use WG.pass, which is unchanged.
@@ -8023,8 +8024,8 @@ function bodyHtml(st) {
   if (k === 'portal') { const left = waveCdLeft(GS.warpReady), cd = left > 0; return row({ id: 'warp', icon: 'warp', name: 'Warp', desc: 'Jump to the ' + (st.pad === 0 ? 'East' : 'North') + ' Portal', fx: cd ? 'Cooling down · ' + left + ' wave' + (left > 1 ? 's' : '') : 'Cooldown 2 waves', btns: btn({ cost: portalCost(), act: 'warp', ok: !cd }) }) +
       '<div class="note">Used ' + (GS.warpUses || 0) + '× this run. Starts at 100 and doubles after each use. Cooldown is 2 waves.</div>'; }
   if (k === 'hatch') {
-    const left = waveCdLeft(GS.hatchReady), cd = left > 0, c = hatchCost();
-    return row({ id: 'lift', icon: 'hatch', name: 'Lift to the Upper Deck', desc: 'Safe for ' + fnum(S.deckStay) + ' s: nothing can hit you, and you can still shoot. Then you drop back here.', fx: cd ? 'Cooling down · ' + left + ' wave' + (left > 1 ? 's' : '') : 'Cooldown 2 waves', cls: 'running', btns: btn({ cost: c, act: 'hatch', ok: !cd && !GS.deck }) }) +
+    const left = waveCdLeft(GS.hatchReady), cd = left > 0, c = hatchCost(), sovOff = hatchSovOff();
+    return row({ id: 'lift', icon: 'hatch', name: 'Lift to the Upper Deck', desc: 'Safe for ' + fnum(S.deckStay) + ' s: nothing can hit you, and you can still shoot. Then you drop back here.', fx: sovOff ? 'Disabled on Sovereign waves' : cd ? 'Cooling down · ' + left + ' wave' + (left > 1 ? 's' : '') : 'Cooldown 2 waves', cls: 'running', btns: btn({ cost: c, act: 'hatch', ok: !sovOff && !cd && !GS.deck }) }) +
       '<div class="note">Used ' + (GS.hatchUses || 0) + '× this run. Starts at 200 and doubles after each use. Cooldown is 2 waves. An emergency save, not a habit.</div>';
   }
   return '';
