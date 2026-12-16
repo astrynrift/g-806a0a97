@@ -1878,6 +1878,13 @@ const ETYPES = {
   seeker:   { name: 'Colossus Seeker', col: '#ffc83d', hp: 600, spd: 120, dmg: 0, sh: 2, r: 13, from: 1e9, w: 0, late: true },
   pod:      { name: 'Titan Pod', col: '#ff2e63', hp: 120, spd: 0, dmg: 7, sh: 2, r: 10, from: 1e9, w: 0, late: true },        // spawned by a Cradle Titan only
   shardcore:{ name: 'Shard Core', col: '#ff2e63', hp: 360, spd: 55, dmg: 10, sh: 6, r: 16, from: 1e9, w: 0, late: true },   // 3 split off a dead Titan (40% HP each)
+  /* v127 Fuse Mine (Chase 2026-12-15): wave 90+ suicide bomber. Not picked by weight: startWave adds FUSE.count(w) and takes out 3 smaller-enemy slots for each
+     (Chasers first, then Flankers, then Swarmlings). Starts at the regular Flanker's move speed (spd 120, 'fast' group) and ramps the longer it lives (FUSE).
+     Touching you = it blows up for 25% of max health, ignoring defence (shields soak it). Shot down first = it just pops. */
+  fuse:     { name: 'Fuse Mine', col: '#ff2b2b', hp: 420, spd: 120, dmg: 0, sh: 8, r: 19, from: 1e9, w: 0, slot: 3, late: true },
+  /* v127 Acid Spark (Chase 2026-12-15): wave 220+. Moves at the last Colossus form's speed (spd 108, 'heavy' group, x1.15 like it), the 3rd fastest.
+     Teleports onto you every 10 s when close enough, damage over time, then back; touching you while chasing = a big damage over time (ACID). */
+  acid:     { name: 'Acid Spark', col: '#d6ff1f', hp: 90, spd: 108, dmg: 6, sh: 4, r: 16, from: 1e9, w: 0, slot: 2, late: true },
 };
 const BOSS = { hp: 720, dmg: 25, spd: 46, r: 44, col: '#ff4fa3', sh: 60, cores: 5, hpGrow: 0.15, dmgGrow: 0.10 };
 const SOV = { mult: 2.45, hpGrow: 0.5, dmgGrow: 0.25, r: 50, sh: 150, cores: 15, cols: ['#9a6bff', '#c93bff', '#ff2a4d', '#ff6b2a', '#6b8bff', '#ff3dd6', '#e0303a', '#8a3bff'] };
@@ -1888,7 +1895,7 @@ const CROWD_CAP = 200;
    toward a cap. Each group has its own cap on the multiplier. The Charger dash and Sovereign dash bursts are not scaled. */
 const ESPD = { start: 4, tau: 46.77804747387688, p: 1.3,   // stretched from 18 (Chase 2026-12-09) so the pacer, the regular Dodger, reaches T at wave 60; same caps
   cap: { normal: 3.3085, fast: 2.2825, heavy: 2.1115, boss: 1.684 },   // 5% gentler than 3.7 / 2.5 / 2.3 / 1.8 (extra above 1 x 0.95), then another 10% gentler (extra above 1 x 0.9, Chase 2026-12-15; was 3.565 / 2.425 / 2.235 / 1.76)
-  group: { chaser: 'normal', splitter: 'normal', charger: 'normal', dodger: 'fast', swarm: 'fast', bruiser: 'heavy', mender: 'heavy', spitter: 'heavy', warden: 'heavy', sower: 'heavy', titan: 'heavy', jugg: 'heavy', colossus: 'heavy', seeker: 'fast', pod: 'heavy', shardcore: 'heavy', stalker: 'fast', boss: 'boss', sov: 'boss' } };
+  group: { chaser: 'normal', splitter: 'normal', charger: 'normal', dodger: 'fast', swarm: 'fast', bruiser: 'heavy', mender: 'heavy', spitter: 'heavy', warden: 'heavy', sower: 'heavy', titan: 'heavy', jugg: 'heavy', colossus: 'heavy', seeker: 'fast', pod: 'heavy', shardcore: 'heavy', stalker: 'fast', fuse: 'fast', acid: 'heavy', boss: 'boss', sov: 'boss' } };
 
 /* ---------- 20 open-space personal weapons + 3 crafts each (Chase 2026-12-12) ----------
    Rules: no homing / lock-on / seeking, no knockback, nothing bounces off walls. Every type starts with 'x_' and is run by 14b-weapons-ext.js.
@@ -3222,6 +3229,8 @@ function startWave(w) {
   // Each is a bigger version of a type this wave already has (types vary when possible), spread evenly through the wave with a little jitter.
   juggAddToWave(list, w);   // v110: Juggernauts from wave 115, 3 smaller enemies out for each
   colossusAddToWave(list, w);   // v112: Colossus from wave 150 (1, rising to 5 by wave 200), 5 smaller enemies out for each
+  fuseAddToWave(list, w);   // v127: Fuse Mines from wave 90 (6, 20 by wave 120, 30 from wave 150), 3 smaller-enemy slots out for each
+  acidAddToWave(list, w);   // v127: Acid Sparks from wave 220 (4, +1 every 10 waves, up to 8), 2 smaller-enemy slots out for each
   const regular = [...new Set(list.filter((q) => q.kind !== 'swarm' && !ETYPES[q.kind].late).map((q) => q.kind))];   // late types never become mini bosses if (!regular.length) regular.push('chaser');
   const nMini = miniBossCount(w), base = list.length;
   const spots = []; for (let i = 0; i < nMini; i++) spots.push(Math.min(base, Math.max(0, Math.round(base * ((i + 0.5) / nMini + (Math.random() - 0.5) * 0.5 / nMini)))));
@@ -3482,11 +3491,13 @@ function updateEnemies(dt) {
       else { e.stuckT = (e.stuckT || 0) + dt; if (e.stuckT > 1.5) { e.stuckT = 0; unstickEnemy(e, ok); e.ux = e.x; e.uy = e.y; } }
     }
     // touching the player
-    if (!onDeck && !hidden) {
+    if (!onDeck && !hidden && !(e.kind === 'acid' && e.st !== 'walk')) {   // v127: an Acid Spark mid-teleport has no contact hit
       const cx = P.x - e.x, cy = P.y - e.y, cd = Math.hypot(cx, cy), touch = e.r * 0.85 + P.r;
       if (cd < touch) {
         const push = (touch - cd) / (cd || 1); { const qx = e.x - cx * push * 0.6, qy = e.y - cy * push * 0.6; if (walkable(qx, qy) && !deckBlocks(qx, qy, e.r)) { e.x = qx; e.y = qy; } } // never shove an enemy into a wall
-        if (e.kind === 'seeker') { if (!(e.launchT > 0) && GS.csGrace <= 0 && !GS.over) seekerBlast(e); }   // armed once its launch ends
+        if (e.kind === 'fuse') { if (GS.csGrace <= 0 && !GS.over) fuseBlast(e); }   // v127: blows up on touch
+        else if (e.kind === 'acid') { if (e.hitCd <= 0 && GS.csGrace <= 0 && !GS.over) { e.hitCd = ACID.touchT; pDot(ACID.touchDmg, ACID.touchT, e, true); FX.push({ en: 1, type: 'ring', x: P.x, y: P.y, r: P.r + 8, col: ACID.col, t: 0, life: 0.3 }); } }   // v127: touch while chasing = big DoT (one per Spark at a time)
+        else if (e.kind === 'seeker') { if (!(e.launchT > 0) && GS.csGrace <= 0 && !GS.over) seekerBlast(e); }   // armed once its launch ends
         else if (e.hitCd <= 0 && e.kind === 'jugg') { if (GS.csGrace <= 0 && !GS.over) juggTouch(e); else e.hitCd = 0.8; }
         else if (e.hitCd <= 0) { e.hitCd = e.boss ? 1 : 0.8; if (e.boss || e.mini) bmLog('contact', e.dmg); playerHit(e.dmg, e); if (e.st === 'dash') { e.st = 'walk'; e.cd = 2.2; } }
       }
@@ -3757,7 +3768,7 @@ function updateBossFx(dt) {
     if (s.r >= s.R) { SHOCK[i] = SHOCK[SHOCK.length - 1]; SHOCK.pop(); } }
 }
 function bmLog(k, d) { if (GS.deck || GS.vanishT > 0) return; HITLOG[k] = (HITLOG[k] || 0) + d; }
-function resetBossFx() { TELE.length = 0; HAZ.length = 0; SHOCK.length = 0; MINES.length = 0; SIGILS.length = 0; XO.length = 0; }   // MINES/SIGILS (13c-late.js) are transient: never saved
+function resetBossFx() { PDOT.length = 0; TELE.length = 0; HAZ.length = 0; SHOCK.length = 0; MINES.length = 0; SIGILS.length = 0; XO.length = 0; }   // MINES/SIGILS (13c-late.js) are transient: never saved
 
 /* ---------- drawing (main canvas, under the bullets) ---------- */
 function drawBossFx(ctx) {
@@ -3827,7 +3838,7 @@ function deckSlide(e, mx, my, step, ok) {
    Cradle Titan: 3 orbiting pods (real enemies, 120 HP) fire slow straight shots; each broken pod makes the core take +1/6 more damage (+50% with all 3 gone).
                  On death it splits into 3 Shard Cores (40% of its HP). WV.total is bumped for every pod and core so waves always end.
    MINES and SIGILS are transient (cleared in resetBossFx, never written into run saves). */
-const LATE_KINDS = { warden: 1, sower: 1, stalker: 1, titan: 1, shardcore: 1, pod: 1, jugg: 1, colossus: 1, seeker: 1 };
+const LATE_KINDS = { warden: 1, sower: 1, stalker: 1, titan: 1, shardcore: 1, pod: 1, jugg: 1, colossus: 1, seeker: 1, fuse: 1, acid: 1 };
 /* v110 Juggernaut: 2 at wave 115, +1 about every 4.4 waves, 10 per wave from wave 150 on. Each one replaces 3 smaller enemies in its wave.
    Every contact hit it lands adds a stack: +25% contact damage and +20% attack speed per stack (stacks last its whole life, no decay).
    Attack speed is capped at 4x (0.2 s between contact hits) for sanity; damage has no cap. The ring around it lights one of 8 segments per stack. */
@@ -3880,6 +3891,56 @@ function seekerBlast(e) {   // a Seeker that touches you explodes: it is gone (n
   FX.push({ en: 1, type: 'ring', x: e.x, y: e.y, r: COLO.blastR * 0.6, col: '#ffffff', t: 0, life: 0.25 });
   sfx('boom'); const dmg = GS.stats.maxHp * COLO.blastK; bmLog('seeker', dmg); playerHit(dmg, e, true);
 }
+/* v127 Fuse Mine + Acid Spark (Chase 2026-12-15) */
+const FUSE = { from: 90, mid: 120, full: 150, n0: 6, n1: 20, n2: 30, swap: 3, rampPer: 0.15, rampMax: 1.8, blastK: 0.25, blastR: 64,
+  count(w) { return w < this.from ? 0 : w >= this.full ? this.n2 : w >= this.mid ? Math.round(this.n1 + (this.n2 - this.n1) * (w - this.mid) / (this.full - this.mid)) : Math.round(this.n0 + (this.n1 - this.n0) * (w - this.from) / (this.mid - this.from)); },
+  swapOrder: ['chaser', 'dodger', 'swarm', 'charger', 'spitter', 'mender', 'splitter'] };
+const ACID = { from: 220, n0: 4, every: 10, nMax: 8, swap: 2, range: 260, cd: 10, cd0: 2, tell: 0.35, on: 0.45, tpDmg: 15, tpT: 3, touchDmg: 60, touchT: 4, spin: 1.1, col: '#d6ff1f',
+  count(w) { return w < this.from ? 0 : Math.min(this.nMax, this.n0 + Math.floor((w - this.from) / this.every)); },
+  swapOrder: ['dodger', 'swarm', 'chaser', 'charger', 'spitter', 'mender', 'splitter'] };
+function lateSwapIn(list, kind, n, swap, order) {   // put n of kind into the wave; each takes out swap small-enemy slots (a Swarmling pack is 5 slots)
+  if (!n) return 0; let need = n * swap, removed = 0;
+  for (const k of order) for (let i = list.length - 1; i >= 0 && need > 0; i--) if (list[i].kind === k && !list[i].mini) { list.splice(i, 1); need -= k === 'swarm' ? 5 : 1; removed++; }
+  const base = list.length;
+  for (let i = n - 1; i >= 0; i--) list.splice(Math.min(list.length, Math.round(base * (i + 0.5) / n)), 0, { kind });
+  return removed;
+}
+function fuseAddToWave(list, w) { return lateSwapIn(list, 'fuse', FUSE.count(w), FUSE.swap, FUSE.swapOrder); }
+function acidAddToWave(list, w) { return lateSwapIn(list, 'acid', ACID.count(w), ACID.swap, ACID.swapOrder); }
+function fuseBlast(e) {   // a Fuse Mine that touches you blows up: it is gone (no reward) and you take 25% of max health, ignoring defence (shields soak it)
+  e.dead = true; e.hp = 0; WV.killed++;
+  FX.push({ en: 1, type: 'blast', x: e.x, y: e.y, r: FUSE.blastR, col: ETYPES.fuse.col, t: 0, life: 0.4 });
+  FX.push({ en: 1, type: 'ring', x: e.x, y: e.y, r: FUSE.blastR * 0.6, col: '#ffffff', t: 0, life: 0.25 });
+  sfx('boom'); const dmg = GS.stats.maxHp * FUSE.blastK; bmLog('fuse', dmg); playerHit(dmg, e, true);
+}
+/* damage over time on the player (Acid Spark): ticks every 0.5 s through playerHit, so defence, shields and the in-wave ramp apply like any enemy hit */
+const PDOT = [];
+function pDot(total, dur, own, big) { if (PDOT.length >= 24) return; const n = Math.max(1, Math.round(dur / 0.5)); PDOT.push({ per: total / n, n, tick: 0.5, t: 0, life: dur, own, big: !!big }); }
+function updatePDot(dt) {
+  for (let i = PDOT.length - 1; i >= 0; i--) { const q = PDOT[i]; q.t += dt; q.tick -= dt;
+    if (q.tick <= 0 && q.n > 0) { q.tick += 0.5; q.n--; bmLog(q.big ? 'acidTouch' : 'acidTp', q.per); playerHit(q.per, null, false, q.own); }
+    if (q.n <= 0) { PDOT[i] = PDOT[PDOT.length - 1]; PDOT.pop(); } }
+}
+function acidFx(x, y, r) { if (FX.length < 480) FX.push({ en: 1, type: 'ring', x, y, r, col: ACID.col, t: 0, life: 0.35 }); }
+function acidBrain(e, dt, dist, blind) {   // chase -> (close enough, cooldown ready) 0.35 s tell -> appears on you (DoT) -> 0.45 s -> back to where it was -> chase
+  e.spin = (e.spin || 0) + ACID.spin * dt; e.stT -= dt;
+  if (e.st === 'tell') {
+    if (e.stT > 0) return 0;
+    if (blind || GS.over) { e.st = 'walk'; e.tpCd = 1; return 1; }
+    e.ox = e.x; e.oy = e.y; acidFx(e.x, e.y, 16);
+    const a = Math.atan2(e.y - P.y, e.x - P.x); e.x = P.x + Math.cos(a) * 4; e.y = P.y + Math.sin(a) * 4; acidFx(e.x, e.y, 10);
+    e.st = 'on'; e.stT = ACID.on; e.tpN = (e.tpN || 0) + 1; sfx('tele'); if (GS.csGrace <= 0) pDot(ACID.tpDmg, ACID.tpT, e, false);
+    return 0;
+  }
+  if (e.st === 'on') {
+    if (e.stT > 0) return 0;
+    acidFx(e.x, e.y, 16); e.x = e.ox; e.y = e.oy; acidFx(e.x, e.y, 10); e.ux = e.x; e.uy = e.y; e.stuckT = 0;
+    e.st = 'walk'; e.tpCd = ACID.cd; return 1;
+  }
+  e.tpCd -= dt;
+  if (e.tpCd <= 0 && !blind && dist < ACID.range && GS.csGrace <= 0) { e.st = 'tell'; e.stT = ACID.tell; return 0; }
+  return 1;
+}
 const MINES = [], SIGILS = [];
 const MINE = { every: 2.5, arm: 1, life: 14, perOwner: 12, cap: 60, r: 8, trig: 46, blast: 72, fuse: 0.3, dmgK: 2.5 };
 const WARDEN = { arc: Math.PI / 3, block: 0.85, turn: Math.PI / 2, bashWave: 60, bashTele: 0.6, bashR: 95, bashCone: 1.6, bashK: 1.6 };
@@ -3895,6 +3956,8 @@ function lateInit(e, o) {
   else if (e.kind === 'stalker') { e.cd = rnd(2.5, 4); e.st = 'walk'; }
   else if (e.kind === 'colossus') { colossusStage(e, o && o.stage ? o.stage : 0); const q = resolveCollisions(e.x, e.y, e.r * 0.7); if (walkable(q[0], q[1])) { e.x = q[0]; e.y = q[1]; } }
   else if (e.kind === 'seeker') { if (o && o.launch !== undefined) { e.ang = o.launch; e.launchT = COLO.launch; } }
+  else if (e.kind === 'acid') { e.tpCd = ACID.cd0; e.spin = Math.random() * TAU; }
+  else if (e.kind === 'fuse') { e.fT = 0; e.heat = 0; e.heatSt = 0; e.pp = Math.random(); }
   else if (e.kind === 'jugg') { e.stk = 0; const q = resolveCollisions(e.x, e.y, e.r * 0.7); if (walkable(q[0], q[1])) { e.x = q[0]; e.y = q[1]; } }
   else if (e.kind === 'titan') {
     { const q = resolveCollisions(e.x, e.y, e.r * 0.7); if (walkable(q[0], q[1])) { e.x = q[0]; e.y = q[1]; } }   // big body: settle into open floor
@@ -3918,6 +3981,11 @@ function titanSplit(e) {
 }
 /* returns a move-speed multiplier for this frame; may teleport the enemy */
 function lateBrain(e, dt, dx, dy, dist, blind) {
+  if (e.kind === 'fuse') {   // v127: speed ramps 15% of its start speed per second alive, capped at 1.8x (~5.3 s); heat drives the look
+    e.fT += dt; const m = Math.min(FUSE.rampMax, 1 + FUSE.rampPer * e.fT); e.heat = (m - 1) / (FUSE.rampMax - 1); e.heatSt = e.heat >= 0.97 ? 2 : e.heat >= 0.25 ? 1 : 0;
+    e.pp = (e.pp + dt * (1.1 + 2.6 * e.heat)) % 1; return m;
+  }
+  if (e.kind === 'acid') return acidBrain(e, dt, dist, blind);
   if (e.kind === 'warden') {
     const ta = Math.atan2(dy, dx), d = ((ta - e.face + Math.PI * 3) % TAU) - Math.PI, step = WARDEN.turn * dt * (e.freezeT > 0 || e.st === 'bash' ? 0 : 1);
     e.face += clamp(d, -step, step);
@@ -3987,6 +4055,7 @@ function lateHurt(e, amt, src) {
 }
 /* mines: arm, trigger on proximity, explode; player shots pop them early */
 function updateLate(dt) {
+  if (PDOT.length) updatePDot(dt);
   for (let i = MINES.length - 1; i >= 0; i--) {
     const m = MINES[i]; m.t += dt; let boom = false;
     if (m.fuse >= 0) { m.fuse -= dt; if (m.fuse <= 0) boom = true; }
@@ -4008,10 +4077,20 @@ function boltHitsMine(b, ox, oy, rad) {
     if (segDist(ox, oy, b.x, b.y, m.x, m.y) < MINE.r + rad + 2) { m.pop = true; if (b.blast) { b.dead = true; explode(b, b.x, b.y); return; } if (!b.wave) { if (b.pierce > 0) b.pierce--; else b.dead = true; } return; }
   }
 }
-function lateWaveEnd() { for (const m of MINES) FX.push({ en: 1,  type: 'ring', x: m.x, y: m.y, r: MINE.r, col: ETYPES.sower.col, t: 0, life: 0.3 }); MINES.length = 0; SIGILS.length = 0; XO.length = 0; }
+function lateWaveEnd() { PDOT.length = 0; for (const m of MINES) FX.push({ en: 1,  type: 'ring', x: m.x, y: m.y, r: MINE.r, col: ETYPES.sower.col, t: 0, life: 0.3 }); MINES.length = 0; SIGILS.length = 0; XO.length = 0; }
 /* drawing: mines, landing sigils, Warden plates, exposed marks (main canvas, under the shots) */
 function drawLate(ctx) {
   const d = V.dpr, s = V.s; ctx.lineCap = 'round';
+  if (PDOT.length && !GS.deck) {   // v127 acid on the player: one lime ring (teleport DoT) and/or one orange-lime double ring (touch DoT), a few drops circling. Plain strokes/fills.
+    let sm = null, bg = null; for (const q of PDOT) { if (q.big) { if (!bg || q.life - q.t > bg.life - bg.t) bg = q; } else if (!sm || q.life - q.t > sm.life - sm.t) sm = q; }
+    const X = sx(P.x), Y = sy(P.y), T = GS.t;
+    for (const q of [sm, bg]) { if (!q) continue; const big = q.big, fade = clamp((q.life - q.t) / 0.4, 0, 1), R = (big ? 30 : 22) * s;
+      ctx.strokeStyle = big ? 'rgba(255,90,60,' + (0.85 * fade).toFixed(2) + ')' : 'rgba(214,255,31,' + (0.8 * fade).toFixed(2) + ')'; ctx.lineWidth = (big ? 3 : 2) * s; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke();
+      if (big) { ctx.strokeStyle = 'rgba(214,255,31,' + (0.8 * fade).toFixed(2) + ')'; ctx.lineWidth = 1.6 * s; ctx.beginPath(); ctx.arc(X, Y, R - 5 * s, 0, TAU); ctx.stroke(); }
+      const n = big ? 7 : 4; ctx.fillStyle = big ? 'rgba(255,120,80,' + (0.95 * fade).toFixed(2) + ')' : 'rgba(214,255,31,' + (0.95 * fade).toFixed(2) + ')'; ctx.beginPath();
+      for (let j = 0; j < n; j++) { const a = T * (big ? 3.2 : 2.2) + j * TAU / n, rr = R + (3 + 2 * Math.sin(T * 6 + j)) * s, bx = X + Math.cos(a) * rr, by = Y + Math.sin(a) * rr - ((T * 40 + j * 9) % 14) * s * 0.6, br = (big ? 3.2 : 2.4) * s; ctx.moveTo(bx + br, by); ctx.arc(bx, by, br, 0, TAU); }
+      ctx.fill(); }
+  }
   for (const m of MINES) {
     if (!onScreen(m.x, m.y, 100 * s)) continue; const X = sx(m.x), Y = sy(m.y), armed = m.t >= MINE.arm, k = 1 - Math.max(0, m.t - MINE.life + 1.5) / 1.5;
     const blink = m.fuse >= 0 ? (Math.floor(GS.t * 16) % 2 ? 1 : 0.35) : 1;
@@ -4039,6 +4118,12 @@ function drawLateOver(ctx, e) {   // per-enemy extras, drawn right after the bod
     const bx = X - Math.cos(e.face) * e.r * 0.45 * s, by = Y - Math.sin(e.face) * e.r * 0.45 * s; ctx.fillStyle = '#ffe2cc'; ctx.beginPath(); ctx.arc(bx, by, 3.6 * s, 0, TAU); ctx.fill();   // weak rear core
   } else if (e.kind === 'stalker' && e.st === 'exposed') {
     ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.5 * d; ctx.setLineDash([3 * d, 4 * d]); ctx.beginPath(); ctx.arc(X, Y, (e.r + 8) * s, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  } else if (e.kind === 'fuse') {   // v127 pulse ring: shrinks onto the body each beat; beats faster and brighter as it heats up
+    if (e.heat > 0.04) { const ph = e.pp, h = e.heat, rr = e.r * s * (1.2 + 0.5 * (1 - ph)), a = (0.25 + 0.6 * ph) * (0.6 + 0.4 * h); ctx.strokeStyle = 'rgba(255,121,103,' + a.toFixed(2) + ')'; ctx.lineWidth = Math.max(1.5, e.r * s * 0.1); ctx.beginPath(); ctx.arc(X, Y, rr, 0, TAU); ctx.stroke(); }
+  } else if (e.kind === 'acid' && e.st === 'tell') {   // v127 teleport tell: a lime ring closing in plus four sparks
+    const k = clamp(1 - e.stT / ACID.tell, 0, 1), R = (34 - 14 * k) * s; ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(214,255,31,' + (0.35 + 0.6 * k).toFixed(2) + ')'; ctx.lineWidth = (1.5 + 1.5 * k) * d; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(240,255,190,0.85)'; ctx.lineWidth = 1.6 * d; ctx.beginPath(); for (let j = 0; j < 4; j++) { const a = j * TAU / 4 + 0.78 + e.spin, r0 = R + 3 * s, r1 = r0 + (10 * (1 - k) + 3) * s; ctx.moveTo(X + Math.cos(a) * r0, Y + Math.sin(a) * r0); ctx.lineTo(X + Math.cos(a) * r1, Y + Math.sin(a) * r1); } ctx.stroke();
   } else if (e.kind === 'seeker') {   // short tapered energy trail behind the dart
     const L = (e.launchT > 0 ? 26 : 20) * s, bx = X - Math.cos(e.ang) * e.r * 0.7 * s, by = Y - Math.sin(e.ang) * e.r * 0.7 * s, tx = bx - Math.cos(e.ang) * L, ty = by - Math.sin(e.ang) * L;
     ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,200,61,0.35)'; ctx.lineWidth = 5 * d; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tx, ty); ctx.stroke();
@@ -5636,6 +5721,16 @@ const SHAPES = {
   boss: { sil: buildSpiky(reg(6, 3.1, -60), { 0: { r: 5, w: 0.56 }, 1: { r: 5, w: 0.56 }, 2: { r: 5, w: 0.56 }, 3: { r: 5, w: 0.56 }, 4: { r: 5, w: 0.56 }, 5: { r: 5, w: 0.56 } }), k: 3.4, ir: 1.35, rot: false,
     det: [{ s: reg(6, 2.15, -60), w: 0.42 }, { c: 0.8, core: 0.6 }] },
 };
+/* v127 Fuse Mine (mockup A, radius 19): eight-spike mine; three heat looks (core grows and goes white-hot, colour warms) chosen by how long it has lived.
+   v127 Acid Spark (mockup C): lime four-point star with an inner diamond and core; spins slowly, no trail. */
+(() => { const circ = (r, n) => Array.from({ length: n }, (_, i) => [r * Math.cos(i / n * TAU), r * Math.sin(i / n * TAU)]);
+  const sil = []; for (let i = 0; i < 8; i++) { const a = 45 * i; sil.push(pol(2.0, a - 11), pol(2.62, a - 3.5), pol(2.62, a + 3.5), pol(2.0, a + 11), pol(2.0, a + 18), pol(2.0, a + 22.5), pol(2.0, a + 27), pol(2.0, a + 34)); }
+  const c0 = hex2rgb('#ff2b2b'), hot = [255, 196, 160], coreR = [0.55, 0.72, 0.9], coreW = [0.55, 0.8, 0.97], warm = [0, 0.22, 0.42];
+  for (let st = 0; st < 3; st++) SHAPES['fuse' + st] = { sil, k: 2.6, ir: 1.25, rot: false, colH: mixc(c0, hot, warm[st]).map(Math.round), det: [{ s: circ(1.28, 24), w: 0.34 }, ...(st >= 1 ? [{ s: circ(0.95, 20), w: 0.22 }] : []), { c: coreR[st], core: coreW[st] }] };
+  SHAPES.fuse = SHAPES.fuse0;
+  const as = []; for (let i = 0; i < 8; i++) as.push(pol(i % 2 ? 1.05 : 2.6, 45 * i + 45));
+  SHAPES.acid = { sil: as, k: 2.6, ir: 0.9, rot: false, det: [{ s: reg(4, 1.15, 0), w: 0.34 }, { c: 0.55 * 0.92, core: 0.55 }] };
+})();
 /* a crescent whose horns point forward (+x): outer circle R=2, inner circle r=1.65 offset +0.85 */
 function crescentPts() {
   const R = 2, r = 1.65, d = 0.85, pts = [], tx = (R * R - r * r + d * d) / (2 * d), ty = Math.sqrt(Math.max(0, R * R - tx * tx)), ta = Math.atan2(ty, tx), ia = Math.atan2(ty, tx - d);
@@ -5701,7 +5796,7 @@ function chunkPath(ctx, R) {
 const ART = { cache: new Map(), s: 0 };
 function artReset() { ART.cache.clear(); ART.s = V.s; }
 function shapeOf(kind, sov) { return kind === 'sov' ? sovShape(sov) : SHAPES[kind]; }
-function colOf(kind, sov) { return kind === 'sov' ? sovShape(sov).col : hex2rgb(kind === 'boss' ? BOSS.col : ETYPES[kind].col); }
+function colOf(kind, sov) { if (kind !== 'sov' && SHAPES[kind] && SHAPES[kind].colH) return SHAPES[kind].colH; return kind === 'sov' ? sovShape(sov).col : hex2rgb(kind === 'boss' ? BOSS.col : ETYPES[kind].col); }
 /* opts: tier (plates), crack (0/1: mid-break look of `tier`), flash, size (mini boss), phase (iridescent shimmer frame), sov */
 function sprite(kind, rWorld, o) {
   const key = kind + '|' + rWorld + '|' + (o.tier || 0) + '|' + (o.crack ? 1 : 0) + '|' + (o.flash ? 1 : 0) + '|' + (o.phase || 0) + '|' + (o.sov || 0);
@@ -5838,6 +5933,29 @@ function renderGame(t) {
   drawEventsTop(ctx, t); drawLootTop(ctx, t);
   if (CS.on) drawCutscene(ctx); else if (IGN.tail) ignTailDraw();
 }
+/* v127 Fuse Mine heat trail: a tapered gradient wedge plus a thin core line, pre-drawn once per heat step (16 steps) and size, then ONE drawImage per mine (no shadowBlur, no per-frame gradients) */
+const FUSE_TR = new Map();
+function fuseTrailSprite(q, r) {
+  const key = q + '|' + r + '|' + V.s; let c = FUSE_TR.get(key); if (c) return c; if (FUSE_TR.size > 96) FUSE_TR.clear();
+  const s = V.s, h = q / 16, R = r * s, len = 115 * h * s, w = R * (0.26 + 0.12 * h), bx = Math.ceil(w + 3), H = Math.ceil(w * 2 + 6), by = H / 2, ex = bx + len;
+  c = document.createElement('canvas'); c.width = Math.ceil(ex + 3); c.height = H; const x = c.getContext('2d'); x.lineCap = 'round';
+  const gr = x.createLinearGradient(bx, by, ex, by); gr.addColorStop(0, 'rgba(255,43,43,0.12)'); gr.addColorStop(0.12, 'rgba(255,' + Math.round(43 + 80 * h) + ',' + Math.round(43 + 60 * h) + ',' + (0.42 + 0.3 * h).toFixed(2) + ')'); gr.addColorStop(0.55, 'rgba(255,60,50,' + (0.16 + 0.14 * h).toFixed(2) + ')'); gr.addColorStop(1, 'rgba(255,43,43,0)');
+  x.fillStyle = gr; x.beginPath(); x.arc(bx, by, w, Math.PI / 2, Math.PI * 1.5);
+  x.bezierCurveTo(bx + len * 0.3, by - w, bx + len * 0.7, by - w * 0.25, ex, by); x.bezierCurveTo(bx + len * 0.7, by + w * 0.25, bx + len * 0.3, by + w, bx, by + w); x.closePath(); x.fill();
+  const g2 = x.createLinearGradient(bx, by, bx + len * 0.55, by); g2.addColorStop(0, 'rgba(255,244,220,0)'); g2.addColorStop(0.15, 'rgba(255,244,220,' + (0.3 + 0.5 * h).toFixed(2) + ')'); g2.addColorStop(1, 'rgba(255,244,220,0)');
+  x.strokeStyle = g2; x.lineWidth = Math.max(1.5, R * 0.13); x.beginPath(); x.moveTo(bx, by); x.lineTo(bx + len * 0.55, by); x.stroke();
+  c = { c, bx, by }; FUSE_TR.set(key, c); return c;
+}
+function drawFuseTrails(ctx) {
+  let any = false; for (const e of EN) if (e.kind === 'fuse' && e._vis && e.heat > 0.04) { any = true; break; } if (!any) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; const s = V.s;
+  for (const e of EN) { if (e.kind !== 'fuse' || !e._vis || !(e.heat > 0.04)) continue;
+    const q = Math.max(1, Math.round(e.heat * 16)), sp = fuseTrailSprite(q, Math.round(e.r)), R = e.r * s, ca = Math.cos(e.ang), sa = Math.sin(e.ang);
+    if (e._fa < 1) ctx.globalAlpha = e._fa;
+    ctx.setTransform(-ca, -sa, sa, -ca, sx(e.x) - ca * R * 0.78, sy(e.y) - sa * R * 0.78); ctx.drawImage(sp.c, -sp.bx, -sp.by);
+    if (e._fa < 1) ctx.globalAlpha = 1; }
+  ctx.restore();
+}
 function drawFlankTrail(ctx) {   // Flanker dart/cut-in streak + tell line: plain fills/strokes, no shadowBlur
   let any = false; for (const e of EN) if (e.fl && e._vis && (e.fl.tr.length >= 6 || e.fl.s === 'tell')) { any = true; break; } if (!any) return;
   ctx.save(); ctx.lineCap = 'round'; ctx.globalCompositeOperation = 'lighter';
@@ -5851,7 +5969,7 @@ function drawFlankTrail(ctx) {   // Flanker dart/cut-in streak + tell line: plai
   ctx.restore();
 }
 function drawEnemyBodies(ctx) {
-  drawFlankTrail(ctx);
+  drawFlankTrail(ctx); drawFuseTrails(ctx);
   for (let pass = 0; pass < 2; pass++) for (const e of EN) {
     if (!e._vis || (pass === 0) === !!(e.boss || e.mini)) continue;
     const sp = e._sp, a = sprAngle(e), fa = e._fa; ctx.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(e.x), sy(e.y)); if (fa < 1) ctx.globalAlpha = fa; ctx.drawImage(sp.c, -sp.half, -sp.half);
@@ -5864,7 +5982,7 @@ function drawEnemyBodies(ctx) {
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
-function sprAngle(e) { const S = e.kind === 'sov' ? null : SHAPES[e.kind]; if (e.kind === 'sov' || e.kind === 'boss') return e.spin * 0.25; if (S && S.rot) return e.ang; if (e.kind === 'dodger') return e.tilt || 0; return 0; }
+function sprAngle(e) { if (e.kind === 'acid') return e.spin || 0; const S = e.kind === 'sov' ? null : SHAPES[e.kind]; if (e.kind === 'sov' || e.kind === 'boss') return e.spin * 0.25; if (S && S.rot) return e.ang; if (e.kind === 'dodger') return e.tilt || 0; return 0; }
 const RAGE_GLOW = new WeakMap();   // v90: enemy glow sprite + Rage flare, cached per sprite and per flare alpha (quantised to 1/64)
 function rageGlowSprite(sp, d, a) {
   const q = Math.round(a * 64); let m = RAGE_GLOW.get(sp); if (!m) RAGE_GLOW.set(sp, m = new Map()); let c = m.get(q); if (c) return c;
@@ -5876,7 +5994,7 @@ function rageGlowSprite(sp, d, a) {
 function enemySprite(e, phase) {
   const crack = false, tier = 0;   // armour plates removed: enemies draw in their plain look
   const flash = e.flashT > 0 || (e.kind === 'charger' && e.st === 'wind' && Math.floor(GS.t * 14) % 2 === 0) || ((e.boss || e.mini) && e.mv && e.mv.t < e.mv.tele && MOVES[e.mv.id].glow && Math.floor(GS.t * 10) % 2 === 0);
-  return sprite(e.kind, Math.round(e.r), { tier, crack, flash, phase: tier >= 4 ? phase : 0, sov: e.sov });
+  return sprite(e.kind === 'fuse' ? 'fuse' + (e.heatSt || 0) : e.kind, Math.round(e.r), { tier, crack, flash, phase: tier >= 4 ? phase : 0, sov: e.sov });
 }
 function drawMiniMarks(ctx, e) {
   const X = sx(e.x), Y = sy(e.y), R = (e.r * 1.45 + 6) * V.s, d = V.dpr;
