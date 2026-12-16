@@ -4289,7 +4289,7 @@ function fireWeapon0(w, d, a, tgt, echo) {
   switch (d.type) {
     case 'bolt': {
       const ang = a;
-      if (d.twin) { const n = d.twin === true ? 2 : d.twin, sp = n === 2 ? 14 : 11; for (let i = 0; i < n; i++) { const off = (i - (n - 1) / 2) * sp, b = B(ang, { homeT }); b.x += -Math.sin(a) * off; b.y += Math.cos(a) * off; } break; }
+      if (d.twin) { const n = d.twin === true ? 2 : d.twin, sp = n === 2 ? 14 : 11; const G = homeT ? { tgt: homeT, a, x: o.x, y: o.y, spd, on: true, f: -1 } : null; for (let i = 0; i < n; i++) { const off = (i - (n - 1) / 2) * sp, b = B(ang, G ? { fan: G, da: 0 } : {}); b.x += -Math.sin(a) * off; b.y += Math.cos(a) * off; } break; }   // v125 (Chase): side-by-side bolts keep their formation; only the shared centre line steers
       const ex = { zig: d.zig, finisher: d.finisher, finArmour: d.finArmour, finRefund: d.finRefund, finZap: d.finZap, marker: d.marker, markSlow: d.markSlow, markA: d.markA, markT: d.markT, markPass: d.markPass, split: d.split, shardDmg: d.shardDmg, shardRange: d.shardRange, shardPierce: d.shardPierce, split2: d.split2, long: d.long, homeT };
       let k = 1;
       if (d.mega && w.shotN % d.mega === d.mega - 1) { ex.r = 8 * (d.size || 1); k = 2; }
@@ -4308,9 +4308,11 @@ function fireWeapon0(w, d, a, tgt, echo) {
     case 'rocket': { const [dm] = rollDmg(d.dmg, scale); const b = bolt({ x: o.x, y: o.y, a, spd, dmg: dm, range, homeT, r: 5, col, blast: d.blast, cluster: d.cluster, cluster2: d.cluster2, burnCrater: d.burnCrater, blastSlow: d.blastSlow, rocket: true, scale, hk: d.hk, w });
       if (d.drill) { b.drillN = d.drill; b.drillBig = d.drillBig; } break; }
     case 'wave': {
+      const WG = d.twinWave && homeT ? { tgt: homeT, a, x: o.x, y: o.y, spd, on: true, f: -1 } : null;   // v125: twin waves share one centre line
       for (const off of d.twinWave ? [-16, 16] : [0]) {
         const [dm] = rollDmg(d.dmg, scale);
-        const b = bolt({ x: o.x - Math.sin(a) * off, y: o.y + Math.cos(a) * off, a, spd, dmg: dm, range, homeT, r: 3, col, wave: true, w0: d.w0, w1: d.w1, w: d.w0, gather: d.gather, gatherMax: d.gatherMax, gatherWide: d.gatherWide, gatherBurst: d.gatherBurst, gl: 0, armourBonus: d.armourBonus, grind: d.grind, waveSlow: d.waveSlow, scale, ghost: false, hk: d.hk, w });
+        const b = bolt({ x: o.x - Math.sin(a) * off, y: o.y + Math.cos(a) * off, a, spd, dmg: dm, range, homeT: d.twinWave ? null : homeT, r: 3, col, wave: true, w0: d.w0, w1: d.w1, w: d.w0, gather: d.gather, gatherMax: d.gatherMax, gatherWide: d.gatherWide, gatherBurst: d.gatherBurst, gl: 0, armourBonus: d.armourBonus, grind: d.grind, waveSlow: d.waveSlow, scale, ghost: false, hk: d.hk, w });
+        if (d.twinWave && WG) { b.fan = WG; b.da = 0; }   // v125 (Chase): twin waves stay side by side; the shared centre line steers
         if (d.grind) b.hitT = new Map();
       }
       break;
@@ -4467,7 +4469,8 @@ function updateDrone(dt) {
     b.cd -= dt;
     if (tgt && b.cd <= 0 && Math.hypot(tgt.x - b.x, tgt.y - b.y) <= range * 1.05 && Math.abs(da) < 0.5) {
       b.cd = 1 / rate; const a = Math.atan2(tgt.y - b.y, tgt.x - b.x), r = 2.6 * (d.size || 1);
-      const fire = (o) => { const [dm, crit] = rollDmg(d.dmg, sc); return bolt({ x: b.x + Math.cos(a) * 9 - Math.sin(a) * o, y: b.y + Math.sin(a) * 9 + Math.cos(a) * o, a, spd: heavy ? 520 : 640, dmg: dm, crit, range: range * 1.1, homeT: tgt, r, col: d.col || '#d9f2ff', ghost: true, scale: sc, pierce: (d.pierce || 0) + GS.stats.pierce, hk: d.hk, wpn: D }); };
+      const DG = heavy && tgt && !tgt.dead ? { tgt, a, x: b.x, y: b.y, spd: 520, on: true, f: -1 } : null;   // v125 (Chase): heavy drone's two side-by-side shots keep formation
+      const fire = (o) => { const [dm, crit] = rollDmg(d.dmg, sc); const shot = bolt({ x: b.x + Math.cos(a) * 9 - Math.sin(a) * o, y: b.y + Math.sin(a) * 9 + Math.cos(a) * o, a, spd: heavy ? 520 : 640, dmg: dm, crit, range: range * 1.1, homeT: DG ? null : tgt, r, col: d.col || '#d9f2ff', ghost: true, scale: sc, pierce: (d.pierce || 0) + GS.stats.pierce, hk: d.hk, wpn: D }); if (DG) { shot.fan = DG; shot.da = 0; } return shot; };
       if (heavy) { fire(-3); fire(3); } else fire(0);
       if (i === 0 && d.hk && d.hk.procs) { D.shotN = (D.shotN || 0) + 1; D.aim = a; procWeapon(D, d, 'nth', tgt.x, tgt.y, a); }
       weaponSfx('drone'); b.kick = heavy ? 1 : 0.55; b.vx -= Math.cos(a) * (heavy ? 70 : 28); b.vy -= Math.sin(a) * (heavy ? 70 : 28); // recoil pushes the airframe back, spring settles it
