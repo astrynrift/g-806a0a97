@@ -3208,11 +3208,14 @@ function bossHp(w) { const n = Math.round((w - 5) / 10) + 1;   const base = /* b
   for (let bw = 125; bw <= w; bw += 10) { hp *= 1.08; if (bw === 155) hp = Math.max(hp, 20000); }
   return Math.max(hp, 1.25 * toughestRegularHp(w)); }
 function bossDmg(w) { const n = Math.round((w - 5) / 10) + 1; return BOSS.dmg * (1 + BOSS.dmgGrow * (n - 1)); }
-function sovHp(k) { const old = SOV.mult * BOSS.hp * (1 + BOSS.hpGrow * 3) * (1 + SOV.hpGrow * (k - 1));
+function sovHpBase(k) { const old = SOV.mult * BOSS.hp * (1 + BOSS.hpGrow * 3) * (1 + SOV.hpGrow * (k - 1));
   const w = k * 20; if (w < 120) return old;   // waves 20 to 100 unchanged
   // v124 (Chase, idea 3): from wave 120, at least 8% above the previous Sovereign and at least 1.35x the strongest of the bosses on wave-5 / wave+5 and the toughest regular of this wave
-  return Math.max(sovHp(k - 1) * 1.08, 1.35 * Math.max(bossHp(w - 5), bossHp(w + 5), toughestRegularHp(w))); }
-function sovDmg(k) { return BOSS.dmg * (1 + BOSS.dmgGrow * 3) * 1.5 * (1 + SOV.dmgGrow * (k - 1)); }
+  return Math.max(sovHpBase(k - 1) * 1.08, 1.35 * Math.max(bossHp(w - 5), bossHp(w + 5), toughestRegularHp(w))); }
+/* v132 (Chase): from Sovereign 9 health and damage climb an extra 6% / 10% per Sovereign on top of the old growth */
+function sovHp(k) { return sovHpBase(k) * (k >= 9 ? 1 + 0.06 * (k - 8) : 1); }
+function sovDmg(k) { return sovDmgBase(k) * (k >= 9 ? 1 + 0.1 * (k - 8) : 1); }
+function sovDmgBase(k) { return BOSS.dmg * (1 + BOSS.dmgGrow * 3) * 1.5 * (1 + SOV.dmgGrow * (k - 1)); }
 
 function miniBossCount(w) { return w < 20 ? 1 : 2 + Math.floor((w - 20) / 20); }
 function startWave(w) {
@@ -3521,6 +3524,7 @@ function bossBrain(e, dt, dx, dy, dist, blind) {
   // the attack kit lives in moveBrain(); Sovereign III and up still call in Chasers
   const sov = e.kind === 'sov', k = e.sov || 0;
   e.spin += dt * (sov ? 0.6 : 0.3);
+  if (sov && k >= 9) sovWildBrain(e, dt);   // v132
   if (sov && k >= 3) { e.sumT -= dt; if (e.sumT <= 0 && EN.length < CROWD_CAP - 4) { e.sumT = 10; for (let i = 0; i < 4; i++) { const a = i / 4 * TAU, x = e.x + Math.cos(a) * e.r * 1.3, y = e.y + Math.sin(a) * e.r * 1.3; if (walkable(x, y)) { mkEnemy('chaser', x, y); WV.total++; } } } }
 }
 function enemyShot(x, y, a, spd, dmg, r, col, kind, owner) { if (EBUL.length >= EB_CAP) return; spd *= projMul(owner); const b = EB_POOL.pop() || {}; b.x = x; b.y = y; b.vx = Math.cos(a) * spd; b.vy = Math.sin(a) * spd; b.dmg = dmg; b.r = r; b.col = col; b.kind = kind; b.t = 0; b.a = a; b.dead = false; b.src = kind; b.own = owner || null; EBUL.push(b); }
@@ -3719,6 +3723,7 @@ function bmHaz(e, x, y, r, life, dpsK) { let n = 0; for (const h of HAZ) if (h.o
 
 /* kits: which moves each enemy uses */
 function bmKit(e) {
+  if (e.kind === 'sov' && e.sov >= 9) return sovWildKit(e.sov);   // v132
   if (e.kind === 'sov') { const k = e.sov || 1, kit = ['charge', 'zigcharge', 'veil', 'charge', 'corona', 'trailcharge', 'slam']; if (k >= 2) kit.push('lance'); return kit; }
   if (e.kind === 'boss') return GS.wave >= 10 ? ['spiral', 'bcharge', 'triad', 'breach', 'rails', 'bcharge'] : ['spiral', 'bcharge', 'triad', 'breach'];
   return MINI_KITS[e.kind] || ['fan'];
@@ -3726,7 +3731,7 @@ function bmKit(e) {
 const MINI_KITS = { chaser: ['lunge', 'fan'], dodger: ['fan', 'halo'], bruiser: ['lunge', 'pool'], splitter: ['halo', 'fan'], charger: ['fan'], mender: ['pool', 'halo'], spitter: ['fan', 'pool'] };
 function bmGap(e) {
   const h = bmHalf(e) ? 0.6 : 1;
-  if (e.kind === 'sov') return rnd(1.3, 1.7) * h * Math.max(0.75, 1 - 0.04 * (e.sov - 1));
+  if (e.kind === 'sov') return rnd(1.3, 1.7) * h * (e.sov >= 9 ? Math.max(0.5, 0.75 - 0.03 * (e.sov - 8)) : Math.max(0.75, 1 - 0.04 * (e.sov - 1)));   // v132: 9+ attack a little more often each time
   if (e.kind === 'boss') return rnd(1.4, 1.9) * h;
   return rnd(2.2, 3.0) * h;
 }
@@ -3746,8 +3751,377 @@ function moveBrain(e, dt, dist, blind) {
   return e.mv && (m.id === 'charge' || m.id === 'lunge' || m.id === 'bcharge' || m.id === 'zigcharge' || m.id === 'trailcharge') ? 0 : (D.slow != null ? D.slow : 0.75);
 }
 
+
+/* ---------- v132: Sovereigns 9-15 (Chase 2026-12-16, from the approved mockups in sov-wild-mockups) ----------
+   Bodies are drawn with the mockup drawing code (SOVART) into the normal cached sprite (shadowBlur only happens once, when the sprite is built).
+   Abilities blend in: Sovereign 9 is mostly the old kit plus two new moves; each later one swaps more old moves for new ones,
+   until Sovereign 15 (wave 300) uses only its own moves plus the Echoes of Sovereigns 9-12. Later Sovereigns (17+) keep Sovereign 15's kit plus two extra moves.
+   Every move keeps the house rules: telegraph first, no homing, no knockback (Black Sun is a slow pull, approved in the mockup).
+   SOVX holds the live pieces (beams, shards, pylons, cracks, mines, rings, ghosts...). Transient: cleared in resetBossFx, never saved. */
+const SOVART = (() => {
+  const TAU = Math.PI * 2, D = Math.PI / 180; let SKIP = false;
+  function hx(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];}
+function ca(h,a){const c=hx(h);return 'rgba('+c[0]+','+c[1]+','+c[2]+','+a+')';}
+function mix(a,b,t){const p=hx(a),q=hx(b);return '#'+p.map((v,i)=>Math.round(v+(q[i]-v)*t).toString(16).padStart(2,'0')).join('');}
+function mul(s){return ()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
+function starPts(cx,cy,n,ro,ri,rot,rng,jit,mods){const p=[];for(let i=0;i<2*n;i++){const a=(rot+180*i/n)*D;let r=i%2?ri:ro;if(i%2==0&&mods)r*=mods[(i/2)%mods.length];if(rng)r*=1-jit/2+rng()*jit;p.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r]);}return p;}
+function regPts(cx,cy,n,r,rot){const p=[];for(let i=0;i<n;i++){const a=(rot+360*i/n)*D;p.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r]);}return p;}
+function path(c,p){c.beginPath();c.moveTo(p[0][0],p[0][1]);for(const q of p)c.lineTo(q[0],q[1]);c.closePath();}
+function neon(c,p,col,lw,fa){c.save();path(c,p);if(fa){c.fillStyle='#0c0b16';c.fill();c.fillStyle=ca(col,fa);c.fill();}c.lineJoin='round';c.shadowColor=col;c.shadowBlur=12;c.strokeStyle=col;c.lineWidth=lw;c.stroke();c.shadowBlur=0;c.strokeStyle='rgba(255,255,255,0.5)';c.lineWidth=lw*0.35;c.stroke();c.restore();}
+function core(c,p,cx,cy,r,col){c.save();path(c,p);const g=c.createRadialGradient(cx,cy,0,cx,cy,r);g.addColorStop(0,'#ffffff');g.addColorStop(0.5,mix(col,'#ffffff',0.6));g.addColorStop(1,col);c.fillStyle=g;c.shadowColor=col;c.shadowBlur=18;c.fill();c.restore();}
+function ring(c,cx,cy,r,col,lw,a,dash){c.save();c.beginPath();c.arc(cx,cy,r,0,TAU);c.strokeStyle=ca(col,a);c.lineWidth=lw;if(dash)c.setLineDash(dash);c.stroke();c.restore();}
+function ribbon(c,pts,ws,sc){const L=[],R=[];for(let i=0;i<pts.length;i++){const p=pts[i],a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1,nx=-dy/d,ny=dx/d,w=ws[i]*sc/2;L.push([p[0]+nx*w,p[1]+ny*w]);R.push([p[0]-nx*w,p[1]-ny*w]);}c.beginPath();c.moveTo(L[0][0],L[0][1]);for(const q of L)c.lineTo(q[0],q[1]);for(let i=R.length-1;i>=0;i--)c.lineTo(R[i][0],R[i][1]);c.closePath();}
+function beam(c,pts,w,col,o){o=o||{};const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));const L=cum[cum.length-1],hd=o.head||w*2.2,tl=o.tail||w*5;
+ const ws=cum.map(s=>w*Math.sqrt(Math.max(0,Math.min(1,s/hd)))*Math.sqrt(Math.max(0,Math.min(1,(L-s)/tl))));
+ c.save();c.globalCompositeOperation='lighter';c.globalAlpha=o.alpha||1;
+ const gs=w>24?[2.2,1.45]:[3.4,2];c.fillStyle=ca(col,0.07);ribbon(c,pts,ws,gs[0]);c.fill();c.fillStyle=ca(col,0.17);ribbon(c,pts,ws,gs[1]);c.fill();
+ c.fillStyle=ca(col,0.95);ribbon(c,pts,ws,1);c.fill();c.fillStyle='rgba(255,255,255,0.92)';ribbon(c,pts,ws,0.36);c.fill();c.restore();}
+function line(x1,y1,x2,y2,n){n=n||220;const p=[];for(let i=0;i<=n;i++){const t=i/n;p.push([x1+(x2-x1)*t,y1+(y2-y1)*t]);}return p;}
+function ray(x,y,a,r0,r1){return line(x+Math.cos(a)*r0,y+Math.sin(a)*r0,x+Math.cos(a)*r1,y+Math.sin(a)*r1);}
+function curve(f,n){n=n||260;const p=[];for(let i=0;i<=n;i++)p.push(f(i/n));return p;}
+function bez(a,b,c2,d){return t=>{const u=1-t;return[u*u*u*a[0]+3*u*u*t*b[0]+3*u*t*t*c2[0]+t*t*t*d[0],u*u*u*a[1]+3*u*u*t*b[1]+3*u*t*t*c2[1]+t*t*t*d[1]];};}
+function bolt(c,x1,y1,x2,y2,seed,col,w){const r=mul(seed),n=7,dx=x2-x1,dy=y2-y1,d=Math.hypot(dx,dy),nx=-dy/d,ny=dx/d,p=[];for(let i=0;i<=n;i++){const t=i/n,o=(i==0||i==n)?0:(r()-0.5)*2*Math.min(11,d*0.05)*Math.sin(t*Math.PI);p.push([x1+dx*t+nx*o,y1+dy*t+ny*o]);}
+ c.save();c.globalCompositeOperation='lighter';c.lineCap='round';c.lineJoin='round';const L=[[4,0.1],[2.2,0.25],[1,0.95]];for(const[s,a]of L){c.beginPath();c.moveTo(p[0][0],p[0][1]);for(const q of p)c.lineTo(q[0],q[1]);c.strokeStyle=ca(col,a);c.lineWidth=w*s;c.stroke();}c.beginPath();c.moveTo(p[0][0],p[0][1]);for(const q of p)c.lineTo(q[0],q[1]);c.strokeStyle='rgba(255,255,255,0.9)';c.lineWidth=w*0.4;c.stroke();c.restore();}
+function orb(c,x,y,r,col){c.save();c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=col;c.shadowColor=col;c.shadowBlur=10;c.fill();c.shadowBlur=0;c.beginPath();c.arc(x,y,r*0.45,0,TAU);c.fillStyle='#fff';c.fill();c.restore();}
+function dashLine(c,x1,y1,x2,y2,col,a,w){c.save();c.setLineDash([10,9]);c.lineCap='round';c.strokeStyle=ca(col,a);c.lineWidth=w||2;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();c.restore();}
+function arrowArc(c,cx,cy,r,a0,a1,col){c.save();c.setLineDash([8,8]);c.strokeStyle=ca(col,0.5);c.lineWidth=2;c.beginPath();c.arc(cx,cy,r,a0,a1);c.stroke();c.setLineDash([]);const x=cx+Math.cos(a1)*r,y=cy+Math.sin(a1)*r,t=a1+Math.PI/2;c.fillStyle=ca(col,0.7);c.beginPath();c.moveTo(x+Math.cos(t)*10,y+Math.sin(t)*10);c.lineTo(x+Math.cos(t+2.4)*8,y+Math.sin(t+2.4)*8);c.lineTo(x+Math.cos(t-2.4)*8,y+Math.sin(t-2.4)*8);c.closePath();c.fill();c.restore();}
+/* ---------- bodies: each returns anchor points ---------- */
+const B={};
+B[9]={col:'#9a6bff',ext:1.85,draw(c,x,y,R,ph){ph=ph||0;const g=mul(909);const col=this.col;ring(c,x,y,R*1.6,col,1.5,0.35,[5,7]);
+ neon(c,starPts(x,y,9,R,R*0.6,-90,g,0.14),col,3,0.16);neon(c,regPts(x,y,7,R*0.42,-90),col,2,0);core(c,regPts(x,y,6,R*0.2,0),x,y,R*0.2,col);
+ const cr=[];if(!SKIP)for(let i=0;i<3;i++){const a=(-20+120*i+ph)*D,px=x+Math.cos(a)*R*1.6,py=y+Math.sin(a)*R*1.6,ux=Math.cos(a),uy=Math.sin(a),l=R*0.2,w=R*0.09;
+  neon(c,[[px-ux*l,py-uy*l],[px-uy*w,py+ux*w],[px+ux*l,py+uy*l],[px+uy*w,py-ux*w]],mix(col,'#ffffff',0.3),2,0.35);cr.push({x:px+ux*l,y:py+uy*l,a});}return cr;}};
+B[10]={col:'#c93bff',ext:1.05,draw(c,x,y,R){const col=this.col;neon(c,starPts(x,y,8,R,R*0.55,-90),col,3,0.16);neon(c,starPts(x,y,8,R*0.86,R*0.5,-90+22.5),mix(col,'#ffffff',0.35),2,0.1);
+ neon(c,regPts(x,y,8,R*0.36,22.5),col,2,0);core(c,starPts(x,y,4,R*0.27,R*0.1,-90),x,y,R*0.27,col);return[];}};
+B[11]={col:'#ff2a4d',ext:1.35,draw(c,x,y,R){const col=this.col,m=[1.3,0.85,1,1.3,0.85,1,1.3];const p=starPts(x,y,7,R,R*0.5,-90,null,0,m);neon(c,p,col,3,0.16);
+ neon(c,regPts(x,y,5,R*0.38,-90),col,2,0);core(c,regPts(x,y,3,R*0.22,-90),x,y,R*0.22,col);const t=[];for(const i of[0,3,6]){const a=(-90+360*i/7)*D;t.push({x:x+Math.cos(a)*R*1.3,y:y+Math.sin(a)*R*1.3,a});}return t;}};
+B[12]={col:'#ff6b2a',ext:1.05,draw(c,x,y,R){const col=this.col;neon(c,starPts(x,y,16,R,R*0.8,-90),col,3,0.2);
+ c.save();c.beginPath();c.arc(x,y,R*0.62,0,TAU);c.fillStyle='#05050a';c.fill();c.restore();ring(c,x,y,R*0.62,col,2.5,1);
+ for(let i=0;i<12;i++){const a=(i*30)*D,b=6*D;neon(c,[[x+Math.cos(a-b)*R*0.62,y+Math.sin(a-b)*R*0.62],[x+Math.cos(a)*R*0.44,y+Math.sin(a)*R*0.44],[x+Math.cos(a+b)*R*0.62,y+Math.sin(a+b)*R*0.62]],col,1.5,0.4);}
+ c.save();c.beginPath();c.arc(x,y,R*0.24,0,TAU);const g=c.createRadialGradient(x,y,0,x,y,R*0.24);g.addColorStop(0,'#fff');g.addColorStop(1,mix(col,'#ffffff',0.3));c.fillStyle=g;c.shadowColor=col;c.shadowBlur=18;c.fill();c.shadowBlur=0;c.beginPath();c.arc(x+R*0.1,y-R*0.05,R*0.2,0,TAU);c.fillStyle='#05050a';c.fill();c.restore();return[];}};
+B[13]={col:'#6b8bff',ext:2.05,draw(c,x,y,R){const col=this.col,tips=[];ring(c,x,y,R*1.15,col,2,0.8);
+ for(let i=0;i<24;i++){const a=i*15*D,r1=R*1.15,r2=R*(i%2?1.24:1.3);c.save();c.strokeStyle=ca(col,0.8);c.lineWidth=2;c.lineCap='round';c.beginPath();c.moveTo(x+Math.cos(a)*r1,y+Math.sin(a)*r1);c.lineTo(x+Math.cos(a)*r2,y+Math.sin(a)*r2);c.stroke();c.restore();}
+ for(let i=0;i<6;i++){const a=(-90+60*i)*D,L=R*(i%2?1.55:2.05),w=R*0.14,ux=Math.cos(a),uy=Math.sin(a),bx=x+ux*R*0.42,by=y+uy*R*0.42,mx=x+ux*R*0.9,my=y+uy*R*0.9;
+  neon(c,[[bx,by],[mx-uy*w,my+ux*w],[x+ux*L,y+uy*L],[mx+uy*w,my-ux*w]],mix(col,'#ffffff',i%2?0.25:0),2.5,0.22);tips.push({x:x+ux*L,y:y+uy*L,a});}
+ neon(c,[[x,y-R*0.55],[x+R*0.3,y],[x,y+R*0.55],[x-R*0.3,y]],col,2.5,0.25);core(c,[[x,y-R*0.3],[x+R*0.15,y],[x,y+R*0.3],[x-R*0.15,y]],x,y,R*0.3,col);return tips;}};
+B[14]={col:'#ff3dd6',c2:'#5fd8ff',ext:2.3,draw(c,x,y,R){const col=this.col,c2=this.c2;const s=[];for(let i=0;i<6;i++){const a=(-90+60*i)*D;s.push({x:x+Math.cos(a)*R*2.1,y:y+Math.sin(a)*R*2.1,a});}
+ ring(c,x,y,R*2.1,c2,1.5,0.3,[4,8]);neon(c,starPts(x,y,12,R,R*0.72,-90),col,3,0.18);neon(c,starPts(x,y,8,R*0.66,R*0.42,-90+22.5),c2,2,0.12);neon(c,regPts(x,y,3,R*0.32,-90),col,2,0);
+ core(c,regPts(x,y,24,R*0.15,0),x,y,R*0.15,col);if(!SKIP)for(const p of s)neon(c,regPts(p.x,p.y,6,R*0.17,0),c2,2,0.3);return s;}};
+B[15]={col:'#ff2a4d',gold:'#ffc24a',mag:'#ff3dd6',cy:'#5fd8ff',ext:2.3,draw(c,x,y,R){const col=this.col,gd=this.gold,mg=this.mag,cy=this.cy;
+ ring(c,x,y,R*2.2,mg,2,0.55,[14,10]);for(let i=0;i<6;i++){const a=(i*60+30)*D,px=x+Math.cos(a)*R*2.2,py=y+Math.sin(a)*R*2.2;neon(c,[[px,py-7],[px+5,py],[px,py+7],[px-5,py]],mg,1.5,0.5);}
+ for(let i=0;i<8;i++){const a=(-90+45*i)*D,L=R*(i%2?1.55:1.95),w=R*0.12,ux=Math.cos(a),uy=Math.sin(a),bx=x+ux*R*0.8,by=y+uy*R*0.8,mx=x+ux*R*1.1,my=y+uy*R*1.1;
+  neon(c,[[bx,by],[mx-uy*w,my+ux*w],[x+ux*L,y+uy*L],[mx+uy*w,my-ux*w]],gd,2.5,0.25);}
+ ring(c,x,y,R*1.3,gd,2,0.85);for(let i=0;i<32;i++){const a=i*(360/32)*D;c.save();c.strokeStyle=ca(gd,0.8);c.lineWidth=1.6;c.lineCap='round';c.beginPath();c.moveTo(x+Math.cos(a)*R*1.3,y+Math.sin(a)*R*1.3);c.lineTo(x+Math.cos(a)*R*(i%4?1.36:1.44),y+Math.sin(a)*R*(i%4?1.36:1.44));c.stroke();c.restore();}
+ neon(c,starPts(x,y,16,R,R*0.78,-90),col,3,0.2);neon(c,starPts(x,y,10,R*0.66,R*0.44,-90+18),mg,2,0.15);neon(c,starPts(x,y,6,R*0.4,R*0.23,-90),cy,2,0.15);
+ c.save();c.beginPath();c.arc(x,y,R*0.2,0,TAU);const g=c.createRadialGradient(x,y,0,x,y,R*0.2);g.addColorStop(0,'#fff');g.addColorStop(0.6,'#ffe9b0');g.addColorStop(1,gd);c.fillStyle=g;c.shadowColor=gd;c.shadowBlur=22;c.fill();c.restore();
+ c.save();c.beginPath();c.ellipse(x,y,R*0.05,R*0.15,0,0,TAU);c.fillStyle='#1a0610';c.fill();c.restore();return[];}};
+
+  return { B, ca, mix, neon, regPts, setSkip(v) { SKIP = v; } };
+})();
+const SOVX = [], SXD = Math.PI / 180;
+const SOVW_R = { 9: 1.2, 10: 1.2, 11: 1.2, 12: 1.2, 13: 1, 14: 1, 15: 1 };
+const sovRw = (e) => e.r * (SOVW_R[e.sov] || 1);
+const sxA = (e) => Math.atan2(P.y - e.y, P.x - e.x);
+function sovWildSprite(rWorld, o, key) {
+  const k = o.sov, b = SOVART.B[k], s = V.s, Rw = rWorld * SOVW_R[k], half = Math.ceil((Rw * b.ext + 16) * s);
+  const c = document.createElement('canvas'); c.width = c.height = half * 2; const x = c.getContext('2d');
+  x.setTransform(s, 0, 0, s, half, half); SOVART.setSkip(true); try { b.draw(x, 0, 0, Rw, 0); } finally { SOVART.setSkip(false); }
+  if (o.flash) { x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(255,255,255,0.45)'; x.fillRect(0, 0, half * 2, half * 2); x.globalCompositeOperation = 'source-over'; }
+  const gh = Math.ceil(half / 2), g = document.createElement('canvas'); g.width = g.height = gh * 2; const y = g.getContext('2d');
+  y.fillStyle = '#000'; y.fillRect(0, 0, gh * 2, gh * 2); y.globalAlpha = 0.35; y.drawImage(c, 0, 0, gh * 2, gh * 2);
+  const sp = { c, half, g, gh, R: Rw * s, u: s, tw: 2 * s }; ART.cache.set(key, sp); return sp;
+}
+function sxSmall(key, halfW, draw) { const s = V.s, kk = 'sovw|' + key; let sp = ART.cache.get(kk); if (sp) return sp;
+  const half = Math.ceil(halfW * s), c = document.createElement('canvas'); c.width = c.height = half * 2; const x = c.getContext('2d'); x.setTransform(s, 0, 0, s, half, half); draw(x);
+  sp = { c, half }; ART.cache.set(kk, sp); return sp; }
+function sxBlit(ctx, sp, x, y, a, al) { const ca = Math.cos(a || 0), sa = Math.sin(a || 0); ctx.setTransform(ca, sa, -sa, ca, sx(x), sy(y)); if (al != null) ctx.globalAlpha = al; ctx.drawImage(sp.c, -sp.half, -sp.half); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; }
+/* ---- beams: tapered ribbon (rounded, never square ends), 4 flat fills, additive; no shadowBlur ---- */
+const SXC = new Map(); function sxc(h, a) { const k = h + '|' + a; let s = SXC.get(k); if (!s) { s = SOVART.ca(h, a); SXC.set(k, s); } return s; }
+const _sxW = [], _sxX = [], _sxY = [];
+function sxRib(ctx, p, n, k) { ctx.beginPath(); for (let i = 0; i < n; i++) { const X = sx(p[2 * i]) + _sxX[i] * _sxW[i] * k, Y = sy(p[2 * i + 1]) + _sxY[i] * _sxW[i] * k; if (i) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); }
+  for (let i = n - 1; i >= 0; i--) ctx.lineTo(sx(p[2 * i]) - _sxX[i] * _sxW[i] * k, sy(p[2 * i + 1]) - _sxY[i] * _sxW[i] * k); ctx.closePath(); }
+function sxBeam(ctx, p, n, w, col, alpha, head, tail) {
+  if (n < 2 || alpha <= 0.01) return; const s = V.s; let L = 0; _sxW[0] = 0;
+  for (let i = 1; i < n; i++) { L += Math.hypot(p[2 * i] - p[2 * i - 2], p[2 * i + 1] - p[2 * i - 1]); _sxW[i] = L; }
+  const hd = head || w * 2.2, tl = tail || w * 5;
+  for (let i = 0; i < n; i++) { const c = _sxW[i]; _sxW[i] = w * s * 0.5 * Math.sqrt(clamp(c / hd, 0, 1)) * Math.sqrt(clamp((L - c) / tl, 0, 1));
+    const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = p[2 * b] - p[2 * a], dy = p[2 * b + 1] - p[2 * a + 1], d = Math.hypot(dx, dy) || 1; _sxX[i] = -dy / d; _sxY[i] = dx / d; }
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = alpha; const g0 = w > 24 ? 2.2 : 3.4, g1 = w > 24 ? 1.45 : 2;
+  sxRib(ctx, p, n, g0); ctx.fillStyle = sxc(col, 0.07); ctx.fill(); sxRib(ctx, p, n, g1); ctx.fillStyle = sxc(col, 0.17); ctx.fill();
+  sxRib(ctx, p, n, 1); ctx.fillStyle = sxc(col, 0.95); ctx.fill(); sxRib(ctx, p, n, 0.36); ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fill(); ctx.restore();
+}
+function sxPoly(ctx, p, n, close) { ctx.beginPath(); for (let i = 0; i < n; i++) { const X = sx(p[2 * i]), Y = sy(p[2 * i + 1]); if (i) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); } if (close) ctx.closePath(); }
+function sxDash(ctx, p, n, col, a, w) { ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = (w || 2) * V.dpr; ctx.setLineDash([10 * V.dpr, 9 * V.dpr]); sxPoly(ctx, p, n); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
+function sxBolt(ctx, p, n, col, w, a) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; const d = V.dpr;
+  for (const [k, al] of [[4, 0.1], [2.2, 0.25], [1, 0.95]]) { ctx.globalAlpha = a; sxPoly(ctx, p, n); ctx.strokeStyle = sxc(col, al); ctx.lineWidth = w * k * d; ctx.stroke(); }
+  sxPoly(ctx, p, n); ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = w * 0.4 * d; ctx.stroke(); ctx.restore(); }
+const SXS = [0, 0.08, 0.3, 0.65, 1];
+function sxLine(p, x1, y1, x2, y2, w, head, tail) { const L = Math.hypot(x2 - x1, y2 - y1) || 1, hd = Math.min(L * 0.3, head || w * 2.2), tl = Math.min(L * 0.4, tail || w * 5); let n = 0;
+  const put = (s) => { p[2 * n] = x1 + (x2 - x1) * s / L; p[2 * n + 1] = y1 + (y2 - y1) * s / L; n++; };
+  for (const f of SXS) put(hd * f); put(L * 0.5); for (let i = SXS.length - 1; i >= 0; i--) put(L - tl * SXS[i]); return n; }
+const _cv = [0, 0];
+function sxCurve(p, N, f, o, i) { for (let j = 0; j < N; j++) { const t = (1 - Math.cos(Math.PI * j / (N - 1))) / 2; f(t, o, i); p[2 * j] = _cv[0]; p[2 * j + 1] = _cv[1]; } return N; }
+function sxPolyD(p, n, x, y) { let m = 1e9; for (let i = 1; i < n; i++) { const d = segDist(p[2 * i - 2], p[2 * i - 1], p[2 * i], p[2 * i + 1], x, y); if (d < m) m = d; } return m; }
+function sxSeam(ctx, p, n, col, a) { const d = V.dpr; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const [w, al] of [[9, 0.12], [4, 0.45]]) { ctx.globalAlpha = a; sxPoly(ctx, p, n); ctx.strokeStyle = sxc(col, al); ctx.lineWidth = w * d; ctx.stroke(); }
+  ctx.globalAlpha = a; sxPoly(ctx, p, n); ctx.strokeStyle = 'rgba(235,240,255,0.9)'; ctx.lineWidth = 1.6 * d; ctx.stroke(); ctx.restore(); }
+/* a smooth seam for Rift Cracks: a gentle S-bend sampled finely, so it reads clean (no zig-zag) */
+function sxSeamPts(x1, y1, x2, y2) { const dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d, p = [], A = rnd(10, 22) * (Math.random() < 0.5 ? -1 : 1), ph = rnd(0, 0.6);
+  for (let i = 0; i <= 15; i++) { const t = i / 15, o = A * Math.sin(t * Math.PI) * Math.sin((t + ph) * Math.PI * 1.6); p.push(x1 + dx * t + nx * o, y1 + dy * t + ny * o); } return p; }
+function sxBoltPts(x1, y1, x2, y2, n) { const dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d, p = [], amp = Math.min(22, d * 0.06);
+  for (let i = 0; i <= n; i++) { const t = i / n, o = (i === 0 || i === n) ? 0 : (Math.random() - 0.5) * 2 * amp * Math.sin(t * Math.PI); p.push(x1 + dx * t + nx * o, y1 + dy * t + ny * o); } return p; }
+function sxHit(o, k, cd, src) { if (GS.deck || GS.vanishT > 0) return; if (cd) { if (o.cd > 0) return; o.cd = cd; } const d = o.own.dmg * k * bmEase(GS.wave); bmLog(src || o.src, d); playerHit(d, null, false, o.own); }
+const sxFade = (o, a, b) => clamp(Math.min(o.t / (a || 0.15), (o.life - o.t) / (b || 0.2)), 0, 1);
+/* where the body parts are (they follow the drawn body) */
+function sxCrystal(e, i, out) { const a = (e.orb || 0) + (-20 + 120 * i) * SXD, r = sovRw(e) * 1.6; out[0] = e.x + Math.cos(a) * r; out[1] = e.y + Math.sin(a) * r; out[2] = a; return out; }
+function sxSat(e, i, out) { const a = (e.orb || 0) + (-90 + 60 * i) * SXD, r = e.satR || sovRw(e) * 2.1; out[0] = e.x + Math.cos(a) * r; out[1] = e.y + Math.sin(a) * r; out[2] = a; return out; }
+function sxEchoPos(e, j, out) { const a = ([-150, -60, 30, 120][j] + 20) * SXD + (e.echoA || 0), r = sovRw(e) * 3.9; out[0] = e.x + Math.cos(a) * r; out[1] = e.y + Math.sin(a) * r; return out; }
+const _q = [0, 0, 0], _q2 = [0, 0, 0];
+function sxEchoOn(e) { return e.sov >= 15; }
+
+/* ---- the live pieces ---- */
+const SXH = {
+  beam: { // generic straight/curved beam: o.path(o) fills o.p/o.n
+    u(o) { o.n = o.path(o); if (o.t > o.tele + 0.06 && o.t < o.tele + o.dur && sxPolyD(o.p, o.n, P.x, P.y) < o.w * 0.42 + P.r) sxHit(o, o.dmgK, 0.25); },
+    d(ctx, o) { if (!o.n) return; if (o.t < o.tele) { sxDash(ctx, o.p, o.n, o.col, 0.45 + 0.25 * Math.sin(o.t * 22), 2); return; }
+      const k = clamp((o.t - o.tele) / 0.1, 0, 1) * clamp((o.tele + o.dur - o.t) / 0.15, 0, 1); sxBeam(ctx, o.p, o.n, o.w * (0.6 + 0.4 * k), o.col, k, o.head, o.tail); } },
+  shard: {
+    u(o) { if (!o.hit && o.t >= 0.9) { o.hit = true; if (Math.hypot(P.x - o.x, P.y - o.y) < o.r + P.r * 0.5) sxHit(o, 0.45, 0); FX.push({ en: 1, type: 'ring', x: o.x, y: o.y, r: o.r, col: o.col, t: 0, life: 0.25 }); } },
+    d(ctx, o) { const X = sx(o.x), Y = sy(o.y), d = V.dpr, R = o.r * V.s;
+      if (o.t < 0.9) { const k = o.t / 0.9; ctx.globalAlpha = 0.55 + 0.25 * Math.sin(o.t * 22); ctx.strokeStyle = o.col; ctx.lineWidth = 2 * d; ctx.setLineDash([6 * d, 6 * d]); ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+        ctx.globalAlpha = 0.08 + 0.14 * k; ctx.fillStyle = o.col; ctx.fill();
+        if (k > 0.45) { const f = (k - 0.45) / 0.55, hy = Y - (1 - f) * 130 * V.s; ctx.globalAlpha = 0.35 * f; ctx.lineWidth = 3 * d; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(X - 9 * V.s * (1 - f), hy - 36 * V.s); ctx.lineTo(X, hy); ctx.stroke();
+          ctx.globalAlpha = 0.95 * f; ctx.beginPath(); ctx.moveTo(X, hy - 9 * V.s); ctx.lineTo(X + 5 * V.s, hy); ctx.lineTo(X, hy + 8 * V.s); ctx.lineTo(X - 5 * V.s, hy); ctx.closePath(); ctx.fill(); } }
+      else { ctx.globalAlpha = 0.5 * (1 - (o.t - 0.9) / (o.life - 0.9)); ctx.fillStyle = o.col; ctx.beginPath(); ctx.arc(X, Y, R * 0.6, 0, TAU); ctx.fill(); }
+      ctx.globalAlpha = 1; } },
+  cross: {
+    u(o) { const e = o.own, T = o.t - o.tele, j = T < 0 ? 0 : Math.min(o.angs.length - 2, Math.floor(T / o.hold)); o.j = j; const a = o.angs[j], R0 = e.r * 1.05;
+      for (let i = 0; i < 4; i++) { const b = a + i * Math.PI / 2; o.ns[i] = sxLine(o.ps[i], e.x + Math.cos(b) * R0, e.y + Math.sin(b) * R0, e.x + Math.cos(b) * 900, e.y + Math.sin(b) * 900, o.w); }
+      if (T > 0.06) for (let i = 0; i < 4; i++) if (sxPolyD(o.ps[i], o.ns[i], P.x, P.y) < o.w * 0.42 + P.r) { sxHit(o, o.dmgK, 0.25); break; } },
+    d(ctx, o) { const e = o.own, T = o.t - o.tele;
+      if (T < 0) { for (let i = 0; i < 4; i++) sxDash(ctx, o.ps[i], o.ns[i], o.col, 0.45 + 0.25 * Math.sin(o.t * 22), 2); return; }
+      const ph = T - o.j * o.hold, k = clamp(ph / 0.1, 0, 1) * clamp((o.life - o.t) / 0.15, 0, 1);
+      if (o.j + 1 < o.angs.length - 1 && ph > o.hold * 0.4) { const b0 = o.angs[o.j + 1]; for (let i = 0; i < 4; i++) { const b = b0 + i * Math.PI / 2; const n = sxLine(o.tp, e.x + Math.cos(b) * e.r * 1.1, e.y + Math.sin(b) * e.r * 1.1, e.x + Math.cos(b) * 900, e.y + Math.sin(b) * 900, 4); sxDash(ctx, o.tp, n, o.col, 0.35, 1.6); } }
+      for (let i = 0; i < 4; i++) sxBeam(ctx, o.ps[i], o.ns[i], o.w * (0.6 + 0.4 * k), o.col, k); } },
+  ghost: {
+    u(o) { const T = o.fire[o.k]; if (T == null) return; if (o.t < T - 0.3) o.a = Math.atan2(P.y - o.y, P.x - o.x);
+      if (o.t >= T) { BM_SRC = 'mirror'; for (let i = 0; i < 5; i++) bmShot(o.own, o.x, o.y, o.a - 0.42 + 0.21 * i, 230, 0.22, 5, 'dart'); sfx('dart'); o.k++; } },
+    d(ctx, o) { const sp = sprite('sov', 28, { sov: 10 }); sxBlit(ctx, sp, o.x, o.y, 0, 0.42 * sxFade(o, 0.4, 0.3)); const T = o.fire[o.k];
+      if (T != null && o.t > T - 0.45) { const p = o.tp; const n = sxLine(p, o.x, o.y, o.x + Math.cos(o.a) * 420, o.y + Math.sin(o.a) * 420, 4); sxDash(ctx, p, n, o.col, 0.4, 1.6); } } },
+  serp: {
+    u(o) { if (o.t < o.wait) return; const sh = (o.t - o.wait) * o.spd;
+      for (let i = 0; i < 12; i++) { const s = sh - i * 15; if (s < 0) break; sxSerpAt(o, s, _q); if (Math.hypot(P.x - _q[0], P.y - _q[1]) < 8 - i * 0.4 + P.r) { if (!o.hit) { o.hit = true; sxHit(o, 0.42, 0); } break; } } },
+    d(ctx, o) { const p = o.p;
+      if (o.t < o.wait) { let n = 0; for (let s = 0; s <= 280; s += 10) { sxSerpAt(o, s, _q); p[2 * n] = _q[0]; p[2 * n + 1] = _q[1]; n++; } sxDash(ctx, p, n, o.col, 0.45 + 0.25 * Math.sin(o.t * 22), 2); return; }
+      const sh = (o.t - o.wait) * o.spd, s0 = Math.max(0, sh - 165); if (sh - s0 < 4) return; let n = 0; for (let i = 0; i < 30; i++) { const s = s0 + (sh - s0) * i / 29; sxSerpAt(o, s, _q); p[2 * n] = _q[0]; p[2 * n + 1] = _q[1]; n++; }
+      const al = sxFade(o, 0.01, 0.3); sxBeam(ctx, p, n, 15, o.col, al, 30, 6);
+      const ex = p[2 * n - 2], ey = p[2 * n - 1], fx = p[2 * n - 4], fy = p[2 * n - 3], ha = Math.atan2(ey - fy, ex - fx), S = V.s, X = sx(ex), Y = sy(ey);
+      ctx.globalAlpha = al; ctx.beginPath(); ctx.moveTo(X + Math.cos(ha) * 20 * S, Y + Math.sin(ha) * 20 * S); ctx.lineTo(X + Math.cos(ha + 2.4) * 14 * S, Y + Math.sin(ha + 2.4) * 14 * S); ctx.lineTo(X - Math.cos(ha) * 5 * S, Y - Math.sin(ha) * 5 * S); ctx.lineTo(X + Math.cos(ha - 2.4) * 14 * S, Y + Math.sin(ha - 2.4) * 14 * S); ctx.closePath();
+      ctx.fillStyle = '#2a0810'; ctx.fill(); ctx.strokeStyle = o.head; ctx.lineWidth = 2 * V.dpr; ctx.stroke(); ctx.globalAlpha = 1; } },
+  pylon: {
+    u(o, dt) { o.bt -= dt; if (o.bt <= 0) { o.bt = 0.07; const c = [[o.x - o.hw, o.y - o.hh], [o.x + o.hw, o.y - o.hh], [o.x + o.hw, o.y + o.hh], [o.x - o.hw, o.y + o.hh]]; for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; o.e[i] = sxBoltPts(a[0], a[1], b[0], b[1], 8); } }
+      if (o.t > o.tele) { const dx = Math.abs(P.x - o.x), dy = Math.abs(P.y - o.y), r = 10 + P.r;
+        if ((Math.abs(dx - o.hw) < r && dy < o.hh + r) || (Math.abs(dy - o.hh) < r && dx < o.hw + r)) sxHit(o, 0.25, 0.3);
+        if (!o.blasted && o.t >= o.blastT) { o.blasted = true; FX.push({ en: 1, type: 'blast', x: o.x, y: o.y, r: Math.min(o.hw, o.hh), col: o.col, t: 0, life: 0.3 }); sfx('slam'); if (dx < o.hw - 4 && dy < o.hh - 4) sxHit(o, 0.7, 0); } } },
+    d(ctx, o) { const d = V.dpr, S = V.s, X0 = sx(o.x - o.hw), Y0 = sy(o.y - o.hh), W = o.hw * 2 * S, H = o.hh * 2 * S;
+      if (o.t < o.blastT) { ctx.globalAlpha = 0.05 + 0.15 * clamp((o.t - o.tele) / (o.blastT - o.tele), 0, 1); ctx.fillStyle = o.col; ctx.fillRect(X0, Y0, W, H); ctx.globalAlpha = 1; }
+      if (o.t < o.tele) { ctx.globalAlpha = 0.5 + 0.25 * Math.sin(o.t * 22); ctx.strokeStyle = o.col; ctx.lineWidth = 2 * d; ctx.setLineDash([10 * d, 9 * d]); ctx.strokeRect(X0, Y0, W, H); ctx.setLineDash([]); ctx.globalAlpha = 1; }
+      else { const a = sxFade(o, 0.01, 0.25); for (let i = 0; i < 4; i++) if (o.e[i]) sxBolt(ctx, o.e[i], 9, o.col, 3.2, a); }
+      const al = clamp(o.t / 0.3, 0, 1) * sxFade(o, 0.01, 0.25); ctx.globalAlpha = al;
+      for (const [px, py] of [[o.x - o.hw, o.y - o.hh], [o.x + o.hw, o.y - o.hh], [o.x + o.hw, o.y + o.hh], [o.x - o.hw, o.y + o.hh]]) { const X = sx(px), Y = sy(py); ctx.beginPath(); ctx.moveTo(X, Y - 14 * S); ctx.lineTo(X + 9 * S, Y); ctx.lineTo(X, Y + 14 * S); ctx.lineTo(X - 9 * S, Y); ctx.closePath(); ctx.fillStyle = 'rgba(40,8,16,0.9)'; ctx.fill(); ctx.strokeStyle = o.pc; ctx.lineWidth = 2 * d; ctx.stroke(); }
+      ctx.globalAlpha = 1; } },
+  pull: {
+    u(o, dt) { const e = o.own; o.rot += dt * 0.8;
+      if (o.t > o.tele && !GS.deck && !(GS.vanishT > 0) && GS.phase === 'wave' && !CS.on) { const dx = e.x - P.x, dy = e.y - P.y, d = Math.hypot(dx, dy); if (d > e.r + P.r + 40 && d < 1200) movePlayer(dx / d * o.spd * dt, dy / d * o.spd * dt); } },
+    d(ctx, o) { const e = o.own, R = sovRw(e), al = sxFade(o, 0.3, 0.4), p = o.p; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = o.col; ctx.lineWidth = 2 * V.dpr; ctx.lineCap = 'round';
+      for (let i = 0; i < 14; i++) { const a0 = i / 14 * TAU + o.rot; let n = 0; for (let j = 0; j <= 20; j++) { const t = j / 20, r = 340 - (340 - R * 1.2) * t; p[2 * n] = e.x + Math.cos(a0 + t * 1.6) * r; p[2 * n + 1] = e.y + Math.sin(a0 + t * 1.6) * r; n++; }
+        ctx.globalAlpha = 0.2 * al; sxPoly(ctx, p, n); ctx.stroke(); }
+      ctx.globalAlpha = 0.3 * al; ctx.lineWidth = 1.5 * V.dpr; ctx.setLineDash([4 * V.dpr, 10 * V.dpr]); ctx.beginPath(); ctx.arc(sx(e.x), sy(e.y), 340 * V.s, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.restore(); } },
+  cannon: {
+    u(o) { const e = o.own; if (o.t < o.delay) return; if (!o.aimed) { o.aimed = true; o.a = sxA(e); sfx('tele'); }
+      const a = o.a, R0 = sovRw(e) * 1.2; o.n = sxLine(o.p, e.x + Math.cos(a) * R0, e.y + Math.sin(a) * R0, e.x + Math.cos(a) * 1400, e.y + Math.sin(a) * 1400, o.w, 50);
+      const T = o.t - o.delay; if (T > o.tele + 0.06 && T < o.tele + o.dur && sxPolyD(o.p, o.n, P.x, P.y) < o.w * 0.42 + P.r) sxHit(o, 0.5, 0.3); },
+    d(ctx, o) { if (!o.aimed) return; const e = o.own, T = o.t - o.delay, a = o.a, nx = -Math.sin(a), ny = Math.cos(a);
+      if (T < o.tele) { const p = o.tp; for (const s of [-1, 1]) { const ox = nx * 34 * s, oy = ny * 34 * s; const n = sxLine(p, e.x + ox, e.y + oy, e.x + ox + Math.cos(a) * 1400, e.y + oy + Math.sin(a) * 1400, 4); sxDash(ctx, p, n, o.col, 0.55 + 0.25 * Math.sin(T * 22), 2.2); }
+        ctx.globalAlpha = 0.06 + 0.1 * T / o.tele; ctx.strokeStyle = o.col; ctx.lineWidth = 60 * V.s; sxPoly(ctx, o.p, o.n); ctx.stroke(); ctx.globalAlpha = 1; return; }
+      const k = clamp((T - o.tele) / 0.1, 0, 1) * clamp((o.tele + o.dur + 0.15 - T) / 0.2, 0, 1); sxBeam(ctx, o.p, o.n, o.w * (0.6 + 0.4 * k), o.col, k, 50); } },
+  crack: {
+    u(o) { if (o.t > o.tele && o.t < o.life - 0.3 && sxPolyD(o.p, o.n, P.x, P.y) < 9 + P.r * 0.6) sxHit(o, 0.17, 0.3); },
+    d(ctx, o) { if (o.t < o.tele) { sxDash(ctx, o.p, o.n, o.col, 0.4 + 0.2 * Math.sin(o.t * 22), 1.6); return; } sxSeam(ctx, o.p, o.n, o.col, sxFade(o, 0.1, 0.4)); } },
+  web: {
+    u(o) { const e = o.own, base = sovRw(e) * 2.1, T = o.t - o.tele; e.satR = T < 0 ? base : base + (o.maxR - base) * Math.sin(Math.PI * clamp(T / (o.life - o.tele), 0, 1));
+      for (let t = 0; t < 2; t++) for (let i = 0; i < 3; i++) { const a = t + 2 * i, b = t + 2 * ((i + 1) % 3); sxSat(e, a, _q); sxSat(e, b, _q2); o.ns[t * 3 + i] = sxLine(o.ps[t * 3 + i], _q[0], _q[1], _q2[0], _q2[1], 7, 14, 14); }
+      if (T > 0.06) for (let i = 0; i < 6; i++) if (sxPolyD(o.ps[i], o.ns[i], P.x, P.y) < 7 * 0.42 + P.r) { sxHit(o, 0.22, 0.25); break; } },
+    end(o) { o.own.satR = 0; o.own.orbSpd = 0.3; },
+    d(ctx, o) { const T = o.t - o.tele; if (T < 0) { for (let i = 0; i < 6; i++) sxDash(ctx, o.ps[i], o.ns[i], i < 3 ? o.col : o.c2, 0.5, 1.8); return; }
+      const k = clamp(T / 0.1, 0, 1) * clamp((o.life - o.t) / 0.15, 0, 1); for (let i = 0; i < 6; i++) sxBeam(ctx, o.ps[i], o.ns[i], 7, i < 3 ? o.col : o.c2, k, 14, 14); } },
+  mine: {
+    u(o) { const d = Math.hypot(P.x - o.x, P.y - o.y);
+      for (let j = 0; j < 2; j++) { const T = o.t - o.arm * (j + 1); if (T < 0 || T > 0.35 || o.hit[j]) continue; const r = o.R * T / 0.35; if (d < r + P.r) { o.hit[j] = true; sxHit(o, 0.4, 0); } }
+      if (!o.snd && o.t >= o.arm) { o.snd = true; sfx('volley'); } },
+    d(ctx, o) { const X = sx(o.x), Y = sy(o.y), S = V.s, dd = V.dpr, al = sxFade(o, 0.2, 0.2); ctx.globalAlpha = al;
+      ctx.strokeStyle = o.c2; ctx.lineWidth = 2 * dd; ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + o.t * 1.5; const px = X + Math.cos(a) * 12 * S, py = Y + Math.sin(a) * 12 * S; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); } ctx.closePath(); ctx.fillStyle = 'rgba(12,10,24,0.85)'; ctx.fill(); ctx.stroke();
+      ctx.fillStyle = o.col; ctx.beginPath(); ctx.arc(X, Y, 4.5 * S, 0, TAU); ctx.fill();
+      const nx = o.t < o.arm ? o.arm : o.arm * 2; if (o.t < nx) { ctx.globalAlpha = al * (0.25 + 0.5 * clamp(1 - (nx - o.t) / o.arm, 0, 1)); ctx.strokeStyle = o.col; ctx.lineWidth = 1.6 * dd; ctx.setLineDash([6 * dd, 7 * dd]); ctx.beginPath(); ctx.arc(X, Y, o.R * S, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+      for (let j = 0; j < 2; j++) { const T = o.t - o.arm * (j + 1); if (T < 0 || T > 0.45) continue; const r = o.R * Math.min(1, T / 0.35) * S; ctx.globalAlpha = al * (1 - T / 0.45); ctx.strokeStyle = o.col; ctx.lineWidth = 8 * dd; ctx.beginPath(); ctx.arc(X, Y, r, 0, TAU); ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5 * dd; ctx.stroke(); }
+      ctx.globalAlpha = 1; } },
+  nova: {
+    u(o) { const T = o.t - o.tele, r = T < 0 ? o.R0 : o.R0 + (o.R1 - o.R0) * clamp(T / o.dur, 0, 1); o.r = r; const g0 = o.g0 + (T > 0 ? o.spin * T : 0);
+      for (let j = 0; j < 3; j++) { o.j = j; o.g = g0 + j * TAU / 3; o.ns[j] = sxCurve(o.ps[j], 26, sxNovaF, o, j); }
+      if (T > 0 && !o.hit) { const d = Math.hypot(P.x - o.x, P.y - o.y); if (Math.abs(d - r) < 6 + P.r) { const a = Math.atan2(P.y - o.y, P.x - o.x); let inGap = false; for (let j = 0; j < 3; j++) { let dd = ((a - (g0 + j * TAU / 3)) % TAU + TAU * 1.5) % TAU - Math.PI; if (Math.abs(dd) < o.gw / 2 - P.r / Math.max(60, d)) inGap = true; } if (!inGap) { o.hit = true; sxHit(o, 0.5, 0); } } } },
+    d(ctx, o) { const T = o.t - o.tele; if (T < 0) { for (let j = 0; j < 3; j++) sxDash(ctx, o.ps[j], o.ns[j], o.col, 0.45 + 0.25 * Math.sin(o.t * 22), 2.2); return; }
+      const k = clamp(T / 0.12, 0, 1) * clamp((o.life - o.t) / 0.2, 0, 1); for (let j = 0; j < 3; j++) sxBeam(ctx, o.ps[j], o.ns[j], 12, o.col, k, 30, 30); } },
+  pin: {
+    u(o, dt) { const e = o.own; if (o.t > o.tele) o.rot += o.spd * dt; for (let i = 0; i < 8; i++) o.ns[i] = sxCurve(o.ps[i], 30, sxPinF, o, i);
+      if (o.t > o.tele + 0.06 && o.t < o.life - 0.15) for (let i = 0; i < 8; i++) if (sxPolyD(o.ps[i], o.ns[i], P.x, P.y) < 13 * 0.42 + P.r) { sxHit(o, 0.22, 0.25); break; } },
+    d(ctx, o) { if (o.t < o.tele) { for (let i = 0; i < 8; i++) sxDash(ctx, o.ps[i], o.ns[i], o.cols[i % 4], 0.4 + 0.2 * Math.sin(o.t * 22), 2); return; }
+      const k = clamp((o.t - o.tele) / 0.12, 0, 1) * clamp((o.life - o.t) / 0.2, 0, 1); for (let i = 0; i < 8; i++) sxBeam(ctx, o.ps[i], o.ns[i], 13, o.cols[i % 4], k, 0, 40); } },
+  arena: {
+    u(o) { const k = clamp((o.t - o.tele) / o.close, 0, 1), f = k * k * (3 - 2 * k); o.hw = o.W0 + (o.W1 - o.W0) * f; o.hh = o.H0 + (o.H1 - o.H0) * f;
+      if (o.t > o.tele && o.t < o.life - 0.5 && (Math.abs(P.x - o.x) > o.hw - P.r * 0.3 || Math.abs(P.y - o.y) > o.hh - P.r * 0.3)) sxHit(o, 0.3, 0.3); },
+    d(ctx, o) { const S = V.s, dd = V.dpr, X0 = sx(o.x - o.hw), Y0 = sy(o.y - o.hh), W = o.hw * 2 * S, H = o.hh * 2 * S, al = sxFade(o, 0.3, 0.5), live = o.t > o.tele;
+      if (live) { ctx.globalAlpha = 0.12 * al; ctx.fillStyle = o.col; ctx.beginPath(); ctx.rect(0, 0, V.W, V.H); ctx.rect(X0, Y0, W, H); ctx.fill('evenodd'); }
+      ctx.globalAlpha = (live ? 0.75 : 0.45 + 0.25 * Math.sin(o.t * 22)) * al; ctx.strokeStyle = o.col; ctx.lineWidth = 3 * dd; ctx.setLineDash([16 * dd, 10 * dd]); ctx.beginPath(); ctx.roundRect(X0, Y0, W, H, 14 * S); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = o.col; ctx.globalAlpha = 0.6 * al; const A = 7 * S, B = 10 * S;
+      for (let i = 1; i < 10; i++) { const x = X0 + W * i / 10; for (const [y, s] of [[Y0, 1], [Y0 + H, -1]]) { ctx.beginPath(); ctx.moveTo(x - A, y - s * 12 * S); ctx.lineTo(x + A, y - s * 12 * S); ctx.lineTo(x, y - s * 12 * S + s * B); ctx.closePath(); ctx.fill(); } }
+      for (let i = 1; i < 5; i++) { const y = Y0 + H * i / 5; for (const [x, s] of [[X0, 1], [X0 + W, -1]]) { ctx.beginPath(); ctx.moveTo(x - s * 12 * S, y - A); ctx.lineTo(x - s * 12 * S, y + A); ctx.lineTo(x - s * 12 * S + s * B, y); ctx.closePath(); ctx.fill(); } }
+      ctx.globalAlpha = 1; } },
+};
+function sxSerpAt(o, s, out) { const bx = o.x0 + Math.cos(o.h) * s, by = o.y0 + Math.sin(o.h) * s, l = o.A * Math.sin(s / o.lam * TAU + o.ph) * Math.min(1, s / 60); out[0] = bx - Math.sin(o.h) * l; out[1] = by + Math.cos(o.h) * l; return out; }
+function sxNovaF(t, o, j) { const a = o.g + o.gw / 2 + (TAU / 3 - o.gw) * t; _cv[0] = o.x + Math.cos(a) * o.r; _cv[1] = o.y + Math.sin(a) * o.r; }
+function sxPinF(t, o, i) { const e = o.own, a0 = o.rot + i * TAU / 8, r = sovRw(e) * 1.45 + t * 720, a = a0 + t * 1.2; _cv[0] = e.x + Math.cos(a) * r; _cv[1] = e.y + Math.sin(a) * r; }
+function sxPrismPath(o) { const e = o.own; sxCrystal(e, o.i, _q); const a = _q[2], R = sovRw(e) * 0.2, tx = _q[0] + Math.cos(a) * R, ty = _q[1] + Math.sin(a) * R; return sxLine(o.p, tx, ty, tx + Math.cos(a) * 900, ty + Math.sin(a) * 900, o.w); }
+function sxEchoBeamPath(o) { sxEchoPos(o.own, 0, _q); return sxLine(o.p, _q[0] + Math.cos(o.a) * 30, _q[1] + Math.sin(o.a) * 30, _q[0] + Math.cos(o.a) * 700, _q[1] + Math.sin(o.a) * 700, o.w); }
+function sxSerpSpawn(e, wait, x0, y0, col) {
+  const mk = (x, y, h, ph) => SOVX.push({ type: 'serp', own: e, src: 'serpent', t: 0, wait, life: wait + 3.2, x0: x, y0: y, h, A: 52, lam: 230, ph, spd: 250, hit: false, p: [], col: col || '#ff2a4d', head: '#ff9aa8' });
+  if (x0 != null) { mk(x0, y0, Math.atan2(P.y - y0, P.x - x0), 0); return; }
+  const Rw = sovRw(e), ba = sprAngle(e); [0, 3, 6].forEach((i, j) => { const a = ba + (-90 + 360 * i / 7) * SXD, x = e.x + Math.cos(a) * Rw * 1.3, y = e.y + Math.sin(a) * Rw * 1.3; mk(x, y, Math.atan2(P.y - y, P.x - x) + (j - 1) * 0.22, j % 2 ? Math.PI : 0); });
+}
+function sxEchoAct(e, j) {
+  if (Math.hypot(P.x - e.x, P.y - e.y) > 1100) return; sxEchoPos(e, j, _q); const x = _q[0], y = _q[1], a = Math.atan2(P.y - y, P.x - x), B = SOVART.B;
+  BM_SRC = 'echoes';
+  if (j === 0) SOVX.push({ type: 'beam', own: e, src: 'echoes', t: 0, tele: 0.6, dur: 0.8, life: 1.4, w: 7, col: B[9].col, dmgK: 0.2, a, p: [], path: sxEchoBeamPath, cd: 0 });
+  else if (j === 1) { for (let i = 0; i < 5; i++) bmShot(e, x, y, a - 0.42 + 0.21 * i, 230, 0.22, 5, 'dart'); sfx('dart'); }
+  else if (j === 2) sxSerpSpawn(e, 0.45, x, y, B[11].col);
+  else { const g = a + Math.PI / 2; for (let i = 0; i < 14; i++) { const b = i / 14 * TAU; let dd = (b - g) % Math.PI; if (dd < 0) dd += Math.PI; if (dd > Math.PI / 2) dd -= Math.PI; if (Math.abs(dd) < 0.3) continue; bmShot(e, x, y, b, 135, 0.22, 7, 'orb'); } sfx('volley'); }
+}
+
+/* ---- the new moves (same MOVES table, so the kit, timing gaps and half-HP rules work exactly like Sovereigns 1-8) ---- */
+Object.assign(MOVES, {
+  prism: { name: 'Prism Sweep', tele: 0.05, slow: 0.35,
+    start(e, m) { m.spd = (Math.random() < 0.5 ? -1 : 1) * (bmHalf(e) ? 0.95 : 0.72); for (let i = 0; i < 3; i++) SOVX.push({ type: 'beam', own: e, src: 'prism', t: 0, tele: 0.85, dur: 3.4, life: 4.25, w: 13, col: '#9a6bff', dmgK: 0.2, i, p: [], path: sxPrismPath, cd: 0 }); sfx('tele'); },
+    act(e, m) { e.orbSpd = m.t > 0.85 ? m.spd : 0.3; if (m.t > 4.25) { e.orbSpd = 0.3; return true; } return false; } },
+  shardrain: { name: 'Shard Rain', tele: 0.05, slow: 0.6,
+    start(e, m) { m.k = 0; m.next = 0; m.n = bmHalf(e) ? 4 : 3; },
+    act(e, m, dt) { m.next -= dt; if (m.next > 0) return false; m.next = 0.55; const cnt = e.sov >= 12 ? 6 : 5, a0 = Math.random() * TAU;
+      for (let i = 0; i < cnt; i++) { const a = a0 + i / cnt * TAU, r = i ? rnd(55, 115) : 0; SOVX.push({ type: 'shard', own: e, src: 'shardrain', t: 0, life: 1.25, x: P.x + Math.cos(a) * r, y: P.y + Math.sin(a) * r, r: 30, hit: false, col: '#d9c8ff' }); }
+      sfx('tele'); return ++m.k >= m.n; } },
+  cross: { name: 'Cross Lattice', tele: 0.05, slow: 0.3,
+    start(e, m) { const half = bmHalf(e), steps = half ? 5 : 4, angs = [sxA(e) + Math.PI / 4]; for (let i = 1; i <= steps; i++) angs.push(angs[i - 1] + (Math.random() < 0.5 ? -1 : 1) * Math.PI / 4);
+      const hold = half ? 0.8 : 0.95; m.life = 0.75 + steps * hold; SOVX.push({ type: 'cross', own: e, src: 'cross', t: 0, tele: 0.75, hold, angs, life: m.life, ps: [[], [], [], []], ns: [0, 0, 0, 0], tp: [], j: 0, w: 15, col: '#c93bff', dmgK: 0.22, cd: 0 }); sfx('tele'); },
+    act(e, m) { return m.t > m.life; } },
+  mirror: { name: 'Mirror Echo', tele: 0.05, slow: 0.6,
+    start(e, m) { const a = sxA(e), nx = -Math.sin(a), ny = Math.cos(a), n = bmHalf(e) ? 3 : 2;
+      for (let i = 0; i < n; i++) { let gx, gy; if (i < 2) { const s = i ? -1 : 1; gx = P.x + nx * 380 * s; gy = P.y + ny * 380 * s; } else { gx = P.x + Math.cos(a) * 400; gy = P.y + Math.sin(a) * 400; }
+        SOVX.push({ type: 'ghost', own: e, src: 'mirror', t: 0, life: 2.7, x: gx, y: gy, fire: [0.9, 1.5, 2.1], k: 0, a: 0, tp: [], col: '#f0b8ff' }); } sfx('tele'); },
+    act(e, m) { return m.t > 1.0; } },
+  serpent: { name: 'Hydra Lash', tele: 0.05, slow: 0.5,
+    start(e, m) { m.k = 1; m.next = 0.75; m.n = bmHalf(e) ? 2 : 1; sxSerpSpawn(e, 0.6); sfx('tele'); },
+    act(e, m, dt) { if (m.k >= m.n) return m.t > 0.7; m.next -= dt; if (m.next > 0) return false; sxSerpSpawn(e, 0.45); m.k++; return false; } },
+  pylons: { name: 'Storm Pylons', tele: 0.05, slow: 0.6,
+    start(e, m) { SOVX.push({ type: 'pylon', own: e, src: 'pylons', t: 0, life: 3.6, x: P.x, y: P.y, hw: 125, hh: 95, tele: 0.95, blastT: 2.15, blasted: false, bt: 0, e: [], col: '#ff7a90', pc: '#ffd0da', cd: 0 }); m.two = bmHalf(e); sfx('tele'); },
+    act(e, m) { if (m.two && m.t > 1.1) { m.two = false; SOVX.push({ type: 'pylon', own: e, src: 'pylons', t: 0, life: 3.6, x: P.x, y: P.y, hw: 110, hh: 85, tele: 0.95, blastT: 2.15, blasted: false, bt: 0, e: [], col: '#ff7a90', pc: '#ffd0da', cd: 0 }); sfx('tele'); } return m.t > 1.3; } },
+  blacksun: { name: 'Black Sun', tele: 0.5, slow: 0.4,
+    start(e, m) { SOVX.push({ type: 'pull', own: e, src: 'blacksun', t: 0, life: 3.8, tele: 0.5, spd: bmHalf(e) ? 100 : 80, rot: 0, p: [], col: '#ff6b2a' }); bmTele({ type: 'ring', x: e.x, y: e.y, r: e.r * 1.6, col: bmCol(e), life: 0.5, own: e, follow: true }); sfx('tele'); },
+    act() { return true; } },
+  galaxy: { name: 'Ember Galaxy', tele: 0.6, slow: 0.4,
+    start(e, m) { m.arms = bmHalf(e) ? 6 : 5; m.a0 = Math.random() * TAU; m.dir = Math.random() < 0.5 ? -1 : 1; m.next = 0; m.el = 0; m.c = 0; bmTele({ type: 'arms', x: e.x, y: e.y, a: m.a0, n: m.arms, r: 240, col: bmCol(e), life: 0.6, own: e, follow: true }); sfx('tele'); },
+    act(e, m, dt) { m.el += dt; m.next -= dt; if (m.next <= 0) { m.next = 0.11; for (let i = 0; i < m.arms; i++) { const a = m.a0 + i / m.arms * TAU + m.dir * m.el * 1.5; bmShot(e, e.x + Math.cos(a) * e.r, e.y + Math.sin(a) * e.r, a, 165, 0.2, 7, 'orb'); } if (m.c++ % 3 === 0) sfx('dart'); } return m.el >= 2.6; } },
+  ember: { name: 'Ember Ring', tele: 0.6,
+    start(e, m) { m.k = 0; m.next = 0; m.n = bmHalf(e) ? 4 : 3; m.g = sxA(e) + Math.PI / 2; bmTele({ type: 'ring', x: e.x, y: e.y, r: e.r * 1.5 + 16, col: bmCol(e), life: 0.6, own: e, follow: true }); sfx('tele'); },
+    act(e, m, dt) { m.next -= dt; if (m.next > 0) return false; m.next = 0.5; const g = m.g + m.k * 0.5;
+      for (let i = 0; i < 30; i++) { const a = i / 30 * TAU; let dd = (a - g) % Math.PI; if (dd < 0) dd += Math.PI; if (dd > Math.PI / 2) dd -= Math.PI; if (Math.abs(dd) < 0.32) continue; bmShot(e, e.x, e.y, a, 135, 0.24, 8, 'orb'); }
+      sfx('volley'); return ++m.k >= m.n; } },
+  cannon: { name: 'Halo Cannon', tele: 0.05, slow: 0,
+    start(e, m) { m.n = bmHalf(e) ? 2 : 1; for (let i = 0; i < m.n; i++) SOVX.push({ type: 'cannon', own: e, src: 'cannon', t: 0, delay: i * 1.0, tele: 1.0, dur: 0.75, life: i * 1.0 + 1.95, aimed: false, a: 0, w: 40, p: [], tp: [], n: 0, col: '#6b8bff', cd: 0 }); },
+    act(e, m) { return m.t > (m.n === 2 ? 2.9 : 1.9); } },
+  feathers: { name: 'Feather Storm', tele: 0.55, slow: 0.5,
+    start(e, m) { m.k = 0; m.next = 0; m.tw = 0; m.n = bmHalf(e) ? 5 : 4; bmTele({ type: 'arms', x: e.x, y: e.y, a: sprAngle(e) - Math.PI / 2, n: 6, r: sovRw(e) * 2.2, col: bmCol(e), life: 0.55, own: e, follow: true }); sfx('tele'); },
+    act(e, m, dt) { m.next -= dt; if (m.next > 0) return false; m.next = 0.26; const Rw = sovRw(e), ba = sprAngle(e);
+      for (let i = 0; i < 6; i++) { const a = ba + (-90 + 60 * i) * SXD, L = Rw * (i % 2 ? 1.55 : 2.05), tx = e.x + Math.cos(a) * L, ty = e.y + Math.sin(a) * L; for (const s of [-0.11, 0.11]) bmShot(e, tx, ty, a + s + m.tw, 230, 0.2, 5, 'dart'); }
+      m.tw += 0.09; sfx('dart'); return ++m.k >= m.n; } },
+  cracks: { name: 'Rift Cracks', tele: 0.4, slow: 0.6,
+    start(e, m) { bmTele({ type: 'ring', x: e.x, y: e.y, r: e.r * 1.5 + 16, col: bmCol(e), life: 0.4, own: e, follow: true }); sfx('tele'); },
+    act(e) { let live = 0; for (const o of SOVX) if (o.type === 'crack' && o.own === e) live++; const n = Math.min(bmHalf(e) ? 4 : 3, 9 - live);
+      for (let i = 0; i < n; i++) { const a = Math.random() * TAU, L = rnd(300, 420); let cx = P.x, cy = P.y; if (i) { const b = Math.random() * TAU, r = rnd(120, 320); cx += Math.cos(b) * r; cy += Math.sin(b) * r; }
+        SOVX.push({ type: 'crack', own: e, src: 'cracks', t: 0, tele: 0.85, life: 5.35, p: sxSeamPts(cx - Math.cos(a) * L / 2, cy - Math.sin(a) * L / 2, cx + Math.cos(a) * L / 2, cy + Math.sin(a) * L / 2), n: 16, col: '#7f9bff', cd: 0 }); }
+      sfx('slam'); return true; } },
+  web: { name: 'Beam Web', tele: 0.05, slow: 0.35,
+    start(e, m) { SOVX.push({ type: 'web', own: e, src: 'web', t: 0, tele: 0.7, life: 4.7, ps: [[], [], [], [], [], []], ns: [0, 0, 0, 0, 0, 0], maxR: bmHalf(e) ? 330 : 280, col: '#ff3dd6', c2: '#5fd8ff', cd: 0 }); e.orbSpd = (Math.random() < 0.5 ? -1 : 1) * (bmHalf(e) ? 0.75 : 0.6); sfx('tele'); },
+    act(e, m) { return m.t > 4.7; } },
+  mines: { name: 'Singularity Mines', tele: 0.05, slow: 0.6,
+    start(e, m) { const n = bmHalf(e) ? 7 : 6, a0 = Math.random() * TAU; for (let i = 0; i < n; i++) { const a = a0 + i / (n - 1) * TAU, r = i ? rnd(110, 240) : 0; SOVX.push({ type: 'mine', own: e, src: 'mines', t: 0, life: 2.75, x: P.x + Math.cos(a) * r, y: P.y + Math.sin(a) * r, arm: 1.1, R: 105, hit: [false, false], col: '#5fd8ff', c2: '#ff3dd6' }); } sfx('tele'); },
+    act(e, m) { return m.t > 0.6; } },
+  nova: { name: 'Nova Collapse', tele: 0.05, slow: 0.3,
+    start(e, m) { SOVX.push({ type: 'nova', own: e, src: 'nova', t: 0, tele: 0.75, dur: 2.4, life: 3.15, x: e.x, y: e.y, R0: 470, R1: e.r + 10, r: 470, g0: sxA(e) + rnd(-1, 1), spin: (Math.random() < 0.5 ? -1 : 1) * (bmHalf(e) ? 0.6 : 0.45), gw: 0.55, hit: false, ps: [[], [], []], ns: [0, 0, 0], col: '#ff3dd6' }); sfx('tele'); },
+    act(e, m) { return m.t > 1.2; } },
+  pinwheel: { name: 'Pinwheel Apocalypse', tele: 0.05, slow: 0.25,
+    start(e, m) { const b = SOVART.B[15]; SOVX.push({ type: 'pin', own: e, src: 'pinwheel', t: 0, tele: 1.0, life: 5.2, rot: Math.random() * TAU, spd: (Math.random() < 0.5 ? -1 : 1) * (bmHalf(e) ? 0.72 : 0.62), ps: [[], [], [], [], [], [], [], []], ns: [0, 0, 0, 0, 0, 0, 0, 0], cols: [b.col, b.gold, b.mag, b.cy], cd: 0 }); sfx('tele'); },
+    act(e, m) { return m.t > 5.2; } },
+  orbhalo: { name: 'Orb Halo', tele: 0.6,
+    start(e, m) { m.k = 0; m.next = 0; m.n = bmHalf(e) ? 3 : 2; m.off = Math.random() * TAU; bmTele({ type: 'ring', x: e.x, y: e.y, r: e.r * 1.5 + 16, col: bmCol(e), life: 0.6, own: e, follow: true }); sfx('tele'); },
+    act(e, m, dt) { m.next -= dt; if (m.next > 0) return false; m.next = 0.55; for (let i = 0; i < 36; i++) { const a = m.off + (i + (m.k % 2) * 0.5) / 36 * TAU, big = i % 3 === 0; bmShot(e, e.x, e.y, a, big ? 115 : 140, big ? 0.3 : 0.2, big ? 9 : 6, 'orb'); } sfx('volley'); return ++m.k >= m.n; } },
+  crownrush: { name: 'Crown Rush', tele: 0.7, glow: true, slow: 0,   // Sovereign 15's own charge: chained 2-3 times, scattering orbs sideways along the lane
+    start(e, m) { const d = Math.hypot(P.x - e.x, P.y - e.y) || 1; m.ax = (P.x - e.x) / d; m.ay = (P.y - e.y) / d; m.pts = bmLane(e, m.ax, m.ay, Math.max(520, d + 180)); m.len = bmLaneLen(m.pts); m.s = 0; m.ls = 0; if (m.again) m.tele = 0.5;
+      bmTele({ type: 'lane', pts: m.pts, w: e.r * 0.9 + P.r * 0.5, col: bmCol(e), life: m.tele + m.len / 1000 + 0.08, hold: m.tele, own: e, big: true }); sfx('tele'); },
+    act(e, m, dt) { if (m.s === 0) sfx('charge'); const done = bmRush(e, m, dt, 1000, 1.0);
+      if (m.s - m.ls >= 55) { m.ls = m.s; const a = Math.atan2(m.ay, m.ax); for (const s of [-1, 1]) bmShot(e, e.x, e.y, a + s * Math.PI / 2, 120, 0.22, 7, 'orb'); }
+      if (done && (m.n || 1) < (bmHalf(e) ? 3 : 2)) { e.mv = { id: 'crownrush', t: 0, tele: 0.5, again: true, n: (m.n || 1) + 1 }; MOVES.crownrush.start(e, e.mv); return false; }
+      return done; } },
+  arena: { name: 'Closing Arena', tele: 0.05, slow: 0.6,
+    start(e, m) { m.skip = SOVX.some((o) => o.type === 'arena' && o.own === e); if (m.skip) return; SOVX.push({ type: 'arena', own: e, src: 'arena', t: 0, tele: 1.0, close: 5.0, life: 9.5, x: P.x, y: P.y, W0: 620, H0: 340, W1: 230, H1: 150, hw: 620, hh: 340, col: '#ff2a4d', cd: 0 }); sfx('tele'); },
+    act(e, m) { return m.skip || m.t > 1.0; } },
+});
+/* kits: Sovereign 9 is mostly the old kit; each later one swaps more old moves for its own, Sovereign 15 has none of the old ones */
+const SOVW_KITS = {
+  9: ['charge', 'zigcharge', 'veil', 'prism', 'corona', 'trailcharge', 'shardrain', 'slam', 'lance'],
+  10: ['charge', 'cross', 'veil', 'corona', 'mirror', 'zigcharge', 'shardrain', 'slam', 'lance'],
+  11: ['serpent', 'charge', 'pylons', 'corona', 'mirror', 'zigcharge', 'serpent', 'slam', 'lance'],
+  12: ['blacksun', 'galaxy', 'charge', 'ember', 'pylons', 'zigcharge', 'blacksun', 'charge', 'ember', 'slam'],
+  13: ['cannon', 'feathers', 'cracks', 'charge', 'galaxy', 'cannon', 'cracks', 'feathers', 'zigcharge', 'slam'],
+  14: ['web', 'mines', 'nova', 'cannon', 'web', 'cracks', 'mines', 'nova', 'charge', 'slam'],
+  15: ['pinwheel', 'crownrush', 'arena', 'orbhalo', 'crownrush', 'nova', 'pinwheel', 'mines', 'crownrush', 'cannon', 'orbhalo', 'cracks'],
+};
+const SOVW_POOL = ['shardrain', 'cross', 'mirror', 'pylons', 'galaxy', 'ember', 'cannon', 'cracks', 'mines', 'nova', 'blacksun'];
+function sovWildKit(k) { if (SOVW_KITS[k]) return SOVW_KITS[k].slice(); const kit = SOVW_KITS[15].slice(), n = SOVW_POOL.length; kit.splice(3, 0, SOVW_POOL[(k - 16) % n]); kit.splice(7, 0, SOVW_POOL[(k - 16 + 5) % n]); return kit; }
+/* per-frame body state for 9+: crystal/satellite orbit and the Echoes of Sovereigns 9-12 (15 and later) */
+function sovWildBrain(e, dt) {
+  e.orb = (e.orb || 0) + dt * (e.orbSpd == null ? 0.3 : e.orbSpd);
+  if (sxEchoOn(e)) { e.echoA = (e.echoA || 0) + dt * 0.45; e.echoT = (e.echoT == null ? 2.5 : e.echoT) - dt;
+    if (e.echoT <= 0 && !GS.deck && GS.phase === 'wave' && !CS.on) { e.echoT = bmHalf(e) ? 1.6 : 2.2; e.echoI = ((e.echoI || 0) + 1) % 4; sxEchoAct(e, e.echoI); } }
+}
+function sovWildUpdate(dt) {
+  for (let i = SOVX.length - 1; i >= 0; i--) { const o = SOVX[i]; o.t += dt; if (o.cd > 0) o.cd -= dt; const H = SXH[o.type];
+    if (o.own.dead || o.t >= o.life || (H.u(o, dt) === true)) { if (H.end) H.end(o); SOVX[i] = SOVX[SOVX.length - 1]; SOVX.pop(); } }
+}
+const SX_ORDER = ['crack', 'arena', 'pull', 'mine', 'shard', 'pylon', 'nova', 'cross', 'beam', 'cannon', 'web', 'pin', 'serp', 'ghost'];
+function drawSovWild(ctx) {
+  if (SOVX.length) for (const ty of SX_ORDER) for (const o of SOVX) if (o.type === ty) { ctx.setTransform(1, 0, 0, 1, 0, 0); SXH[ty].d(ctx, o); }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.lineCap = 'round';
+  for (const e of EN) { if (e.kind !== 'sov' || e.dead || e.csHide || !(e.sov >= 9)) continue; const B = SOVART.B, Rw = sovRw(e), fa = e._fa == null ? 1 : e._fa;
+    if (e.sov === 9) { const col = SOVART.mix(B[9].col, '#ffffff', 0.3), l = Rw * 0.2, w = Rw * 0.09, sp = sxSmall('cr9|' + Rw, l + 14, (x) => SOVART.neon(x, [[-l, 0], [0, w], [l, 0], [0, -w]], col, 2, 0.35));
+      for (let i = 0; i < 3; i++) { sxCrystal(e, i, _q); if (onScreen(_q[0], _q[1], 60)) sxBlit(ctx, sp, _q[0], _q[1], _q[2], fa); } }
+    if (e.sov === 14) { const R = Rw, sp = sxSmall('sat14|' + R, R * 0.17 + 14, (x) => SOVART.neon(x, SOVART.regPts(0, 0, 6, R * 0.17, 0), B[14].c2, 2, 0.3));
+      for (let i = 0; i < 6; i++) { sxSat(e, i, _q); if (onScreen(_q[0], _q[1], 60)) sxBlit(ctx, sp, _q[0], _q[1], 0, fa); } }
+    if (sxEchoOn(e)) for (let j = 0; j < 4; j++) { const k = 9 + j, sp = sxSmall('echo' + k, 46, (x) => { x.beginPath(); x.arc(0, 0, 30, 0, TAU); x.fillStyle = 'rgba(8,8,16,0.85)'; x.fill(); B[k].draw(x, 0, 0, 26 / B[k].ext, 0); });
+      sxEchoPos(e, j, _q); if (onScreen(_q[0], _q[1], 80)) sxBlit(ctx, sp, _q[0], _q[1], 0, fa); }
+  }
+  ctx.globalAlpha = 1;
+}
+
 /* hazards, shockwaves, telegraph timers */
 function updateBossFx(dt) {
+  sovWildUpdate(dt);   // v132 Sovereigns 9-15 live pieces
   for (let i = TELE.length - 1; i >= 0; i--) { const t = TELE[i]; t.t += dt;
     if (t.own && t.follow && !t.own.dead) { t.x = t.own.x; t.y = t.own.y; }
     if (t.track && t.own && !t.own.dead) { t.x = t.own.x; t.y = t.own.y; if (t.life - t.t > 0.15) t.a = Math.atan2(P.y - t.y, P.x - t.x); }
@@ -3762,7 +4136,7 @@ function updateBossFx(dt) {
     if (s.r >= s.R) { SHOCK[i] = SHOCK[SHOCK.length - 1]; SHOCK.pop(); } }
 }
 function bmLog(k, d) { if (GS.deck || GS.vanishT > 0) return; HITLOG[k] = (HITLOG[k] || 0) + d; }
-function resetBossFx() { PDOT.length = 0; TELE.length = 0; HAZ.length = 0; SHOCK.length = 0; MINES.length = 0; SIGILS.length = 0; XO.length = 0; }   // MINES/SIGILS (13c-late.js) are transient: never saved
+function resetBossFx() { SOVX.length = 0; PDOT.length = 0; TELE.length = 0; HAZ.length = 0; SHOCK.length = 0; MINES.length = 0; SIGILS.length = 0; XO.length = 0; }   // MINES/SIGILS (13c-late.js) are transient: never saved
 
 /* ---------- drawing (main canvas, under the bullets) ---------- */
 function drawBossFx(ctx) {
@@ -3806,6 +4180,7 @@ function drawBossFx(ctx) {
       ctx.setLineDash([10 * d, 7 * d]); for (let i = 0; i < gs.length; i++) { const a0 = gs[i] + t.gw / 2, a1 = gs[(i + 1) % gs.length] - t.gw / 2 + (i === gs.length - 1 ? TAU : 0); ctx.beginPath(); ctx.arc(X, Y, R, a0, a1 < a0 ? a1 + TAU : a1); ctx.stroke(); } ctx.setLineDash([]);
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2 * d; for (const g of gs) for (const s of [-1, 1]) { const a = g + s * t.gw / 2; ctx.beginPath(); ctx.moveTo(X + Math.cos(a) * (R - 14 * V.s), Y + Math.sin(a) * (R - 14 * V.s)); ctx.lineTo(X + Math.cos(a) * (R + 14 * V.s), Y + Math.sin(a) * (R + 14 * V.s)); ctx.stroke(); } }
   }
+  drawSovWild(ctx);   // v132
   ctx.globalAlpha = 1; ctx.lineCap = 'butt';
 }
 function tracePts(ctx, p, k) { const total = bmLaneLen(p) * k; ctx.beginPath(); ctx.moveTo(sx(p[0]), sy(p[1])); let s = 0;
@@ -5751,6 +6126,7 @@ function sovShape(k) {
   const ci = (k - 1) % SOV.cols.length, base = hex2rgb(SOV.cols[ci]), shift = Math.floor((k - 1) / SOV.cols.length);
   const col = shift ? mixc(base, k % 2 ? [255, 60, 90] : [150, 90, 255], Math.min(0.5, 0.18 * shift)) : base;
   const s = { sil: buildSpiky(body, es, vs), k: 5.2, ir: 1.3, rot: false, col, det: [{ s: inner, w: 0.42 }, { f: core, core: 0.7 }], spin: (R() - 0.5) * 0.4 };
+  if (k >= 9 && k <= 15) s.col = hex2rgb(SOVART.B[k].col);   // v132: mockup colour
   _sov.set(k, s); return s;
 }
 /* metals: [dark, mid, light, sheen] */
@@ -5792,6 +6168,7 @@ function colOf(kind, sov) { if (kind !== 'sov' && SHAPES[kind] && SHAPES[kind].c
 function sprite(kind, rWorld, o) {
   const key = kind + '|' + rWorld + '|' + (o.tier || 0) + '|' + (o.crack ? 1 : 0) + '|' + (o.flash ? 1 : 0) + '|' + (o.phase || 0) + '|' + (o.sov || 0);
   let sp = ART.cache.get(key); if (sp) return sp;
+  if (kind === 'sov' && o.sov >= 9 && o.sov <= 15) return sovWildSprite(rWorld, o, key);   // v132: approved mockup bodies
   const S = shapeOf(kind, o.sov), col0 = colOf(kind, o.sov), col = o.flash ? mixc(col0, WHITE3, 0.6) : col0;
   const s = V.s, u = (rWorld / S.k) * s;                // device px per shape unit
   let R = 0; for (const p of S.sil) R = Math.max(R, Math.hypot(p[0], p[1])); R *= u;
@@ -8550,7 +8927,7 @@ window.Game = { get AC_() { return AC; }, get LIMITER_() { return LIMITER; }, EV
   startRun, startWave, mkEnemy, prismInsert, prismGrab, buyChestTier, openChest, chestReady, chestAmount, chestEvery, CHEST_PATHS, get LOOT() { return GS.loot; }, lootU, LK, chT, chestLock, upCost, waveClearBonus, evGeom, chestCost, invCap, invShare, invPayout, rushK, prismCost, get DRN() { return GS.drn; }, dropSpot, enemiesInWave, lootValue, launchDrone, dropNote, PRISM, rpTotal, rpBank, haloVolley, HALO, get FX() { return FX; }, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
   get CS() { return CS; }, get IGN() { return IGN; }, csSkip, csCancel, csIntro, continueRun, rsCapture, weaponDef, WEAPONS, CRAFTS, CRAFT_TIERS, DRONE, buyDroneTier, buyCraftTier, craftItem, droneDef, buyDrone, bodyHtml, endWave, get GARR() { return GARR; }, get XO() { return XO; }, hurt, audioInit, nz, get AC() { return AC; }, set AC(v) { AC = v; }, get SFXB() { return SFXB; }, set SFXB(v) { SFXB = v; }, get SAVE() { return SAVE; }, get WSFX_LAST() { return WSFX_LAST; }, wsfxPlay, weaponSfx, get WSFX_FAM() { return WSFX_FAM; }, get PORTALS() { return PORTALS; }, get WV() { return WV; }, xs, isBossWave, isSovWave, get MINES() { return MINES; }, MINE, INTERMISSION, FIRST_PREP,
   get cols() { return cols; }, get npInfo() { return { voices: MUS && MUS.info ? MUS.info() : null, track: MUS && MUS.track, failed: MUS && MUS.failed || '', state: typeof NP_STATE === 'string' ? NP_STATE : null, ac: AC ? AC.state : null, bus: MUS && MUS.bus ? MUS.bus.gain.value : null, dur: MUS && MUS.buf ? MUS.buf.duration : null, loop: MUS && MUS.src ? [MUS.src.loop, MUS.src.loopStart, MUS.src.loopEnd] : null, fallback: !!(MUS && !MUS.src && !MUS.buf && MUS.lay) }; }, musicApply, renderGame, drawStationsLive, get STA() { return STA; }, get mainCtx() { return mainCtx; }, get camX() { return camX; }, get camY() { return camY; },
-  setCam(x, y) { camX = x; camY = y; }, setSpeed(k) { SPEED = k; }, tick, inputVec, get PORTALS() { return PORTALS; }, get WV() { return WV; }, get EBUL() { return EBUL; }, get TELE() { return TELE; }, get HAZ() { return HAZ; }, get SHOCK() { return SHOCK; }, MOVES, playerHit, HITLOG, deckBlocks, get DECK() { return DECK; }, flowDir,
+  setCam(x, y) { camX = x; camY = y; }, setSpeed(k) { SPEED = k; }, tick, inputVec, get PORTALS() { return PORTALS; }, get WV() { return WV; }, get EBUL() { return EBUL; }, get TELE() { return TELE; }, get HAZ() { return HAZ; }, get SHOCK() { return SHOCK; }, MOVES, playerHit, HITLOG, deckBlocks, SOVX, sovWildKit, sovHp, sovDmg, get DECK() { return DECK; }, flowDir,
 };
 
 /* ---------- Save & Quit: one snapshot per run, taken at the start of each wave ----------
