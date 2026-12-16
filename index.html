@@ -3323,14 +3323,30 @@ function pickPortalSpot() {
   PORTAL_RECENT.push(best); if (PORTAL_RECENT.length > 6) PORTAL_RECENT.shift();
   const p = pool[best][(Math.random() * pool[best].length) | 0]; return { x: p[0], y: p[1] };
 }
+function qNeed(q) { return q.kind === 'swarm' ? ETYPES.swarm.pack : 1; }
+function cancelPortal(q) { const p = q.portal; if (p && !p.none) PORTALS = PORTALS.filter((x) => x !== p); q.portal = null; q.held = true; }
+/* v122 (Chase 2026-12-15): portals follow the crowd cap. A portal only exists for a queued enemy that has a free slot under CROWD_CAP (a swarm pack needs
+   the whole pack's slots), so while the crowd is full nothing waits frozen on its last pose. When a slot frees, the next waiting enemy's portal opens then,
+   picks its spot around where the player is at that moment, plays the full PORTAL_LEAD swirl and the enemy comes out when it finishes. A portal that had
+   opened but lost its slot (the cap filled first) is dropped and re-opened later with a fresh spot picked around where the player is then.
+   Below the cap the timing is unchanged: a portal opens PORTAL_LEAD before its scheduled spawn. */
 function openPortals() {
   if (GS.phase !== 'wave') return;
+  const free = CROWD_CAP - EN.length;
+  let need = 0, blocked = false;
   for (let i = 0; i < WV.queue.length && i < PORTAL_CAP; i++) {
-    const q = WV.queue[i]; if (q.portal || q.kind === 'boss' || q.kind === 'sov') continue;
+    const q = WV.queue[i]; need += qNeed(q);
+    const p = q.portal;
+    if (p && !p.none) {   // already open: cancel if its slot is gone or the player is now far from it
+      if (need > free) cancelPortal(q);   // only drop a portal that lost its slot under the cap
+      continue;
+    }
+    if (p || q.kind === 'boss' || q.kind === 'sov') continue;
     if (WV.spawnT + i * WV.gap > PORTAL_LEAD) break;
+    if (blocked || need > free || PORTALS.length >= PORTAL_CAP) { blocked = true; q.held = true; continue; }   // no room under the cap: this enemy waits with no portal; its portal opens later with a full swirl
     const spot = pickPortalSpot(); if (!spot) { q.portal = { none: true }; continue; }
     const col = q.mini ? '#ffffff' : (ETYPES[q.kind] ? ETYPES[q.kind].col : '#ffffff');
-    q.portal = { x: spot.x, y: spot.y, t: 0, col }; if (PORTALS.length < PORTAL_CAP) PORTALS.push(q.portal);
+    q.portal = { x: spot.x, y: spot.y, t: 0, col, full: !!q.held || WV.spawnT + i * WV.gap <= 0 }; PORTALS.push(q.portal);
   }
 }
 const PORTAL_CLOSE_T = 0.35;   // v64: Option D locking ring expands and dissolves after the enemy pops in
@@ -3369,7 +3385,16 @@ function updateEnemies(dt) {
   if (GS.phase === 'wave' && WV.queue.length) {
     openPortals();
     WV.spawnT -= dt;
-    while (WV.spawnT <= 0 && WV.queue.length && EN.length + (WV.queue[0].kind === 'swarm' ? ETYPES.swarm.pack : 1) <= CROWD_CAP) { spawnFromQueue(); WV.spawnT += WV.gap; }
+    // v122: the head enemy comes out only when there is room. A portal that opened late (it waited for a free slot) must also finish its full swirl first;
+    // a portal that opened on schedule spawns on the old schedule.
+    const rdy = Math.max(0.05, dt * 3);
+    while (WV.queue.length) {
+      const q = WV.queue[0], pt = q.portal && !q.portal.none ? q.portal : null;
+      if (EN.length + qNeed(q) > CROWD_CAP) break;
+      if (q.kind !== 'boss' && q.kind !== 'sov' && !q.portal) break;   // portal not open yet: it opens above once there is room
+      if (pt && pt.full ? pt.t + rdy < PORTAL_LEAD : WV.spawnT > 0) break;
+      spawnFromQueue(); WV.spawnT += WV.gap;
+    }
     if (WV.spawnT < -1) WV.spawnT = 0;
   }
   // flow field follows the player (or the deck), rebuilt when the target moves to a new cell
