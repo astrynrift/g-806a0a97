@@ -7533,6 +7533,31 @@ function wStats(d) {
   return parts.join(' · ');
 }
 
+/* v129 (Chase 2026-12-16): drone and tower craft paths and tiers moved from Crafting to the Forge.
+   Same rules, prices and tier costs; only where the player buys them changes. */
+function craftGroupsHtml(groups) {
+  let h = '';
+  const tierRow = (id, icon, name, desc, t, tl, act, arg) => row({ id, icon, name, tag: 'Tier ' + t + ' / 5', desc: esc(desc), fx: t >= 5 ? 'All 5 tiers bought' : '<b class="nx">Next, Tier ' + (t + 1) + ':</b> ' + esc(tl[t][0]), cls: 'running',
+      btns: t >= 5 ? btn({ status: 'MAX', check: true }) : btn({ cost: TIER_COSTS[t], act, arg }) });
+  for (const g of groups) {
+    h += head(g.name, g.done ? 'crafted' : 'pick one');
+    if (g.done && CRAFT_TIERS[g.done]) {
+      const t = Math.min(5, (g.w ? g.w.tier : g.tw ? twState(g.tw).tier : GS.drone.tier) || 0);
+      h += tierRow('c' + g.done, g.icon, CRAFTS[g.done].name, CRAFTS[g.done].desc, t, CRAFT_TIERS[g.done], g.w ? 'ctier' : g.tw ? 'ttier' : 'dtier', g.w ? g.w.id : g.tw ? g.tw : 'craft');
+      continue;
+    }
+    if (g.done) { h += row({ id: 'c' + g.done, icon: g.icon, name: CRAFTS[g.done].name, desc: esc(CRAFTS[g.done].desc), cls: 'running', btns: btn({ status: 'CRAFTED', check: true }) }); continue; }
+    for (const cid of g.list) { const c = CRAFTS[cid]; h += row({ id: 'c' + cid, icon: g.icon, name: c.name, desc: esc(c.desc), btns: btn({ cost: c.price, act: 'craft', arg: cid }) }); }
+  }
+  return h;
+}
+function droneTowerCraftGroups() {   // the Forge: drone crafts, then the Left and Right tower crafts (only what you own)
+  const groups = [];
+  if (GS.drone) groups.push({ name: droneDef(GS.drone).name, done: GS.drone.craft, list: DRONE.crafts, icon: 'n_drone' });
+  for (const sd of ['L', 'R']) { const st = twState(sd); if (st.own) groups.push({ name: (sd === 'L' ? 'Left Tower: ' : 'Right Tower: ') + TW_BASE[sd].name, done: st.craft, list: sd === 'L' ? ['strobe', 'bassdrop', 'lightshow'] : ['interrog', 'blinding', 'searchl'], icon: TW_BASE[sd].icon, tw: sd }); }
+  return groups;
+}
+
 /* ----- station bodies ----- */
 function bodyHtml(st) {
   const k = st.key, S = GS.stats;
@@ -7563,12 +7588,14 @@ function bodyHtml(st) {
     let h = head('Drone', 'its own slot, hovers at your side');
 
     const dd = GS.drone ? droneDef(GS.drone) : DRONE;
-    h += row({ id: 'drone', icon: 'n_drone', name: dd.name, desc: esc(dd.desc), fx: GS.drone && GS.drone.craft ? 'Crafted at the Crafting station' : 'Protects you first. Craft it into one of 3 models at the Crafting station', cls: GS.drone ? 'running' : '', btns: GS.drone ? btn({ act: 'selld', label: 'Sell ' + fmtN((GS.spent.drone || 0) * S.refund), alt: true }) : btn({ cost: DRONE.price, act: 'buyd' }) });
+    h += row({ id: 'drone', icon: 'n_drone', name: dd.name, desc: esc(dd.desc), fx: GS.drone && GS.drone.craft ? 'Crafted at the Forge' : 'Protects you first. Craft it into one of 3 models here at the Forge', cls: GS.drone ? 'running' : '', btns: GS.drone ? btn({ act: 'selld', label: 'Sell ' + fmtN((GS.spent.drone || 0) * S.refund), alt: true }) : btn({ cost: DRONE.price, act: 'buyd' }) });
     // v78 (Chase): the two map towers are installs
     h += head('Tower Installs', 'switch on at the wall button in line with each tower');
     for (const sd of ['L', 'R']) { const st = twState(sd), d = twDef(sd), nm = (sd === 'L' ? 'Left' : 'Right') + ' Tower Install';
-      h += row({ id: 'tw' + sd, icon: TW_BASE[sd].icon, name: nm + (st.own && st.craft ? ': ' + CRAFTS[st.craft].name : ''), desc: esc(TW_DESC[sd]), fx: st.own ? (st.craft ? 'Crafted' : 'Craft 1 of 3 paths at Crafting') + ' · next use ' + fmtN(twCost(st.uses)) : 'Each use costs more this run',
+      h += row({ id: 'tw' + sd, icon: TW_BASE[sd].icon, name: nm + (st.own && st.craft ? ': ' + CRAFTS[st.craft].name : ''), desc: esc(TW_DESC[sd]), fx: st.own ? (st.craft ? 'Crafted' : 'Craft 1 of 3 paths here at the Forge') + ' · next use ' + fmtN(twCost(st.uses)) : 'Each use costs more this run',
         cls: st.own ? 'running' : '', btns: st.own ? btn({ act: 'sellt', arg: sd, label: 'Sell ' + fmtN((GS.spent['tw_' + sd] || 0) * S.refund), alt: true }) : btn({ cost: TW_PRICE[sd], act: 'buyt', arg: sd }) }); }
+    const fg = droneTowerCraftGroups();   // v129: drone and tower crafts live here now
+    if (fg.length) { h += '<div class="note top">One step, one way: a crafted item can\u2019t be reverted or crafted again. Damage and Fire Rate upgrades carry over.</div>'; h += craftGroupsHtml(fg); }
     return h;
   }
   if (k === 'prism') {   // v94: the Prism, a Pack-a-Punch for a full Tier 5 weapon
@@ -7592,23 +7619,9 @@ function bodyHtml(st) {
   }
   if (k === 'crafting') {
     let h = '<div class="note top">One step, one way: a crafted item can\u2019t be reverted or crafted again. Damage and Fire Rate upgrades carry over.</div>';
-    const groups = [];
+    const groups = [];   // v129 (Chase 2026-12-16): weapon crafts only; drone and tower crafts are at the Forge
     for (const w of GS.weapons) groups.push({ name: weaponDef(w).name, done: w.craft, list: WEAPONS[w.id].crafts, icon: WEAPONS[w.id].icon, w });
-    if (GS.drone) groups.push({ name: droneDef(GS.drone).name, done: GS.drone.craft, list: DRONE.crafts, icon: 'n_drone' });
-    for (const sd of ['L', 'R']) { const st = twState(sd); if (st.own) groups.push({ name: (sd === 'L' ? 'Left Tower: ' : 'Right Tower: ') + TW_BASE[sd].name, done: st.craft, list: sd === 'L' ? ['strobe', 'bassdrop', 'lightshow'] : ['interrog', 'blinding', 'searchl'], icon: TW_BASE[sd].icon, tw: sd }); }
-    const tierRow = (id, icon, name, desc, t, tl, act, arg) => row({ id, icon, name, tag: 'Tier ' + t + ' / 5', desc: esc(desc), fx: t >= 5 ? 'All 5 tiers bought' : '<b class="nx">Next, Tier ' + (t + 1) + ':</b> ' + esc(tl[t][0]), cls: 'running',
-      btns: t >= 5 ? btn({ status: 'MAX', check: true }) : btn({ cost: TIER_COSTS[t], act, arg }) });
-    for (const g of groups) {
-      h += head(g.name, g.done ? 'crafted' : 'pick one');
-      if (g.done && CRAFT_TIERS[g.done]) {
-        const t = Math.min(5, (g.w ? g.w.tier : g.tw ? twState(g.tw).tier : GS.drone.tier) || 0);
-        h += tierRow('c' + g.done, g.icon, CRAFTS[g.done].name, CRAFTS[g.done].desc, t, CRAFT_TIERS[g.done], g.w ? 'ctier' : g.tw ? 'ttier' : 'dtier', g.w ? g.w.id : g.tw ? g.tw : 'craft');
-        continue;
-      }
-      if (g.done) { h += row({ id: 'c' + g.done, icon: g.icon, name: CRAFTS[g.done].name, desc: esc(CRAFTS[g.done].desc), cls: 'running', btns: btn({ status: 'CRAFTED', check: true }) }); continue; }
-      for (const cid of g.list) { const c = CRAFTS[cid]; h += row({ id: 'c' + cid, icon: g.icon, name: c.name, desc: esc(c.desc), btns: btn({ cost: c.price, act: 'craft', arg: cid }) }); }
-    }
-    return h;
+    return h + craftGroupsHtml(groups);
   }
   if (k === 'vending') {
     const on = vendOnline(), left = waveCdLeft(GS.vendReady);
