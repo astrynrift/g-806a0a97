@@ -3194,9 +3194,19 @@ function typeWeights(w) {
   return out;
 }
 function pickType(ws) { let s = 0; for (const p of ws) s += p[1]; let r = Math.random() * s; for (const p of ws) { r -= p[1]; if (r <= 0) return p[0]; } return ws[0][0]; }
-function bossHp(w) { const n = Math.round((w - 5) / 10) + 1;   return   /* boss appearance number: wave 5 = 1st, 15 = 2nd ... */ BOSS.hp * (1 + BOSS.hpGrow * (n - 1)); }
+/* v124 (Chase, idea 3): toughest regular enemy of a wave, base HP: mini Bruiser before 100, Cradle Titan from 100, Juggernaut from 115, Colossus from 150 */
+function toughestRegularHp(w) { return w >= 150 ? ETYPES.colossus.hp : w >= 115 ? ETYPES.jugg.hp : w >= 100 ? ETYPES.titan.hp : ETYPES.bruiser.hp * MINI.hpMul * MINI_BRUISER_K; }
+function bossHp(w) { const n = Math.round((w - 5) / 10) + 1;   const base = /* boss appearance number: wave 5 = 1st, 15 = 2nd ... */ BOSS.hp * (1 + BOSS.hpGrow * (n - 1));
+  if (w < 115) return base;   // before wave 115 unchanged
+  // v124 (Chase, idea 3): wave 115 starts at 7500, each later boss appearance is 8% above the previous boss; wave 155 jumps to at least 20000 (Colossus era); always at least 1.25x the toughest regular
+  let hp = 7500;
+  for (let bw = 125; bw <= w; bw += 10) { hp *= 1.08; if (bw === 155) hp = Math.max(hp, 20000); }
+  return Math.max(hp, 1.25 * toughestRegularHp(w)); }
 function bossDmg(w) { const n = Math.round((w - 5) / 10) + 1; return BOSS.dmg * (1 + BOSS.dmgGrow * (n - 1)); }
-function sovHp(k) { return SOV.mult * BOSS.hp * (1 + BOSS.hpGrow * 3) * (1 + SOV.hpGrow * (k - 1)); }
+function sovHp(k) { const old = SOV.mult * BOSS.hp * (1 + BOSS.hpGrow * 3) * (1 + SOV.hpGrow * (k - 1));
+  const w = k * 20; if (w < 120) return old;   // waves 20 to 100 unchanged
+  // v124 (Chase, idea 3): from wave 120, at least 8% above the previous Sovereign and at least 1.35x the strongest of the bosses on wave-5 / wave+5 and the toughest regular of this wave
+  return Math.max(sovHp(k - 1) * 1.08, 1.35 * Math.max(bossHp(w - 5), bossHp(w + 5), toughestRegularHp(w))); }
 function sovDmg(k) { return BOSS.dmg * (1 + BOSS.dmgGrow * 3) * 1.5 * (1 + SOV.dmgGrow * (k - 1)); }
 
 function miniBossCount(w) { return w < 20 ? 1 : 2 + Math.floor((w - 20) / 20); }
