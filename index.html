@@ -1820,11 +1820,7 @@ const UPG = {
 };
 /* v72 (Chase): station upgrades that are more than a number get a milestone bonus (unlocked once at that level) */
 const UPG_PERK = {
-  burn: [10, 'Burning enemies take +10% damage from everything'],
-  thorns: [10, 'Thorns also chill the attacker 30% for 1 s'],
-  shield: [10, 'When your shield breaks it sends out a pulse that chills enemies near you 40% for 1.5 s'],
-  reload: [5, 'Finishing a reload gives that weapon +15% fire rate for 2 s'],
-};
+};   // v130 (Chase 2026-12-16): station milestone bonuses removed from Burn, Thorns, Shield and Reload Speed
 const upPerk = (id) => UPG_PERK[id] && (GS.lv[id] || 0) >= UPG_PERK[id][0];
 /* v94: Research is gone (the Prism took its place). Cores are now Research Points, banked forever for the coming talent tree. */
 const RESEARCH = [];
@@ -3538,8 +3534,6 @@ function hurt(e, amt, src) {
   if (e.freezeT > 0 && e.frzAmp) amt *= 1 + e.frzAmp;
   if (e.brkT > 0) amt *= 1.25;
   if (e.blueFromBlue && e.burnT > 0) amt *= 1.2;
-  if (e.burnT > 0 && upPerk('burn')) amt *= 1.1;
-  if ((e.slowT > 0 || e.freezeT > 0) && upPerk('chill')) amt *= 1.1;
   const hk = HKC && !(src && src.nohk) ? HKC : null; if (hk) amt *= hkAmp(e, hk);
   if (e.armour > 0 && src) {
     if (src.armourBonus) amt *= 1 + src.armourBonus;
@@ -4286,7 +4280,6 @@ function explode(b, x, y) {
   if (b.patch) addZone(x, y, r * 0.8, 2, b.patch * b.scale, 0, 'rgba(255,170,110,0.16)');
   if (b.crater) addZone(x, y, r, 3, 0, 0.3, 'rgba(190,170,255,0.14)');
   if (b.blastSlow) SH.query(x, y, r, (e) => { if (!e.dead) applySlow(e, b.blastSlow, 1); });
-  if (upPerk('blast')) SH.query(x, y, r, (e) => { if (!e.dead) applySlow(e, 0.2, 0.6); });
   if (b.burnCrater) addZone(x, y, r * 0.8, 3, b.dmg * 0.3 * GS.stats.burnMul, 0, 'rgba(255,150,80,0.16)');
   sfx('boom');
 }
@@ -4336,7 +4329,7 @@ function updateWeapons(dt) {
     if (d.type === 'x_orbit') { w.ammo = mag; w.rl = 0; continue; }   // v72: blades always out, nothing to fire or reload
     // regenerated ammo trickles in even mid-fight
     if (S.regAmmo > 0 && w.ammo < mag) { w.regenAcc += S.regAmmo * dt / 2; while (w.regenAcc >= 1 && w.ammo < mag) { w.regenAcc -= 1; w.ammo++; } if (w.ammo >= mag) w.regenAcc = 0; }
-    if (w.rl > 0) { w.rl -= dt; if (w.rl <= 0) { w.rl = 0; w.ammo = mag; if (upPerk('reload')) w.rlBoostT = GS.t + 2; if (!d.spinHold) w.spin = 0; } continue; }
+    if (w.rl > 0) { w.rl -= dt; if (w.rl <= 0) { w.rl = 0; w.ammo = mag; if (!d.spinHold) w.spin = 0; } continue; }
     if (d.trail && GS.t - (w.firedT || -9) < 0.3) dropTrail(w, d);
     w.cd -= dt; if (d.spin && (!d.spinHold || GS.t - (w.lastShot || 0) > d.spinHold)) w.spin = Math.max(0, w.spin - dt * 0.5);
     if (w.burstLeft > 0) { w.bt -= dt; if (w.bt <= 0 && w.ammo > 0) { w.bt = 0.06; w.burstLeft--; const bt = w.burstTgt && !w.burstTgt.dead ? w.burstTgt : undefined; if (bt) w.aim = Math.atan2(bt.y - shooterPos().y, bt.x - shooterPos().x); fireWeapon(w, d, w.aim, bt); w.ammo--; if (!w.ammo) { w.rl = reloadOf(d); procWeapon(w, d, 'reload', P.x, P.y, w.aim || 0); w.burstLeft = 0; if (d.type === 'x_surge') surgeDetonate(w, d); } } continue; }
@@ -4349,7 +4342,6 @@ function updateWeapons(dt) {
     if (!tgt) { w.cd = 0; continue; }
     let rate = d.rate * S.rateMul; if (d.spin) { w.spin = Math.min(3, w.spin + 1 / rate * 2 * (d.spinUp || 1)); w.lastShot = GS.t; rate *= 1 + (d.spinMax || 0.5) * Math.min(1, w.spin / 3); }
     if (w.finT > GS.t) rate *= 1.3;
-    if (w.rlBoostT > GS.t) rate *= 1.15;
     if (w.hasteT > GS.t) rate *= w.hasteK || 1.25;
     rate = speedDR(rate / d.rate) * d.rate;   // v68 (Chase): no ceiling; stacked fire-rate bonuses get diminishing returns
     w.spdMul = speedDR(rate / d.rate);   // the same DR'd multiplier drives spin / orbit speed
@@ -4580,11 +4572,11 @@ function updateTrail(dt) {
 function playerHit(dmg, src, raw, rmpSrc) {
   if (GS.deck || GS.over || GS.vanishT > 0 || GS.csGrace > 0) return;
   if (!raw) dmg *= evDmgMul() * (1 - GS.stats.def);
-  if (!raw && GS.stats.thorns > 0 && src && !src.dead) { hurt(src, dmg * GS.stats.thorns, {}); if (upPerk('thorns')) applySlow(src, 0.3, 1); FX.push({ type: 'ring', x: P.x, y: P.y, r: P.r + 6, col: '#ffffff', t: 0, life: 0.18 }); }
+  if (!raw && GS.stats.thorns > 0 && src && !src.dead) { hurt(src, dmg * GS.stats.thorns, {}); FX.push({ type: 'ring', x: P.x, y: P.y, r: P.r + 6, col: '#ffffff', t: 0, life: 0.18 }); }
   if (!raw) dmg *= 1 + rampOf(rmpSrc || src);   // Chase 2026-12-15: enemy damage rises 1% for each 1% of the in-wave Ramp shown on the HUD (waveRamp for normal enemies, rampOf for bosses/Sovereigns); storm (raw) is not enemy damage
   GS.shieldT = 5;
   GS.dmgTaken = (GS.dmgTaken || 0) + dmg;   // test meter
-  if (GS.shield > 0) { const a = Math.min(GS.shield, dmg); GS.shield -= a; dmg -= a; if (GS.shield <= 0 && upPerk('shield')) { SH.query(P.x, P.y, 130, (e) => { if (!e.dead) applySlow(e, 0.4, 1.5); }); FX.push({ type: 'pulse', x: P.x, y: P.y, r: 130, col: '#bfe8ff', t: 0, life: 0.45 }); } }
+  if (GS.shield > 0) { const a = Math.min(GS.shield, dmg); GS.shield -= a; dmg -= a; }
   if (GS.phase === 'wave') GS.wHit = (GS.wHit || 0) + dmg / Math.max(1, GS.stats.maxHp);   // v98 Rush Clean Run: health lost this wave (as a share of max health); a hit the shield fully blocks loses none
   GS.hp -= dmg; GS.hurtT = 0.25; sfx('hurt');
   for (const w of GS.weapons) { if (w.inPrism) continue; const wd = weaponDef(w); if (wd.hk && wd.hk.procs) procWeapon(w, wd, 'hurt', P.x, P.y, w.aim || 0); }
