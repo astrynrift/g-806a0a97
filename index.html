@@ -403,6 +403,19 @@ body:has(#menu.on) #settings:not(.on){transform:translate(-50%,-48%)}
 .mn152confirm .msub{font-size:15px;color:#c9d4f2}
 .mn152confirm .rsbtns{display:flex;flex-direction:column;gap:10px;width:240px}
 .mn152confirm .go{min-height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center}
+/* v153: Settings on the Main Menu / Game Over blocks taps to everything underneath (Maps, Talent Tree, Shop...) */
+#setDim{position:fixed;inset:0;z-index:39;background:rgba(3,4,10,.45);opacity:0;pointer-events:none;transition:opacity .18s}
+body:has(#menu.on) #setDim.on{opacity:1;pointer-events:auto}
+body:has(#settings.on) #menu button,body:has(#settings.on) #menu .mnHit{pointer-events:none}
+/* v153: in-game Settings fits on short iPhone landscape screens without scrolling */
+@media (max-height:440px){
+ #settings{padding-top:6px;padding-bottom:6px}
+ #settings h3{margin-bottom:3px}
+ #settings .tg{padding-top:4px;padding-bottom:4px}
+ #settings .srow{padding-top:4px;padding-bottom:4px}
+ #settings .srow.vol input{height:18px}
+ #settings .sbtns .wide{margin-top:4px;padding-top:7px;padding-bottom:7px}
+}
 </style>
 </head>
 <body>
@@ -420,6 +433,7 @@ body:has(#menu.on) #settings:not(.on){transform:translate(-50%,-48%)}
   <div id="tr">
     <button class="ib" id="btnSet" aria-label="Settings" title="Settings"><svg class="i gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M18.79 10.31 L21.31 10.68 L21.31 13.32 L18.79 13.69 L18.00 15.61 L19.52 17.64 L17.64 19.52 L15.61 18.00 L13.69 18.79 L13.32 21.31 L10.68 21.31 L10.31 18.79 L8.39 18.00 L6.36 19.52 L4.48 17.64 L6.00 15.61 L5.21 13.69 L2.69 13.32 L2.69 10.68 L5.21 10.31 L6.00 8.39 L4.48 6.36 L6.36 4.48 L8.39 6.00 L10.31 5.21 L10.68 2.69 L13.32 2.69 L13.69 5.21 L15.61 6.00 L17.64 4.48 L19.52 6.36 L18.00 8.39Z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
+  <div id="setDim"></div>   <!-- v153: full-screen tap blocker behind Settings on the Main Menu / Game Over -->
   <div id="settings" class="card"></div>
   <div id="ammo"></div>
   <div id="pop" class="pop"></div>
@@ -2176,7 +2190,7 @@ const TT_ROWS = [
   [ // 1 Momentum & Flow (v143, replaces Forge & Constructs): movement, kiting, kill streaks
     [['m_spd', 'Light Feet', 5, 'mfeet', { mSpd: 0.015 }, '+{v}% move speed']],
     [['m_mag', 'Crate Magnet', 3, 'mmagnet', { mMag: [80, 140, 200] }, 'Drone Drop crates up to {v} away from you are pulled toward you', 'n'],
-     ['m_run', 'Run and Gun', 4, 'mrun', { mRun: 0.02 }, 'While you are moving, weapons fire +{v}% faster'],
+     ['m_run', 'Run and Fire', 4, 'mrun', { mRun: 0.02 }, 'While you are moving, weapons fire +{v}% faster'],
      ['m_rld', 'Stride Reload', 3, 'mreload', { mRld: 0.04 }, 'While you are moving, weapons reload +{v}% faster']],
     [['m_far', 'Long Kite', 2, 'mfar', { mFar: 0.06 }, 'Your hits deal +{v}% damage to enemies more than 200 away'],
      ['m_open', 'Wave Rush', 3, 'mopen', { mOpen: 0.06 }, 'For the first 6 s of each wave, +{v}% move speed and +{v}% weapon fire rate'],
@@ -3505,7 +3519,7 @@ const V72_TIERS = {
     ['Each shard splits once more into 2', (d) => { d.split2 = true; }, 'Standout: a branching burst that covers the crowd'],
   ],
   widefan: [
-    ['Enemies within 90 of you take +35% from the fan', tH({ vsNear: [90, 0.35] }), 'A point-blank shotgun: punishes enemies that get close'],
+    ['Enemies within 90 of you take +35% from the fan', tH({ vsNear: [90, 0.35] }), 'A point-blank scatter blast: punishes enemies that get close'],
     ['6 shots', (d) => { d.n = 6; }, 'More pellets, more hits'],
     ['Shots chill 20% for 1 s', CHILL(0.2, 1), 'Standout: the whole front arc slows, keeping crowds off you'],
     ['7 shots', (d) => { d.n = 7; }, 'Fills the fan gaps'],
@@ -7946,7 +7960,7 @@ function drawPortals(ctx) {   // v65 (Chase picked Option H · Vortex Coil): two
    - a light live layer adds idle animation and the proximity highlight (no shadowBlur; additive glow sprites only) */
 const STA = { hide: new Set(), labels: [], ver: -1 };
 const STA_COL = '#8ea6e8'; // v47 (Chase): every station, label, arrow and highlight uses the Armoury colour
-const STA_NAME = { weapons: 'Weapon Bench', armour: 'Armoury', ammo: 'Ammo', forge: 'Forge', prism: 'The Prism', lab: 'Laboratory', crafting: 'Crafting', vending: 'Vending Machine', portal: 'Portal', treasury: 'Treasury', hatch: 'Hatch', deck: 'Upper Deck' };
+const STA_NAME = { weapons: 'Weapon Bench', armour: 'Defense', ammo: 'Ammo', forge: 'Forge', prism: 'The Prism', lab: 'Laboratory', crafting: 'Crafting', vending: 'Vending Machine', portal: 'Portal', treasury: 'Treasury', hatch: 'Hatch', deck: 'Upper Deck' };
 const STA_FONT = 19, STA_PH = 24; // painted floor word: font size and its box height (for spacing checks), world units
 const STA_FF = '600 ' + STA_FONT + 'px "Avenir Next","SF Pro Rounded","SF Pro Display",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
 function staKeep(sh) { return !STA.hide.has(sh.id); }
@@ -8800,7 +8814,7 @@ function ignPlay(at) {
 /* ---------- stations: found on Chase's map by prop id ---------- */
 const ST_CFG = {
   tbl_weapon: { key: 'weapons', title: 'Weapon Bench', sub: 'Your weapons and how hard they hit', color: '#ffb36b', icon: 'burst' },
-  tbl_armour: { key: 'armour', title: 'Armoury', sub: 'Health, defense and a shield', color: '#8ea6e8', icon: 'shield' },
+  tbl_armour: { key: 'armour', title: 'Defense', sub: 'Health, defense and a shield', color: '#8ea6e8', icon: 'shield' },
   tbl_ammo: { key: 'ammo', title: 'Ammo Station', sub: 'How much you can shoot', color: '#ffd23f', icon: 'ammo' },
   tbl_forge: { key: 'forge', title: 'Forge', sub: 'Your combat Drone', color: '#ff5a4a', icon: 'flame' },
   tbl_holo: { key: 'prism', title: 'The Prism', sub: 'Supercharge a Tier 5 weapon', color: '#b48cff', icon: 'prism', round: true },   // v94: replaces Research
@@ -9350,7 +9364,7 @@ function renderSettings() {
   setEl.innerHTML = '<h3>Settings</h3>' + tgl('pauseShop', 'Pause while shopping', 'Opening a station freezes the game') + tgl('sound', 'Sound', 'Quiet, synthesized effects') + tgl('music', 'Music', 'Calm synth that follows the waves') +
     '<div class="srow vol"><span>Effects volume</span><input type="range" id="sfxVol" min="0" max="100" step="1" value="' + Math.round((SAVE.sfxVol == null ? 0.6 : SAVE.sfxVol) * 100) + '"></div>' +
     '<div class="srow vol"><span>Music volume</span><input type="range" id="musVol" min="0" max="100" step="1" value="' + Math.round(SAVE.musicVol * 100) + '"></div>' +
-    '<div class="srow"><span>Best wave</span><b>' + SAVE.best + '</b></div>' + '<div class="sbtns">' + (UI.menuOn || GS.over ? '' : '<button class="wide sq" data-s="savequit">Save &amp; Quit</button>') + (UI.menuOn ? '<button class="wide sq" data-s="done">Done</button>' : '<button class="wide" data-s="quit">End run</button>') + '</div>';
+    '<div class="srow"><span>Best wave</span><b>' + SAVE.best + '</b></div>' + '<div class="sbtns">' + (UI.menuOn || GS.over || GS.phase === 'wave' ? '' : '<button class="wide sq" data-s="savequit">Save &amp; Quit</button>') + (UI.menuOn ? '<button class="wide sq" data-s="done">Done</button>' : '<button class="wide" data-s="quit">End run</button>') + '</div>';
 }
 const tgl = (k, n, d) => '<button class="tg' + (SAVE[k] ? ' on' : '') + '" data-s="' + k + '"><span><b>' + n + '</b><em>' + d + '</em></span><i></i></button>';
 $('#btnSet').addEventListener('click', () => { const on = !setEl.classList.contains('on'); setEl.classList.toggle('on', on); $('#btnSet').classList.toggle('active', on); if (on) renderSettings(); });
@@ -9358,6 +9372,11 @@ setEl.addEventListener('click', (e) => { const b = e.target.closest('button'); i
 setEl.addEventListener('input', (e) => { if (e.target.id !== 'musVol') return; SAVE.musicVol = e.target.value / 100; audioInit(); musicApply(); });
 setEl.addEventListener('input', (e) => { if (e.target.id !== 'sfxVol') return; SAVE.sfxVol = e.target.value / 100; audioInit(); sfxApply(); });
 setEl.addEventListener('change', (e) => { if (e.target.id === 'musVol' || e.target.id === 'sfxVol') persist(); });
+/* v153: the tap blocker follows Settings however it is opened or closed; a tap on it just closes Settings */
+const setDim = $('#setDim');
+new MutationObserver(() => setDim.classList.toggle('on', setEl.classList.contains('on'))).observe(setEl, { attributes: true, attributeFilter: ['class'] });
+setDim.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); });
+setDim.addEventListener('click', (e) => { e.stopPropagation(); setEl.classList.remove('on'); $('#btnSet').classList.remove('active'); });
 
 
 /* ===================== v152: main menu (#20 Cinematic Grand Finale) + Maps picker (Option 4, Floating Dark Glass) ===================== */
@@ -9563,7 +9582,7 @@ const MN152 = (() => {
 
   /* ---------- main menu UI (mockup menuUI, stats wired to the save) ---------- */
   function statsBlock(c, cx, y) {
-    const items = [[String(SAVE.best || 0), 'BEST WAVE'], [String(SAVE.runs || 0), 'RUNS'], [fmtN(SAVE.rp || 0), 'CORES']];
+    const items = [[fmtN(SAVE.best || 0), 'BEST WAVE'], [fmtN(SAVE.runs || 0), 'RUNS'], [fmtN(SAVE.rp || 0), 'CORES']];
     const widths = items.map(([v, l]) => Math.max(tw(c, v, { weight: 800, size: 22 }), tw(c, l, { weight: 700, size: 10.5, spacing: 1.1 })));
     const gap = 30;
     const total = widths.reduce((a, b) => a + b, 0) + gap * 2;
@@ -9735,7 +9754,19 @@ const MN152 = (() => {
     txt(c, 'The Sanctum', x + 22, bot - 30, { weight: 800, size: 19, color: '#eef3ff' });
     const nw = tw(c, 'The Sanctum', { weight: 800, size: 19 });
     icon(c, 'trophy', x + 22 + nw + 22, bot - 30, 14, '#ffd27a', 1.8);
-    txt(c, String(SAVE.best || 0), x + 22 + nw + 33, bot - 29.5, { weight: 700, size: 14, color: '#ffe3a8' });
+    { // v153: thousands commas; huge records go compact (100K, 1.2M) and shrink so they never reach the Play button
+      const bx = x + 22 + nw + 33, avail = PLAY.x - 6 - bx, best = Math.max(0, Math.floor(SAVE.best || 0));
+      const cmp = (v, d) => { const t = (v / d).toFixed(1); return (t.endsWith('.0') ? t.slice(0, -2) : t); };
+      const fits = (t, z) => tw(c, t, { weight: 700, size: z }) <= avail;
+      let bs = fmtN(best), bz = 14;   // commas, same size as before while it fits before Play
+      while (bz > 11 && !fits(bs, bz)) bz -= 0.5;
+      if (!fits(bs, bz)) {   // too wide even a bit smaller: compact (1.2K, 12K, 100K, 1.2M)
+        bs = best >= 1e9 ? cmp(best, 1e9) + 'B' : best >= 1e6 ? cmp(best, 1e6) + 'M' : best >= 1e3 ? cmp(best, 1e3) + 'K' : bs; bz = 14;
+        while (bz > 11 && !fits(bs, bz)) bz -= 0.5;
+      }
+      while (bz > 8 && !fits(bs, bz)) bz -= 0.5;
+      txt(c, bs, bx, bot - 29.5, { weight: 700, size: bz, color: '#ffe3a8' });
+    }
     playPill(c, PLAY.x, PLAY.y, PLAY.w, PLAY.h, 'Play', { size: 15 });
     x = 118 + cw + 28; cw = 250;
     const t2 = top + 16, b2 = bot - 16, h2 = b2 - t2;
@@ -10595,10 +10626,29 @@ function loop(ms) {
 }
 /* ---------- input ---------- */
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { if (GS.active) closeStation('manual'); else if (setEl.classList.contains('on')) { setEl.classList.remove('on'); $('#btnSet').classList.remove('active'); } return; }
+  if (e.key === 'Escape') { if (GS.active) closeStation('manual'); else if (setEl.classList.contains('on')) { setEl.classList.remove('on'); $('#btnSet').classList.remove('active'); }
+    else if (UI.menuOn && menuEl.classList.contains('on')) {   // v153: Esc closes the "Start new run?" box, then leaves Maps / the Talent Tree
+      const cf = menuEl.querySelector('.mn152confirm');
+      if (cf) cf.remove();
+      else if (menuEl.classList.contains('mnNew') && MN152.view === 'maps') MN152.backToMenu();
+      else if (typeof TT !== 'undefined' && TT.on) ttClose();
+    }
+    return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (!GS.active && (e.key === 'e' || e.key === 'E' || e.key === 'Enter') && !e.repeat && (tryOpenStation() || twTryActivate())) { e.preventDefault(); audioInit(); return; }   // v69: open the nearby station
+  if (UI.menuOn && menuEl.classList.contains('on') && (e.key === 'Enter' || e.key === ' ')) {   // v153: Main Menu Enter/Space opens Maps (never skips it); Maps Enter/Space plays The Sanctum
+    e.preventDefault(); if (e.repeat) return; audioInit();
+    if (setEl.classList.contains('on')) { setEl.classList.remove('on'); return; }
+    if (typeof TT !== 'undefined' && TT.on) return;
+    if (menuEl.querySelector('.mn152confirm')) return;
+    if (menuEl.classList.contains('mnNew')) {
+      if (MN152.view === 'maps') { const b = menuEl.querySelector('[data-m="play"]'); if (rsRead()) { if (b) rsConfirm(b); } else { rsClear(); startRun(); } }
+      else MN152.openMaps();
+      return;
+    }
+  }
   if (UI.menuOn && (e.key === 'Enter' || e.key === ' ')) { audioInit(); if (!GS.over || menuEl.classList.contains('on')) { if (rsRead()) { const b = menuEl.querySelector('[data-m="continue"]') || menuEl.querySelector('[data-m="play"]'); if (b && b.dataset.m === 'continue') continueRun(); else if (b) rsConfirm(b); else startRun(); } else startRun(); } return; }
+  if (e.key === 'Enter' || e.key === ' ') e.preventDefault();   // v153: no synthetic click on a focused menu button
   // with pause-while-shopping on, a fresh move key closes the menu and you walk off
   const mv = KEYMAP[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (mv && GS.active && SAVE.pauseShop && !e.repeat) closeStation('manual');
