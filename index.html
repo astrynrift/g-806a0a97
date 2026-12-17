@@ -281,6 +281,83 @@ body:has(#menu.on) #settings:not(.on){transform:translate(-50%,-48%)}
 #app.ign #hud,#app.ign #wavebox,#app.ign #tr,#app.ign #ammo,#app.ign #joy{transition:none!important}
 #app.ign #big,#app.ign #toast,#app.ign #hint,#app.ign #evBan{opacity:0!important}
 
+
+/* v137 Talent Tree page */
+.mn .go.tt{min-height:52px;border-color:rgba(255,190,110,.45);background:linear-gradient(90deg,rgba(255,122,69,.16),rgba(192,132,252,.14),rgba(56,217,255,.14));color:#f3f6ff}
+.mn .go.tt{white-space:nowrap}
+@media (max-width:520px){.mn .go.tt .ttb{display:none}}
+.mn .go.tt svg{width:20px;height:20px;color:#ffd27a}
+.mn .go.tt .ttb{display:inline-flex;align-items:center;gap:5px;margin-left:4px;padding:3px 10px;border-radius:14px;background:rgba(255,210,122,.14);border:1px solid rgba(255,210,122,.4);color:#ffe3a8;font-size:.8em;font-weight:800;font-variant-numeric:tabular-nums}
+.mn .go.tt .ttb svg{width:13px;height:13px}
+#tt{position:absolute;inset:0;z-index:45;display:none;flex-direction:column;background:#070a14;color:#e8edff;font-size:15px}
+#tt.on{display:flex}
+#tt button{font:inherit;color:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.tt-top{display:flex;align-items:center;gap:10px;padding:max(6px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left));min-height:52px;background:linear-gradient(180deg,rgba(14,18,34,.98),rgba(10,13,26,.95));border-bottom:1px solid rgba(160,185,255,.12)}
+.tt-back{display:flex;align-items:center;gap:6px;height:44px;padding:0 14px 0 10px;border-radius:22px;background:rgba(142,166,232,.12);border:1px solid rgba(160,190,255,.3);font-weight:800}
+.tt-back svg{width:20px;height:20px}
+.tt-title{display:flex;flex-direction:column;line-height:1.1;min-width:0;flex:1}
+.tt-title b{font-size:17px;letter-spacing:.2em;font-weight:900;color:#eef3ff;white-space:nowrap}
+.tt-title span{font-size:12px;color:#9aa6c8;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tt-zoom{display:flex;gap:6px}
+.tt-zoom button{min-width:44px;height:44px;border-radius:22px;background:rgba(142,166,232,.1);border:1px solid rgba(160,190,255,.26);font-size:22px;font-weight:700;line-height:1}
+.tt-zoom .tt-ctr{font-size:14px;padding:0 14px;font-weight:800}
+.tt-cores{display:flex;align-items:center;gap:7px;height:44px;padding:0 14px;border-radius:22px;background:rgba(255,210,122,.1);border:1px solid rgba(255,210,122,.42);color:#ffe3a8;white-space:nowrap}
+.tt-cores svg{width:18px;height:18px;color:#ffd27a}
+.tt-cores b{font-size:18px;font-weight:900;font-variant-numeric:tabular-nums;color:#fff3d6}
+.tt-cores span{font-size:12px;font-weight:700;color:#d9c28f}
+.tt-respec{height:44px;padding:0 16px;border-radius:22px;background:rgba(255,77,109,.12);border:1px solid rgba(255,120,140,.45);font-weight:800;color:#ffd0d8}
+.tt-respec.off{opacity:.38;pointer-events:none}
+.tt-pills{display:flex;gap:8px;overflow-x:auto;padding:7px max(12px,env(safe-area-inset-right)) 7px max(12px,env(safe-area-inset-left));scrollbar-width:none;background:rgba(9,12,24,.96);border-bottom:1px solid rgba(160,185,255,.08)}
+.tt-pills::-webkit-scrollbar{display:none}
+.tt-pill{flex:none;display:flex;align-items:center;gap:8px;height:36px;padding:0 15px;border-radius:18px;background:color-mix(in srgb,var(--c) 10%,transparent);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);font-weight:800;font-size:14px;color:#eef3ff}
+.tt-pill i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.tt-pill.on{background:color-mix(in srgb,var(--c) 26%,transparent);border-color:var(--c)}
+.tt-pill.six{font-weight:900;letter-spacing:.04em}
+.tt-stage{position:relative;flex:1;min-height:0;overflow:hidden}
+#ttCv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#ttCv:active{cursor:grabbing}
+.tt-fzoom{display:none;position:absolute;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));flex-direction:column;gap:8px}
+.tt-fzoom button{width:46px;height:46px;border-radius:23px;background:rgba(14,18,34,.86);border:1px solid rgba(160,190,255,.3);font-size:22px;font-weight:700}
+#tt.narrow .tt-fzoom{display:flex}
+#tt.narrow .tt-zoom{display:none}
+.tt-sheet{--c:#8b5cf6;position:absolute;right:max(10px,env(safe-area-inset-right));top:10px;bottom:10px;width:330px;display:none;flex-direction:column;border-radius:20px;background:linear-gradient(180deg,rgba(18,23,40,.96),rgba(10,13,26,.96));border:1.5px solid color-mix(in srgb,var(--c) 60%,transparent);box-shadow:0 18px 50px rgba(0,0,0,.5);overflow:hidden}
+.tt-sheet.on{display:flex;animation:ttIn .2s ease-out}
+@keyframes ttIn{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+#tt.narrow .tt-sheet{left:0;right:0;top:auto;bottom:0;width:auto;max-height:58%;border-radius:20px 20px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom)}
+#tt.narrow .tt-sheet.on{animation:ttUp .22s ease-out}
+@keyframes ttUp{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+.tt-x{position:absolute;right:8px;top:8px;width:40px;height:40px;border-radius:20px;font-size:24px;line-height:1;color:#9aa6c8;background:rgba(255,255,255,.05)}
+.tt-sh{display:flex;gap:12px;align-items:center;padding:14px 50px 6px 14px}
+.tt-ic{width:56px;height:56px;flex:none;border-radius:16px;background:color-mix(in srgb,var(--c) 14%,#0c1020);border:1.5px solid color-mix(in srgb,var(--c) 55%,transparent);padding:4px}
+.tt-br{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--c)}
+.tt-sh h2{margin:2px 0 1px;font-size:21px;font-weight:900;line-height:1.1;color:#fff}
+.tt-rk{font-size:13px;font-weight:700;color:#9aa6c8}
+.tt-body{flex:1;min-height:0;overflow-y:auto;padding:4px 16px 6px}
+.tt-body p{margin:6px 0;font-size:15px;line-height:1.35;color:#d7def5}
+.tt-body i{display:inline-block;font-style:normal;font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;margin-right:8px;padding:2px 7px;border-radius:8px;background:rgba(255,255,255,.07);color:#9aa6c8;vertical-align:1px}
+.tt-next{color:#fff!important}.tt-next i{background:color-mix(in srgb,var(--c) 30%,transparent)!important;color:#fff!important}
+.tt-req{color:#ffb4c0!important;font-size:13.5px!important}
+.tt-foot{padding:8px 14px 14px}
+.tt-buy{width:100%;height:52px;border-radius:26px;display:flex;align-items:center;justify-content:center;gap:12px;background:var(--c);color:#0b0e18;font-weight:900;font-size:16px;letter-spacing:.08em}
+.tt-buy span{display:inline-flex;align-items:center;gap:5px;padding-left:12px;border-left:1.5px solid rgba(11,14,24,.3);font-variant-numeric:tabular-nums}
+.tt-buy svg{width:15px;height:15px}
+.tt-buy.poor{background:rgba(255,255,255,.07);color:#7d87a6;border:1px solid rgba(255,255,255,.12)}
+.tt-buy.poor span{border-color:rgba(255,255,255,.14)}
+.tt-buy:active:not(.poor){transform:scale(.97)}
+.tt-poor{margin-top:6px;text-align:center;font-size:12.5px;color:#9aa6c8}
+.tt-st{height:48px;display:grid;place-items:center;border-radius:24px;background:rgba(255,255,255,.05);color:#9aa6c8;font-weight:800}
+.tt-st.max{background:color-mix(in srgb,var(--c) 22%,transparent);color:#fff;letter-spacing:.14em}
+.tt-modal{position:absolute;inset:0;display:none;place-items:center;background:rgba(4,6,12,.66)}
+.tt-modal.on{display:grid}
+.tt-mcard{width:min(380px,90%);padding:20px;border-radius:20px;background:#121830;border:1.5px solid rgba(255,120,140,.5);text-align:center}
+.tt-mcard h3{margin:0 0 8px;font-size:20px}
+.tt-mcard p{margin:0 0 16px;color:#cfd8f5;line-height:1.4}
+.tt-mbtns{display:flex;gap:10px}
+.tt-btn{flex:1;height:48px;border-radius:24px;background:#ff6b85;color:#0b0e18;font-weight:900}
+.tt-btn.alt{background:rgba(255,255,255,.08);color:#e8edff;border:1px solid rgba(255,255,255,.2)}
+@media (max-width:620px){.tt-title b{font-size:15px;letter-spacing:.14em}.tt-respec{padding:0 12px}.tt-cores span{display:none}}
+@media (max-width:430px){.tt-top{flex-wrap:wrap;row-gap:6px}.tt-title{order:3;flex-basis:100%}.tt-back span{display:none}.tt-back{padding:0 12px}}
+@media (max-height:430px){.tt-top{min-height:48px;padding-top:max(4px,env(safe-area-inset-top));padding-bottom:4px}.tt-pills{padding-top:5px;padding-bottom:5px}.tt-pill{height:34px}.tt-sh{padding-top:10px}.tt-ic{width:48px;height:48px}.tt-sh h2{font-size:19px}.tt-body p{font-size:14px;margin:4px 0}.tt-buy{height:48px}.tt-foot{padding:6px 12px 10px}}
 </style>
 </head>
 <body>
@@ -1835,7 +1912,7 @@ const LAB = [
   { id: 'trail', name: 'Glow Trail', icon: 'n_trail', price: 500, desc: 'You leave a glowing line; enemies touching it take 8/s. Fades after 1.5 s' },
 ];
 // Chase 2026-12-15: no cap on lab perks. The first perk costs 5000 and each new one doubles (5000, 10000, ... 160000), based on how many you already own.
-const labPrice = () => 5000 * Math.pow(2, GS.perks.length);
+const labPrice = () => Math.round(5000 * Math.pow(2, GS.perks.length) * (1 - RC.lab) * (GS.perks.length ? 1 : 1 - RC.blab));   // v137 Lab Grant / Bargain Lab
 /* ---------- Vending: boosts, intermission only ---------- */
 const VEND = [
   { id: 'soda', name: 'Speed Soda', icon: 'n_soda', price: 40, secs: 30, stat: 'speed', mul: 0.3, desc: '+30% speed for 30 s' },
@@ -1998,12 +2075,790 @@ for (const b of RESEARCH) b.items.forEach((it, i) => { RES_BY_ID[it.id] = Object
 const resLv = (id) => (GS && GS.res ? GS.res[id] : 0) || 0;
 const res = (id) => RES_BY_ID[id] ? levelTotal(RES_BY_ID[id], resLv(id)) : 0;
 const resOnce = (id) => !!resLv(id);
+/* ---------- v137 (Chase 2026-12-16): the main-menu Talent Tree. A web of 130 talents bought with Cores (SAVE.rp), kept forever in SAVE.res.
+   100% map-agnostic: nothing here talks about towers, Teleporter, Upper Deck/Hatch or Vending. "Forge creations" = the Drone and any future Forge creation.
+   Web rule: a talent can be unlocked once ANY talent it connects back to (its req list) has at least 1 rank. The Origin Core is free and always owned.
+   Row format: [id, name, ranks, icon, effects {key: per-rank value | [cumulative values]}, description ({v} = value at that rank)] ---------- */
+const TT_BR = [
+  { key: 'arsenal', name: 'Arsenal', full: 'Arsenal & Weapons', col: '#ff7a45' },
+  { key: 'forge', name: 'Forge', full: 'Forge & Constructs', col: '#38d9ff' },
+  { key: 'elements', name: 'Elements', full: 'Elements & Statuses', col: '#c084fc' },
+  { key: 'survival', name: 'Survival', full: 'Survival & Resilience', col: '#4ade80' },
+  { key: 'treasury', name: 'Treasury', full: 'Treasury & Economy', col: '#ffd23f' },
+  { key: 'apex', name: 'Apex', full: 'Apex, Bosses & Events', col: '#ff4d6d' },
+];
+const TT_ROWS = [
+  [ // 0 Arsenal & Weapons
+    [['a_dmg', 'Sharp Edge', 5, 'blade', { wDmg: 0.02 }, '+{v}% weapon damage']],
+    [['a_crit', 'Keen Eye', 4, 'crosshair', { crit: 0.01 }, '+{v}% crit chance'],
+     ['a_rate', 'Quick Trigger', 5, 'bolt', { wRate: 0.015 }, '+{v}% weapon fire rate'],
+     ['a_mag', 'Deep Magazine', 4, 'mag', { mag: 0.03 }, '+{v}% magazine size']],
+    [['a_hcrit', 'Heavy Crits', 3, 'burst', { critD: 0.08 }, '+{v}% crit damage'],
+     ['a_exec', 'Executioner', 3, 'skull', { exec: 0.08 }, 'Weapons deal +{v}% damage to enemies below 25% health'],
+     ['a_rld', 'Steady Hands', 4, 'reload', { rld: 0.025 }, '+{v}% reload speed'],
+     ['a_last', 'Last Round', 3, 'bullet', { last: 0.15 }, 'The last round in each magazine deals +{v}% damage']],
+    [['a_crf', 'Crit Refund', 2, 'refund', { crf: 0.06 }, 'Weapon crits have a {v}% chance to put 1 round back in the magazine'],
+     ['a_crc', 'Crit Recharge', 2, 'clock', { crc: 0.05 }, 'Each weapon crit shaves {v} s off that weapon\u2019s next reload (up to 1 s banked)', 's'],
+     ['a_var', 'Arsenal Variety', 3, 'swords', { var: 0.005 }, 'Each weapon you have equipped gives +{v}% weapon damage'],
+     ['a_surge', 'Reload Surge', 3, 'surge', { surge: 0.06 }, 'After a reload, that weapon\u2019s next 3 shots deal +{v}% damage'],
+     ['a_bench', 'Bench Bargain', 3, 'anvil', { bench: 0.02 }, 'Weapon Bench upgrades cost {v}% less']],
+    [['a_pzs', 'Prism Savings', 2, 'prism', { pzs: 0.06 }, 'Each Prism use costs {v}% less'],
+     ['a_pza', 'Prism Aura', 2, 'aura', { pza: 0.04 }, 'Weapons in the slots next to a Prismatic weapon deal +{v}% damage'],
+     ['a_rack', 'Full Rack', 1, 'rack', { rack: 0.05 }, 'While every weapon slot is filled, +{v}% weapon damage'],
+     ['a_cft', "Craftsman's Deal", 3, 'hammer', { cft: 0.02 }, 'Weapon crafts and weapon craft tiers cost {v}% less'],
+     ['a_pzf', 'Fast Prism', 1, 'hourglass', { pzf: 1 }, 'The Prism finishes in 16 seconds instead of 20']],
+    [['a_grand', 'Grand Arsenal', 1, 'crown', { grand: 0.01 }, 'Every weapon gains +1% damage for each weapon you have equipped'],
+     ['six7', '6,7', 1, 'six7', { six7: 1 }, 'Unlocks a 7th weapon slot. Carry 7 weapons instead of 6']],
+  ],
+  [ // 1 Forge & Constructs
+    [['f_pow', 'Forge Power', 5, 'gear', { fPow: 0.03 }, 'Forge creations deal +{v}% damage']],
+    [['f_foc', 'Forge Focus', 3, 'target', { fFoc: 0.03 }, 'Forge creations deal +{v}% damage to Bosses, Sovereigns and mini bosses'],
+     ['f_tmp', 'Forge Tempo', 4, 'rotor', { fRate: 0.025 }, 'Forge creations fire +{v}% faster'],
+     ['f_disc', 'Forge Discount', 3, 'coin', { fDisc: 0.03 }, 'Forge creations and their crafts cost {v}% less']],
+    [['f_tough', 'Tough Work', 2, 'hexbreak', { fTough: 0.05 }, 'Forge creations deal +{v}% damage to enemies with toughness'],
+     ['f_open', 'Opening Pulse', 3, 'pulse', { fOpen: 0.12 }, 'For the first 5 s of each wave, Forge creations deal +{v}% damage'],
+     ['f_sight', 'Shared Sights', 2, 'eye', { fCrit: 0.10 }, 'Forge creation crits deal +{v}% more damage'],
+     ['f_tune', 'Tuned Crafts', 3, 'wrench', { fTune: 0.03 }, 'Forge craft tiers cost {v}% less']],
+    [['f_alarm', 'Boss Alarm', 2, 'alarm', { fAlarm: 0.12 }, 'On Boss and Sovereign waves, Forge creations fire +{v}% faster for the first 8 s'],
+     ['f_echo', 'Crit Echo', 2, 'echo', { fEcho: 0.08 }, 'When a weapon crits, Forge creations deal +{v}% damage for 1.5 s'],
+     ['f_res', 'Forge Resonance', 3, 'link', { fRes: 0.015 }, 'Each Forge creation you own gives your weapons +{v}% damage'],
+     ['f_wres', 'Weapon Resonance', 3, 'resonance', { fWres: 0.02 }, 'Each Tier 5 weapon you own gives Forge creations +{v}% damage'],
+     ['f_link', 'Status Link', 2, 'chain', { fLink: 0.05 }, 'Forge creation hits have a {v}% chance to Burn, Bleed, Chill or Shred']],
+    [['f_guard', 'Forge Guard', 2, 'shieldgear', { fGuard: 0.08 }, 'While you are below 50% health, Forge creations deal +{v}% damage'],
+     ['f_od', 'Overdrive Core', 2, 'core', { fOd: 0.25 }, 'Once per wave, dropping below 40% health gives Forge creations +{v}% damage for 4 s'],
+     ['f_bloom', 'Late Bloom', 3, 'sprout', { fBloom: 0.01 }, 'Forge creations gain +{v}% damage every 25 waves (up to 8 times)'],
+     ['f_kill', 'Salvage Protocol', 1, 'gem', { fKill: 0.08 }, 'Enemies killed by Forge creations drop +{v}% Shards']],
+    [['f_master', 'Master Constructor', 1, 'drone', { fPow: 0.12, fRate: 0.08 }, 'Forge creations deal +12% damage and fire +8% faster'],
+     ['f_live', 'Living Forge', 1, 'heartgear', { fLive: 0.02 }, 'Every 10 waves, Forge creations gain +2% damage for the rest of the run (up to +12%)']],
+  ],
+  [ // 2 Elements & Statuses
+    [['e_uburn', 'Universal Burn', 3, 'flame', { pBurn: [0.04, 0.07, 0.10] }, 'Every weapon hit has a {v}% chance to set the enemy on fire (2 s burn)']],
+    [['e_ubleed', 'Universal Bleed', 3, 'blood', { pBleed: [0.04, 0.07, 0.10] }, 'Every weapon hit has a {v}% chance to make the enemy Bleed (3 s)'],
+     ['e_hot', 'Hotter Burns', 4, 'flames', { burn: 0.05 }, '+{v}% burn and bleed damage'],
+     ['e_uchill', 'Universal Chill', 3, 'snow', { pChill: [0.04, 0.07, 0.10] }, 'Every weapon hit has a {v}% chance to Chill the enemy (25% slow)']],
+    [['e_melt', 'Thermal Melt', 2, 'melt', { melt: 0.06 }, 'Burning enemies have {v}% less toughness'],
+     ['e_ling', 'Lingering Status', 3, 'hourglass', { ling: 0.08 }, 'Talent statuses (Burn, Bleed, Chill, Shred) last +{v}% longer'],
+     ['e_uacid', 'Universal Acid', 3, 'acid', { pAcid: [0.04, 0.07, 0.10] }, 'Every weapon hit has a {v}% chance to Shred the enemy\u2019s toughness (2 s)'],
+     ['e_chill', 'Deeper Chill', 4, 'snowflake2', { chillT: 0.05 }, 'Chill, slow and freeze effects last +{v}% longer']],
+    [['e_spread', 'Status Spread', 1, 'spread', { spread: 1 }, 'When a burning or bleeding enemy dies, the nearest enemy catches it'],
+     ['e_corr', 'Corroded', 2, 'drops', { corr: 0.04 }, 'Shredded enemies take +{v}% damage from everything'],
+     ['e_mom', 'Momentum', 3, 'boot', { mom: 0.02 }, 'While you are moving, +{v}% weapon damage'],
+     ['e_combo', 'Combo Status', 2, 'combo', { combo: 0.06 }, 'Weapon hits on enemies with 2 or more statuses deal +{v}% damage'],
+     ['e_shat', 'Shatter', 3, 'shatter', { shat: 0.10 }, 'Crits on chilled or frozen enemies deal +{v}% damage'],
+     ['e_frost', 'Frostbite', 2, 'icecube', { frost: 0.08 }, 'Frozen enemies take +{v}% damage']],
+    [['e_streak', 'Kill Streak', 3, 'spiral', { streak: 0.01 }, 'Each kill within 2 s of the last adds +{v}% damage (up to 5 stacks)'],
+     ['e_chain', 'Chain Reaction', 2, 'reaction', { chain: 0.20 }, 'Every 8 kills, your next weapon hit deals +{v}% damage'],
+     ['e_meltd', 'Meltdown', 2, 'meltdown', { meltd: 0.08 }, 'Enemies that are both burning and shredded take +{v}% damage'],
+     ['e_clean', 'Clean Wave', 2, 'sparkle', { clean: 0.04 }, 'Clear a wave without losing health and deal +{v}% damage all next wave'],
+     ['e_sacid', 'Sharper Acid', 3, 'acid2', { acid: 0.05 }, 'Shred and acid strip {v}% more toughness'],
+     ['e_cold', 'Cold Snap', 2, 'coldsnap', { cold: 0.05 }, 'Chilled or frozen enemies deal {v}% less damage to you']],
+    [['e_harm', 'Elemental Harmony', 1, 'harmony', { harm: 0.10 }, 'Enemies with 2 or more statuses take +10% damage from everything'],
+     ['e_tempo', 'Perfect Tempo', 1, 'metronome', { tempo: 1 }, 'Your kill streak carries over between waves']],
+  ],
+  [ // 3 Survival & Resilience
+    [['s_hull', 'Reinforced Hull', 5, 'heart', { hp: 5 }, '+{v} max health', 'n']],
+    [['s_mend', 'Slow Mend', 4, 'plus', { regen: 0.12 }, '+{v} health per second', 'f'],
+     ['s_plate', 'Thick Plating', 5, 'plate', { def: 0.005 }, 'Take {v}% less damage'],
+     ['s_feet', 'Quick Feet', 4, 'boot', { spd: 0.012 }, '+{v}% move speed']],
+    [['s_cell', 'Shield Cell', 3, 'shield', { shield: 0.01 }, '+{v}% of max health as a recharging shield'],
+     ['s_barb', 'Barbed Hull', 3, 'thorns', { thorns: 0.02 }, '+{v}% Thorns (damage sent back to attackers)'],
+     ['s_fast', 'Fast Recharge', 3, 'recharge', { fastRe: 0.25 }, 'Your shield starts recharging {v} s sooner', 's'],
+     ['s_blast', 'Blast Padding', 2, 'blastpad', { blast: 0.06 }, 'Take {v}% less damage from explosions and hazards']],
+    [['s_regen', 'Regen Guard', 2, 'regen', { regG: 0.20 }, 'Regeneration is {v}% stronger while you are below 50% health'],
+     ['s_over', 'Overheal Trickle', 2, 'overheal', { over: 0.05 }, 'Healing past max health becomes shield, up to {v}% of max health extra'],
+     ['s_skin', 'Tough Skin', 2, 'skin', { skin: 0.02 }, 'While your shield is up, take {v}% less damage'],
+     ['s_spike', 'Spike Back', 2, 'spikeback', { spike: [0.5, 1] }, 'Thorns also hit ranged attackers back at {v}% value'],
+     ['s_rush', 'Shield Break Rush', 2, 'wing', { srush: 0.12 }, 'When your shield breaks, +{v}% move speed for 2 s'],
+     ['s_grit', 'Low Grit', 2, 'grit', { grit: 0.04 }, 'Below 30% health, take {v}% less damage']],
+    [['s_scb', 'Second Chance Boost', 1, 'revive', { scb: 0.15 }, 'Second Wind brings you back with 65% health instead of 50%'],
+     ['s_ssh', 'Second Shield', 1, 'shield2', { ssh: 1 }, 'Coming back with Second Wind also refills your shield'],
+     ['s_iron', 'Iron Will', 2, 'fist', { iron: 0.05 }, 'Below 25% health, deal +{v}% damage'],
+     ['s_bash', 'Shield Bash', 1, 'bash', { bash: 0.15 }, 'When your shield breaks, nearby enemies take damage equal to 15% of your max health (no knockback)'],
+     ['s_bg', 'Break Guard', 2, 'guard', { bg: 0.06 }, 'For 2 s after your shield breaks, take {v}% less damage']],
+    [['s_last', 'Last Stand', 1, 'laststand', { last1: 1 }, 'Once per run, a hit that would finish you leaves you at 1 health with 1.5 s of safety'],
+     ['s_unb', 'Unbroken', 1, 'unbroken', { unb: 1 }, 'The first time your shield breaks each wave, it instantly refills to 30%']],
+  ],
+  [ // 4 Treasury & Economy (plus farming)
+    [['t_stash', 'Starting Stash', 4, 'pouch', { stash: 40 }, 'Start every run with +{v} Shards', 'n']],
+    [['t_gild', 'Gilded Hands', 5, 'gem', { gold: 0.015 }, '+{v}% Shards from kills'],
+     ['t_clear', 'Clear Bonus', 4, 'flag', { clear: 0.03 }, '+{v}% Shards from wave clears'],
+     ['t_pocket', 'Pocket Savings', 3, 'piggy', { pocket: 0.005 }, 'Each wave clear pays {v}% of the Shards you are holding (up to 1 wave-clear bonus)']],
+    [['t_veins', 'Rich Veins', 3, 'veins', { veins: 0.02 }, 'Kills have a {v}% chance to drop double Shards'],
+     ['t_faster', 'Faster Chest', 3, 'chestclock', { chestSpd: 0.03 }, 'The Treasury chest refills {v}% faster'],
+     ['t_csave', 'Chest Savings', 3, 'chesttag', { chestSave: 0.03 }, 'Chest path tiers cost {v}% less'],
+     ['t_trade', 'Trade-In', 3, 'trade', { refund: 0.02 }, 'Selling refunds {v}% more']],
+    [['t_salv', 'Lucky Salvage', 2, 'clover', { salv: 0.10 }, 'Mini bosses drop bonus Shards worth {v}% of the wave-clear bonus'],
+     ['t_purse', 'Wave Purse', 2, 'purse', { purse: 0.15 }, 'Every 10th wave clear pays bonus Shards worth {v}% of the wave-clear bonus'],
+     ['t_path', 'Path Boost', 3, 'chestup', { chestK: 0.03 }, 'Chest openings and Drone Drop crates pay +{v}% more'],
+     ['t_lab', 'Lab Grant', 3, 'flask', { lab: 0.03 }, 'Lab perks cost {v}% less'],
+     ['t_bounty', 'Boss Bounty', 3, 'crownc', { bossB: 0.08 }, 'Bosses and Sovereigns drop bonus Shards worth {v}% of the wave-clear bonus']],
+    [['t_siphon', 'Core Siphon', 2, 'siphon', { siphon: 0.35 }, 'Every 10th wave clear has a {v}% chance to give +1 Core'],
+     ['t_deep', 'Deep Savings', 2, 'vaultdoor', { deep: 0.5 }, 'Raises the Pocket Savings cap by +{v}% of the wave-clear bonus'],
+     ['t_blab', 'Bargain Lab', 1, 'flask2', { blab: 0.15 }, 'Your first Lab perk each run costs 15% less'],
+     ['t_refund', 'Refund Master', 2, 'refund', { refund: 0.03 }, 'Selling refunds {v}% more'],
+     ['t_echest', 'Event Chest', 2, 'eventchest', { echest: 0.10 }, 'Clearing an event wave adds Shards worth {v}% of the wave-clear bonus to the chest']],
+    [['t_vault', 'Golden Vault', 1, 'chest', { chestK: 0.10 }, 'Chest openings and Drone Drop crates pay +10% more'],
+     ['t_age', 'Golden Age', 1, 'sun', { gAge: 0.02 }, 'Each Lab perk you own this run gives +2% Shards from kills']],
+  ],
+  [ // 5 Apex, Bosses & Events
+    [['x_boss', 'Boss Hunter', 4, 'horns', { bossD: 0.025 }, '+{v}% damage to Bosses and Sovereigns']],
+    [['x_mini', 'Mini Hunter', 4, 'minis', { miniD: 0.025 }, '+{v}% damage to mini bosses'],
+     ['x_tough', 'Tough Targets', 4, 'hexbreak', { toughD: 0.02 }, '+{v}% damage to enemies with toughness'],
+     ['x_csense', 'Core Sense', 2, 'coresense', { csense: 0.5 }, 'Mini bosses have a {v}% chance to drop +1 extra Core']],
+    [['x_eguard', 'Event Guard', 3, 'eshield', { eGuard: 0.03 }, 'During any wave event, take {v}% less damage'],
+     ['x_efocus', 'Event Focus', 3, 'estar', { eFocus: 0.03 }, 'During any wave event, deal +{v}% damage'],
+     ['x_pierce', 'Pierce Toughness', 3, 'pierce', { pierce: 0.03 }, 'Your hits ignore {v}% of enemy toughness'],
+     ['x_haz', 'Hazard Sense', 2, 'warn', { haz: 0.05 }, 'Take {v}% less damage from Boss and Sovereign attacks']],
+    [['x_after', 'Aftermath', 2, 'after', { after: 0.06 }, 'For 8 s after an event wave ends, deal +{v}% damage'],
+     ['x_sov', 'Sovereign Slayer', 3, 'sov', { sovD: 0.03 }, '+{v}% damage to Sovereigns'],
+     ['x_elite', 'Elite Bounty', 2, 'medal', { elite: 0.06 }, 'Bosses, Sovereigns and mini bosses drop bonus Shards worth {v}% of the wave-clear bonus'],
+     ['x_epay', 'Event Pay', 2, 'epay', { epay: 0.08 }, 'Clearing an event wave gives +{v}% wave-clear Shards'],
+     ['x_giant', 'Giant Slayer', 2, 'giant', { giant: 0.04 }, '+{v}% damage to the enemy with the most health'],
+     ['x_break', 'Boss Breaker', 1, 'cracked', { bbreak: 0.05 }, 'Bosses and Sovereigns take +5% damage while below 25% health']],
+    [['x_core', 'Core Bonus', 2, 'coreplus', { coreB: 1 }, 'Bosses and Sovereigns drop +{v} extra Core', 'n'],
+     ['x_late', 'Late Hunter', 2, 'moon', { late: 0.03 }, 'After wave 100, +{v}% damage to Bosses and Sovereigns'],
+     ['x_estreak', 'Event Streak', 2, 'estreak', { estreak: 0.04 }, 'After you survive an event wave, deal +{v}% damage for the whole next wave'],
+     ['x_fade', 'Toughness Fade', 1, 'fade', { fade: 0.02 }, 'Enemies with toughness take +2% damage every 50 waves (up to +10%)']],
+    [['x_apex', 'Apex Predator', 1, 'fang', { bossD: 0.10, miniD: 0.10 }, '+10% damage to Bosses, Sovereigns and mini bosses'],
+     ['x_endless', 'Endless Edge', 1, 'infinity', { endless: 0.02 }, 'Every 50 waves, gain +2% damage for the rest of the run (up to +10%)'],
+     ['x_master', 'Event Master', 1, 'trophy', { emaster: 0.02 }, 'Each event wave you survive gives +2% damage for the rest of the run (up to +10%)']],
+  ],
+];
+/* cross-branch bridges: sit on the border between branch b and b+1, connect both sides */
+const TT_BRIDGES = [
+  ['x01', 'Linked Arms', 'bridge01', { allDmg: 0.03 }, 'Weapons and Forge creations deal +3% damage'],
+  ['x12', 'Charged Cores', 'bridge12', { fStat: 0.10 }, 'Forge creations deal +10% damage to enemies with any status'],
+  ['x23', 'Cauterize', 'bridge23', { statTaken: 0.06 }, 'Enemies with any status deal 6% less damage to you'],
+  ['x34', "Survivor's Pay", 'bridge34', { survPay: 0.10 }, 'Clear a wave without dropping below 50% health for +10% wave-clear Shards'],
+  ['x45', 'Trophy Hunter', 'bridge45', { miniB: 0.10 }, 'Mini bosses drop bonus Shards worth 10% of the wave-clear bonus'],
+  ['x50', "Hunter's Mark", 'bridge50', { hmark: 0.10 }, 'Weapon crits on Bosses, Sovereigns and mini bosses deal +10% damage'],
+];
+/* Core prices: tier base x (1 + 0.6 x rank index), rounded to 5. Capstones, bridges and 6,7 are set by hand */
+const TT_BASE = [10, 17, 30, 48, 72, 0], TT_CAP = 420, TT_BRIDGE_C = 260, TT_SIX7 = 6000;
+
+/* ---------- build the node list (positions, links, prices) once ---------- */
+const TT_N = [], TT_BY = {}, TT_RAD = [280, 520, 760, 1020, 1280, 1530, 1800];
+(function ttBuild() {
+  const R = TT_RAD, SPR = [0, 200, 200, 185, 195, 230], D2R = Math.PI / 180;
+  const add = (o) => { TT_N.push(o); TT_BY[o.id] = o; return o; };
+  add({ id: 'origin', n: 'Origin Core', b: -1, t: -1, r: 1, ic: 'origin', fx: {}, d: 'The heart of your web. Every path starts here, and it is always yours.', x: 0, y: 0, req: [], kind: 'origin', c: [0] });
+  TT_ROWS.forEach((rows, b) => {
+    const th = (-90 + 60 * b) * D2R;
+    rows.forEach((row, t) => row.forEach((q, i) => {
+      let rad = R[t], off = (i - (row.length - 1) / 2) * SPR[t] / rad;
+      if (q[0] === 'six7') { rad = TT_RAD[6]; off = 0; }
+      else if (t === 5) { rad = R[5]; off = (i - (row.length - 1) / 2) * SPR[5] / rad; if (b === 0) off = -0.2; }
+      const c = []; for (let k = 0; k < q[2]; k++) c.push(q[0] === 'six7' ? TT_SIX7 : t === 5 ? TT_CAP : Math.round(TT_BASE[t] * (1 + 0.6 * k) / 5) * 5);
+      add({ id: q[0], n: q[1], r: q[2], ic: q[3], fx: q[4], d: q[5], u: q[6] || 'p', b, t, i, a: th + off, rad, x: Math.cos(th + off) * rad, y: Math.sin(th + off) * rad, req: [], c,
+        kind: q[0] === 'six7' ? 'land' : t === 5 ? 'cap' : t === 0 ? 'key' : 'minor' });
+    }));
+  });
+  /* links: each talent connects back to the 1-2 closest talents (by angle) in the row before it; gates connect to the Origin */
+  const rowOf = (b, t) => TT_N.filter((o) => o.b === b && o.t === t && o.id !== 'six7');
+  for (const o of TT_N) {
+    if (o.b < 0) continue;
+    if (o.t === 0) { o.req.push('origin'); continue; }
+    const prev = o.id === 'six7' ? rowOf(o.b, 4) : rowOf(o.b, o.t - 1);
+    const by = prev.map((p) => [Math.abs(p.a - o.a), p]).sort((u, v) => u[0] - v[0]);
+    o.req.push(by[0][1].id);
+    if (by[1] && by[1][0] <= by[0][0] + 0.75 * (SPR[o.t] || 175) / o.rad && (o.t >= 2 || prev.length > 1)) o.req.push(by[1][1].id);
+    if (o.id === 'six7') { o.req.length = 0; for (const p of prev) if (Math.abs(p.a - o.a) < 0.2) o.req.push(p.id); }
+  }
+  /* bridges on each border, between row 2 and row 3 */
+  TT_BRIDGES.forEach((q, b) => {
+    const nb = (b + 1) % 6, th = (-60 + 60 * b) * D2R, rad = 890;
+    const o = add({ id: q[0], n: q[1], r: 1, ic: q[2], fx: q[3], d: q[4], u: 'p', b: 6, br: [b, nb], t: 2.5, a: th, rad, x: Math.cos(th) * rad, y: Math.sin(th) * rad, req: [], c: [TT_BRIDGE_C], kind: 'bridge' });
+    const r2a = rowOf(b, 2), r2b = rowOf(nb, 2), r3a = rowOf(b, 3), r3b = rowOf(nb, 3);
+    o.req.push(r2a[r2a.length - 1].id, r2b[0].id);
+    r3a[r3a.length - 1].req.push(o.id); r3b[0].req.push(o.id);
+  });
+})();
+const TT_TOTAL = TT_N.reduce((s, o) => s + (o.kind === 'origin' ? 0 : o.c.reduce((a, b) => a + b, 0)), 0);
+const TT_RANKS = TT_N.reduce((s, o) => s + (o.kind === 'origin' ? 0 : o.r), 0);
+const ttCol = (o) => o.b >= 0 && o.b < 6 ? TT_BR[o.b].col : o.b === 6 ? '#e6ecff' : '#eef3ff';
+/* save: { id: rank }. Old saves: anything that is not a current talent id is dropped (Cores were never spent on it) */
+function ttClean() { if (!SAVE.res || typeof SAVE.res !== 'object') SAVE.res = {}; for (const k of Object.keys(SAVE.res)) { const o = TT_BY[k]; if (!o || o.kind === 'origin' || !(SAVE.res[k] > 0)) delete SAVE.res[k]; else SAVE.res[k] = Math.min(o.r, Math.floor(SAVE.res[k])); } }
+ttClean();
+const ttRank = (id) => id === 'origin' ? 1 : (SAVE.res[id] || 0);
+const ttOpen = (o) => o.kind === 'origin' || ttRank(o.id) > 0 || o.req.some((p) => ttRank(p) > 0);
+const ttCost = (o) => ttRank(o.id) >= o.r ? 0 : o.c[ttRank(o.id)];
+function ttVal(o, key, rank) { const v = o.fx[key]; if (Array.isArray(v)) return rank ? v[Math.min(rank, v.length) - 1] : 0; return v * rank; }
+function ttSpent() { let s = 0; for (const o of TT_N) { const k = ttRank(o.id); if (o.kind !== 'origin') for (let i = 0; i < k; i++) s += o.c[i]; } return s; }
+
+/* ---------- the cache read by gameplay: RC.key = summed talent value (0 when not owned). refreshResCache() runs at run start, buy and respec ---------- */
+const RC_KEYS = ['wDmg', 'wRate', 'crit', 'critD', 'mag', 'rld', 'last', 'surge', 'exec', 'var', 'crf', 'crc', 'bench', 'pza', 'pzf', 'pzs', 'rack', 'cft', 'six7', 'grand',
+  'fPow', 'fRate', 'fDisc', 'fFoc', 'fTune', 'fOpen', 'fAlarm', 'fCrit', 'fTough', 'fRes', 'fWres', 'fLink', 'fEcho', 'fBloom', 'fOd', 'fGuard', 'fKill', 'fLive',
+  'pBurn', 'pBleed', 'pChill', 'pAcid', 'burn', 'chillT', 'acid', 'ling', 'melt', 'corr', 'frost', 'shat', 'combo', 'spread', 'mom', 'streak', 'chain', 'meltd', 'cold', 'clean', 'harm', 'tempo',
+  'hp', 'def', 'spd', 'regen', 'shield', 'thorns', 'fastRe', 'blast', 'srush', 'spike', 'grit', 'over', 'skin', 'regG', 'bash', 'scb', 'ssh', 'iron', 'bg', 'last1', 'unb',
+  'stash', 'gold', 'clear', 'pocket', 'veins', 'chestSpd', 'chestSave', 'refund', 'salv', 'purse', 'chestK', 'lab', 'bossB', 'siphon', 'deep', 'blab', 'echest', 'gAge',
+  'bossD', 'miniD', 'toughD', 'csense', 'eGuard', 'eFocus', 'after', 'pierce', 'haz', 'sovD', 'elite', 'epay', 'giant', 'bbreak', 'coreB', 'late', 'estreak', 'fade', 'endless', 'emaster',
+  'allDmg', 'fStat', 'statTaken', 'survPay', 'miniB', 'hmark'];
+const RC = {}; for (const k of RC_KEYS) RC[k] = 0;
+/* live multipliers worked out once per frame by resTick (plain numbers, so hurt() only multiplies) */
+const RT = { all: 1, w: 1, f: 1, fRate: 1, boss: 1, mini: 1, tough: 1, giant: null, t5: 0, armK: 1, acidK: 0.5 };
+let RES_ON = false, RES_PROC = false;
+const RC_BASE = { cr: {}, drone: 0 };
+function refreshResCache() {
+  for (const k of RC_KEYS) RC[k] = 0;
+  for (const o of TT_N) { const k = ttRank(o.id); if (!k || o.kind === 'origin') continue; for (const key in o.fx) RC[key] = (RC[key] || 0) + ttVal(o, key, k); }
+  RES_ON = Object.keys(SAVE.res).length > 0;
+  RES_PROC = RC.pBurn + RC.pBleed + RC.pChill + RC.pAcid + RC.fLink > 0;
+  RT.acidK = Math.max(0.3, 0.5 - RC.acid); RT.armK = Math.max(0.5, 1 - RC.pierce);
+  /* Craftsman's Deal (weapon crafts) and Forge Discount (Drone + its crafts): prices are set on the data so every shop row shows the real price */
+  if (!RC_BASE.drone) { RC_BASE.drone = DRONE.price; for (const id in CRAFTS) RC_BASE.cr[id] = CRAFTS[id].price; }
+  DRONE.price = Math.round(RC_BASE.drone * (1 - RC.fDisc));
+  for (const id in CRAFTS) { const c = CRAFTS[id], p0 = RC_BASE.cr[id]; if (typeof p0 !== 'number') continue; c.price = WEAPONS[c.from] ? Math.round(p0 * (1 - RC.cft)) : c.from === 'drone' ? Math.round(p0 * (1 - RC.fDisc)) : p0; }
+  resTick(0, true);
+}
+const maxWeapons = () => 6 + (RC.six7 ? 1 : 0);   // 6,7: the 7th weapon slot
+function resStash() { refreshResCache(); return RC.stash; }
+function tierCost(kind, t) { const b = TIER_COSTS[t]; return kind === 'w' ? Math.round(b * (1 - RC.cft)) : kind === 'd' ? Math.round(b * (1 - RC.fTune)) : b; }
+const tierCostAct = (act, t) => tierCost(act === 'ctier' ? 'w' : act === 'dtier' ? 'd' : 't', t);
+const prismSecs = () => RC.pzf ? 16 : PRISM.secs;
+const forgeCount = () => GS && GS.drone ? 1 : 0;
+/* stats from talents, folded in at the end of computeStats() */
+function resStats(s) {
+  s.dmgMul *= 1 + RC.wDmg + RC.allDmg; s.rateMul *= 1 + RC.wRate;
+  s.crit = Math.min(1, s.crit + RC.crit); s.critMul += RC.critD; s.magMul *= 1 + RC.mag;
+  s.maxHp += RC.hp; s.def = Math.min(0.9, s.def + RC.def); s.regen += RC.regen;
+  s.shieldMax = s.maxHp * (up('shield') + RC.shield); s.thorns += RC.thorns;
+  s.golden *= 1 + RC.gold; s.speed *= 1 + RC.spd; s.refund = Math.min(0.75, s.refund + RC.refund);
+  s.burnMul *= 1 + RC.burn; s.chillT *= 1 + RC.chillT; s.slots = maxWeapons();
+}
+const resStatus = (e) => (e.burnT > 0 ? 1 : 0) + (e.bldT > GS.t ? 1 : 0) + (e.slowT > 0 || e.freezeT > 0 ? 1 : 0) + (e.acidT > GS.t ? 1 : 0);
+/* every damage hit on an enemy: the talent multiplier (1 when nothing applies) */
+function resHurt(e, src) {
+  const dot = src && src.dot;
+  let m = 1; const n = (RC.harm || RC.combo || RC.fStat) ? resStatus(e) : 0;
+  if (RC.corr && e.acidT > GS.t) m *= 1 + RC.corr;
+  if (RC.frost && e.freezeT > 0) m *= 1 + RC.frost;
+  if (RC.meltd && e.burnT > 0 && e.acidT > GS.t) m *= 1 + RC.meltd;
+  if (RC.harm && n >= 2) m *= 1 + RC.harm;
+  if (dot) return m;   // burns and bleeds already carry the hit's bonuses: only "takes more from everything" statuses
+  m *= RT.all;
+  const W = HKW, forge = !!W && W === GS.drone, weap = !!W && !forge && !!WEAPONS[W.id];
+  if (weap) {
+    m *= RT.w;
+    if (W._pa) m *= 1 + RC.pza;
+    if (RC.exec && e.hp < e.baseHp * 0.25) m *= 1 + RC.exec;
+    if (RC.combo && n >= 2) m *= 1 + RC.combo;
+    if (GS._chRdy) { m *= 1 + RC.chain; GS._chRdy = false; }
+    if (RC.hmark && src && src.crit && (e.boss || e.mini)) m *= 1 + RC.hmark;
+  } else if (forge) {
+    m *= RT.f;
+    if (RC.fFoc && (e.boss || e.mini)) m *= 1 + RC.fFoc;
+    if (RC.fTough && e.armour > 0) m *= 1 + RC.fTough;
+    if (RC.fCrit && src && src.crit) m *= 1 + RC.fCrit;
+    if (RC.fStat && n >= 1) m *= 1 + RC.fStat;
+  }
+  if (e.boss) { m *= RT.boss; if (e.kind === 'sov') m *= 1 + RC.sovD; if (RC.bbreak && e.hp < e.baseHp * 0.25) m *= 1 + RC.bbreak; }
+  else if (e.mini) m *= RT.mini;
+  if (e.armour > 0) m *= RT.tough;
+  if (RC.giant && e === RT.giant) m *= 1 + RC.giant;
+  if (RC.shat && src && src.crit && (e.slowT > 0 || e.freezeT > 0)) m *= 1 + RC.shat;
+  return m;
+}
+/* toughness after talents: Pierce Toughness, Thermal Melt (burning) */
+const resArm = (e) => RT.armK * (RC.melt && e.burnT > 0 ? 1 - RC.melt : 1);
+/* universal weapon statuses (and Status Link for Forge creations). amt = the hit before toughness */
+const BLEEDS = []; const BLEED_SRC = Object.freeze({ dot: true, bleed: true });
+function resBleed(e, dps, t) { if (!(e.bldT > GS.t)) { e.bldDps = 0; if (!e._bl) { e._bl = true; BLEEDS.push(e); } } e.bldT = Math.max(e.bldT || 0, GS.t + t); e.bldDps = Math.max(e.bldDps || 0, dps); }
+function resProc(e, amt) {
+  const W = HKW; if (!W) return; const forge = W === GS.drone;
+  if (!forge && !WEAPONS[W.id]) return;
+  const L = 1 + RC.ling;
+  if (forge) { if (!(RC.fLink && Math.random() < RC.fLink)) return; resApply(e, Math.floor(Math.random() * 4), amt, L); return; }
+  if (RC.pBurn && Math.random() < RC.pBurn) resApply(e, 0, amt, L);
+  if (RC.pBleed && Math.random() < RC.pBleed) resApply(e, 1, amt, L);
+  if (RC.pChill && Math.random() < RC.pChill) resApply(e, 2, amt, L);
+  if (RC.pAcid && Math.random() < RC.pAcid) resApply(e, 3, amt, L);
+}
+function resApply(e, k, amt, L) {
+  if (k === 0) applyBurn(e, 2 * L, Math.max(1, amt * 0.3));
+  else if (k === 1) resBleed(e, Math.max(1, amt * 0.2 * GS.stats.burnMul), 3 * L);
+  else if (k === 2) applySlow(e, 0.25, 1.2 * L);
+  else e.acidT = Math.max(e.acidT || 0, GS.t + 2 * L);
+  if (GS._prc) GS._prc[k]++;
+}
+/* a weapon crit (rolled when the shot is fired): Crit Refund, Crit Recharge, Crit Echo */
+function resCrit(W) {
+  if (!RES_ON || !W || W === GS.drone || !WEAPONS[W.id]) return;
+  if (RC.crf && Math.random() < RC.crf && W.ammo < (W._mag || 0)) W.ammo++;
+  if (RC.crc) W._rcut = Math.min(1, (W._rcut || 0) + RC.crc);
+  if (RC.fEcho) GS._ceT = GS.t + 1.5;
+}
+/* per-shot damage for weapons (baked into the shot when fired): Last Round, Reload Surge */
+function resShotMul(w) {
+  let m = 1;
+  if (RC.last && w.ammo === 1) m *= 1 + RC.last;
+  if (RC.surge && w._sgN > 0) { m *= 1 + RC.surge; w._sgN--; }
+  return m;
+}
+/* kills */
+function resKill(e, src) {
+  if (!RES_ON) return;
+  if (GS.t - (GS._ksT || -9) <= 2) GS._ksN = (GS._ksN || 0) + 1; else GS._ksN = 1; GS._ksT = GS.t;
+  if (RC.chain) { GS._chN = (GS._chN || 0) + 1; if (GS._chN >= 8) { GS._chN = 0; GS._chRdy = true; } }
+  const base = e.sh * KILL_SH_MUL * GS.stats.golden, wc = waveClearBonus(Math.max(1, GS.wave)); let x = 0;
+  if (RC.veins && Math.random() < RC.veins) x += base;
+  if (RC.fKill && HKW && HKW === GS.drone) x += base * RC.fKill;
+  if (RC.gAge && GS.perks.length) x += base * RC.gAge * GS.perks.length;
+  if (e.mini) x += wc * (RC.salv + RC.miniB + RC.elite);
+  if (e.boss) x += wc * (RC.bossB + RC.elite);
+  if (x > 0) earn(x);
+  if (RC.csense && e.mini && Math.random() < RC.csense) { rpEarn(1); toast('+1 Core (Core Sense)'); }
+  if (RC.coreB && e.boss) rpEarn(RC.coreB);
+  if (RC.spread && (e.burnT > 0 || e.bldT > GS.t)) {
+    let best = null, bd = 1e9; SH.query(e.x, e.y, 150, (o) => { if (o.dead || o === e) return; const d = (o.x - e.x) ** 2 + (o.y - e.y) ** 2; if (d < bd) { bd = d; best = o; } });
+    if (best) { if (e.burnT > 0) applyBurn(best, e.burnT, e.burnDps); if (e.bldT > GS.t) resBleed(best, e.bldDps, e.bldT - GS.t); FX.push({ type: 'zap', pts: [[e.x, e.y], [best.x, best.y]], col: '#c084fc', t: 0, life: 0.16 }); }
+  }
+}
+/* damage you take: one multiplier from every defensive talent */
+function resTaken(src, raw, rmp) {
+  if (!RES_ON) return 1;
+  let m = 1; const own = rmp || src, hpR = GS.hp / Math.max(1, GS.stats.maxHp);
+  if (RC.blast && (raw || (!src && !rmp))) m *= 1 - RC.blast;
+  if (RC.haz && own && own.boss) m *= 1 - RC.haz;
+  if (RC.eGuard && EVT.on) m *= 1 - RC.eGuard;
+  if (RC.grit && hpR < 0.3) m *= 1 - RC.grit;
+  if (RC.skin && GS.shield > 0) m *= 1 - RC.skin;
+  if (RC.bg && GS._bgT > GS.t) m *= 1 - RC.bg;
+  if (own && own.hp !== undefined) { if (RC.cold && (own.slowT > 0 || own.freezeT > 0)) m *= 1 - RC.cold; if (RC.statTaken && resStatus(own) > 0) m *= 1 - RC.statTaken; }
+  return m;
+}
+function resShieldBreak() {
+  if (!RES_ON) return; const S = GS.stats;
+  if (RC.srush) GS._srT = GS.t + 2;
+  if (RC.bg) GS._bgT = GS.t + 2;
+  if (RC.bash) { const dm = S.maxHp * RC.bash; SH.query(P.x, P.y, 150, (o) => { if (!o.dead && !o.veiled && Math.hypot(o.x - P.x, o.y - P.y) <= 150 + o.r) hurt(o, dm, {}); }); FX.push({ type: 'ring', x: P.x, y: P.y, r: 150, col: '#4ade80', t: 0, life: 0.3 }); }
+  if (RC.unb && !GS._unbW && S.shieldMax > 0) { GS._unbW = true; GS.shield = S.shieldMax * 0.3; toast('Unbroken'); }
+}
+/* regen, Regen Guard, Overheal Trickle */
+function resRegen(S, dt) {
+  let rg = S.regen; if (RC.regG && GS.hp < S.maxHp * 0.5) rg *= 1 + RC.regG;
+  const h = GS.hp + rg * dt;
+  if (h > S.maxHp && RC.over) { const cap = S.shieldMax + S.maxHp * RC.over; if (GS.shield < cap) GS.shield = Math.min(cap, GS.shield + (h - Math.max(GS.hp, S.maxHp))); }
+  GS.hp = Math.min(S.maxHp, h);
+}
+function resWaveStart(w) {
+  GS._wsT = GS.t; GS._odW = false; GS._unbW = false; GS._minHp = 1;
+  GS._cleanB = !!GS._cleanNext; GS._cleanNext = false; GS._evB = !!GS._evNext; GS._evNext = false;
+  if (RC.tempo) GS._ksT = GS.t; else GS._ksN = 0;
+  GS._alarmT = (isBossWave(w) || isSovWave(w)) ? GS.t + 8 : 0;
+}
+function resWaveEnd() {
+  GS._evWave = !!(EVT.id && (EVT.on || EVT.done));
+  if (GS._evWave) { GS._evN = Math.min(5, (GS._evN || 0) + 1); GS._afterT = GS.t + 8; GS._evNext = true; }
+  if (!((GS.wHit || 0) > 1e-9)) GS._cleanNext = true;
+}
+/* end-of-wave Shards from talents (called from payWaveEnd, before the wave's Cores are banked) */
+function resWavePay(wc0) {
+  if (!RES_ON) return 0;
+  let x = wc0 * (RC.clear + (GS._evWave ? RC.epay : 0) + ((GS._minHp || 0) >= 0.5 ? RC.survPay : 0));
+  if (RC.pocket) x += Math.min(GS.shards * RC.pocket, wc0 * (1 + RC.deep));
+  if (RC.purse && GS.wave % 10 === 0) x += wc0 * RC.purse;
+  if (RC.echest && GS._evWave) GS.rpot = (GS.rpot || 0) + wc0 * RC.echest;
+  if (RC.siphon && GS.wave % 10 === 0 && Math.random() < RC.siphon) { rpEarn(1); toast('+1 Core (Core Siphon)'); }
+  return Math.round(x);
+}
+/* once per frame: live multipliers, bleeds, reload tracking. Cheap: a handful of numbers, at most 7 weapons, and a short bleed list */
+let _rtT = 0;
+function resTick(dt, force) {
+  if (!RES_ON || !GS) { RT.all = RT.w = RT.f = RT.fRate = RT.boss = RT.mini = RT.tough = 1; return; }
+  const t = GS.t, w = GS.wave || 0, hpR = GS.hp / Math.max(1, GS.stats ? GS.stats.maxHp : 1), nW = GS.weapons.length;
+  const ks = t - (GS._ksT || -9) <= 2 ? Math.min(5, GS._ksN || 0) : 0;
+  RT.all = 1 + (hpR < 0.25 ? RC.iron : 0) + (EVT.on ? RC.eFocus : 0) + (GS._afterT > t ? RC.after : 0) + (GS._evB ? RC.estreak : 0) + RC.emaster * Math.min(5, GS._evN || 0)
+    + RC.endless * Math.min(5, Math.floor(w / 50)) + (GS._cleanB ? RC.clean : 0) + RC.streak * ks;
+  RT.w = 1 + RC.var * nW + (RC.rack && GS.stats && nW >= GS.stats.slots ? RC.rack : 0) + RC.grand * nW + RC.fRes * forgeCount() + (RC.mom && GS.stillT < 0.05 && GS.moved ? RC.mom : 0);
+  RT.f = 1 + RC.fPow + (t - (GS._wsT || -99) < 5 && GS.phase === 'wave' ? RC.fOpen : 0) + (hpR < 0.5 ? RC.fGuard : 0) + RC.fBloom * Math.min(8, Math.floor(w / 25)) + Math.min(0.12, RC.fLive * Math.floor(w / 10))
+    + (GS._ceT > t ? RC.fEcho : 0) + (GS._odT > t ? RC.fOd : 0) + RC.fWres * RT.t5;
+  RT.fRate = 1 + RC.fRate + (GS._alarmT > t ? RC.fAlarm : 0);
+  RT.boss = 1 + RC.bossD + (w > 100 ? RC.late : 0); RT.mini = 1 + RC.miniD; RT.tough = 1 + RC.toughD + Math.min(0.1, RC.fade * Math.floor(w / 50));
+  if (GS.phase === 'wave') GS._minHp = Math.min(GS._minHp == null ? 1 : GS._minHp, hpR);
+  for (const q of GS.weapons) {   // reload finished: Reload Surge; reload started: Crit Recharge cuts it
+    if (RC.surge && q._prl > 0 && !(q.rl > 0)) q._sgN = 3;
+    if (RC.crc && q.rl > 0 && q._rcut > 0) { q.rl = Math.max(0.0001, q.rl - q._rcut); q._rcut = 0; }
+    q._prl = q.rl;
+  }
+  if (BLEEDS.length && dt > 0) {
+    for (let i = BLEEDS.length - 1; i >= 0; i--) { const e = BLEEDS[i]; if (e.dead || !(e.bldT > t)) { e._bl = false; e.bldT = 0; BLEEDS[i] = BLEEDS[BLEEDS.length - 1]; BLEEDS.pop(); continue; } hurt(e, e.bldDps * dt, BLEED_SRC); }
+  }
+  _rtT -= dt; if (_rtT > 0 && !force) return; _rtT = 0.25;
+  let t5 = 0; for (let i = 0; i < nW; i++) { const q = GS.weapons[i]; if (q.craft && (q.tier || 0) >= 5) t5++; q._pa = !q.prism && ((i > 0 && GS.weapons[i - 1].prism) || (i < nW - 1 && GS.weapons[i + 1].prism)) ? 1 : 0; if (RC.crf && (!q._mag || force)) { try { q._mag = magOf(weaponDef(q)); } catch (err) { q._mag = 0; } } }
+  RT.t5 = t5;
+  if (RC.giant && typeof EN !== 'undefined') { let g = null, hp = 0; for (const e of EN) if (!e.dead && e.hp > hp) { hp = e.hp; g = e; } RT.giant = g; }
+}
+
+/* ---------- Talent Tree page: icons (clean stroked vector glyphs, drawn once into a cache), canvas web, detail sheet ---------- */
+const TTI = (() => {
+  /* primitives in a -1..1 box. Each draws a path set and strokes / fills it */
+  const P = {
+    blade: (c) => { c.moveTo(-0.62, 0.62); c.lineTo(0.5, -0.5); c.lineTo(0.66, -0.66); c.lineTo(0.62, -0.42); c.lineTo(-0.48, 0.66); c.moveTo(-0.78, 0.38); c.lineTo(-0.38, 0.78); c.moveTo(-0.62, 0.62); c.lineTo(-0.86, 0.86); },
+    crosshair: (c) => { c.moveTo(0.62, 0); c.arc(0, 0, 0.62, 0, 6.2832); c.moveTo(0, -0.92); c.lineTo(0, -0.34); c.moveTo(0, 0.34); c.lineTo(0, 0.92); c.moveTo(-0.92, 0); c.lineTo(-0.34, 0); c.moveTo(0.34, 0); c.lineTo(0.92, 0); },
+    bolt: (c) => { c.moveTo(0.18, -0.92); c.lineTo(-0.48, 0.12); c.lineTo(0.02, 0.12); c.lineTo(-0.18, 0.92); c.lineTo(0.5, -0.16); c.lineTo(0, -0.16); c.closePath(); },
+    mag: (c) => { c.moveTo(-0.42, -0.78); c.lineTo(0.3, -0.78); c.lineTo(0.5, 0.78); c.lineTo(-0.22, 0.78); c.closePath(); c.moveTo(-0.3, -0.36); c.lineTo(0.32, -0.36); c.moveTo(-0.24, 0.02); c.lineTo(0.38, 0.02); c.moveTo(-0.18, 0.4); c.lineTo(0.44, 0.4); },
+    burst: (c) => { for (let i = 0; i < 8; i++) { const a = i * 0.785, r0 = i % 2 ? 0.34 : 0.22, r1 = i % 2 ? 0.7 : 0.92; c.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); c.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); } },
+    skull: (c) => { c.moveTo(-0.62, 0.1); c.bezierCurveTo(-0.7, -0.9, 0.7, -0.9, 0.62, 0.1); c.lineTo(0.4, 0.3); c.lineTo(0.4, 0.66); c.lineTo(-0.4, 0.66); c.lineTo(-0.4, 0.3); c.closePath(); c.moveTo(-0.08, 0.66); c.lineTo(-0.08, 0.44); c.moveTo(0.14, 0.66); c.lineTo(0.14, 0.44); c.moveTo(-0.12, -0.12); c.arc(-0.26, -0.12, 0.14, 0, 6.2832); c.moveTo(0.4, -0.12); c.arc(0.26, -0.12, 0.14, 0, 6.2832); },
+    reload: (c) => { c.arc(0, 0, 0.66, -2.4, 2.2); c.moveTo(-0.08, 0.5); c.lineTo(-0.38, 0.54); c.lineTo(-0.22, 0.86); },
+    bullet: (c) => { c.moveTo(-0.26, 0.8); c.lineTo(-0.26, -0.3); c.bezierCurveTo(-0.26, -0.7, 0, -0.9, 0, -0.9); c.bezierCurveTo(0, -0.9, 0.26, -0.7, 0.26, -0.3); c.lineTo(0.26, 0.8); c.closePath(); c.moveTo(-0.26, 0.42); c.lineTo(0.26, 0.42); },
+    clock: (c) => { c.moveTo(0.74, 0); c.arc(0, 0, 0.74, 0, 6.2832); c.moveTo(0, -0.44); c.lineTo(0, 0); c.lineTo(0.32, 0.2); },
+    hourglass: (c) => { c.moveTo(-0.5, -0.82); c.lineTo(0.5, -0.82); c.moveTo(-0.5, 0.82); c.lineTo(0.5, 0.82); c.moveTo(-0.4, -0.82); c.lineTo(0.4, -0.82); c.lineTo(0, 0); c.lineTo(0.4, 0.82); c.lineTo(-0.4, 0.82); c.lineTo(0, 0); c.closePath(); },
+    prism: (c) => { c.moveTo(0, -0.78); c.lineTo(0.72, 0.6); c.lineTo(-0.72, 0.6); c.closePath(); c.moveTo(-0.95, -0.05); c.lineTo(-0.3, 0.05); c.moveTo(0.3, 0.05); c.lineTo(0.95, -0.25); c.moveTo(0.34, 0.12); c.lineTo(0.95, 0.12); },
+    crown: (c) => { c.moveTo(-0.78, 0.56); c.lineTo(-0.78, -0.4); c.lineTo(-0.38, 0.02); c.lineTo(0, -0.62); c.lineTo(0.38, 0.02); c.lineTo(0.78, -0.4); c.lineTo(0.78, 0.56); c.closePath(); },
+    gear: (c) => { const n = 8; for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n - Math.PI / (n * 2), r = i % 2 ? 0.6 : 0.86; const a2 = a + Math.PI / n; if (!i) c.moveTo(Math.cos(a) * r, Math.sin(a) * r); else c.lineTo(Math.cos(a) * r, Math.sin(a) * r); c.lineTo(Math.cos(a2) * r, Math.sin(a2) * r); } c.closePath(); c.moveTo(0.26, 0); c.arc(0, 0, 0.26, 0, 6.2832); },
+    target: (c) => { c.moveTo(0.78, 0); c.arc(0, 0, 0.78, 0, 6.2832); c.moveTo(0.46, 0); c.arc(0, 0, 0.46, 0, 6.2832); c.moveTo(0.14, 0); c.arc(0, 0, 0.14, 0, 6.2832); },
+    rotor: (c) => { c.moveTo(0.16, 0); c.arc(0, 0, 0.16, 0, 6.2832); for (let i = 0; i < 3; i++) { const a = i * 2.094; c.moveTo(Math.cos(a) * 0.16, Math.sin(a) * 0.16); c.quadraticCurveTo(Math.cos(a + 0.5) * 0.9, Math.sin(a + 0.5) * 0.9, Math.cos(a + 0.15) * 0.86, Math.sin(a + 0.15) * 0.86); } },
+    coin: (c) => { c.moveTo(0.76, 0); c.arc(0, 0, 0.76, 0, 6.2832); c.moveTo(0.3, -0.26); c.bezierCurveTo(0.1, -0.46, -0.32, -0.4, -0.3, -0.16); c.bezierCurveTo(-0.28, 0.08, 0.3, 0.02, 0.3, 0.24); c.bezierCurveTo(0.3, 0.46, -0.14, 0.48, -0.32, 0.28); c.moveTo(0, -0.56); c.lineTo(0, 0.56); },
+    hex: (c) => { for (let i = 0; i < 6; i++) { const a = i * 1.0472 - 1.5708; i ? c.lineTo(Math.cos(a) * 0.82, Math.sin(a) * 0.82) : c.moveTo(Math.cos(a) * 0.82, Math.sin(a) * 0.82); } c.closePath(); },
+    crack: (c) => { c.moveTo(-0.1, -0.86); c.lineTo(0.14, -0.3); c.lineTo(-0.16, 0.06); c.lineTo(0.16, 0.42); c.lineTo(-0.02, 0.86); },
+    pulse: (c) => { c.moveTo(-0.92, 0.1); c.lineTo(-0.44, 0.1); c.lineTo(-0.24, -0.5); c.lineTo(0.04, 0.6); c.lineTo(0.26, -0.2); c.lineTo(0.4, 0.1); c.lineTo(0.92, 0.1); },
+    eye: (c) => { c.moveTo(-0.88, 0); c.quadraticCurveTo(0, -0.84, 0.88, 0); c.quadraticCurveTo(0, 0.84, -0.88, 0); c.closePath(); c.moveTo(0.26, 0); c.arc(0, 0, 0.26, 0, 6.2832); },
+    wrench: (c) => { c.moveTo(-0.7, 0.78); c.lineTo(0.12, -0.04); c.moveTo(0.12, -0.04); c.arc(0.36, -0.32, 0.34, 2.3, 0.8 + 6.2832 - 1.2); c.moveTo(-0.62, 0.62); c.lineTo(-0.82, 0.82); },
+    bell: (c) => { c.moveTo(-0.62, 0.42); c.bezierCurveTo(-0.5, 0.2, -0.56, -0.66, 0, -0.66); c.bezierCurveTo(0.56, -0.66, 0.5, 0.2, 0.62, 0.42); c.closePath(); c.moveTo(-0.14, 0.6); c.quadraticCurveTo(0, 0.8, 0.14, 0.6); c.moveTo(0, -0.66); c.lineTo(0, -0.84); },
+    link: (c) => { const rr = (x, y, w, h, r, a) => { c.save(); c.translate(x, y); c.rotate(a); c.moveTo(-w / 2 + r, -h / 2); c.arcTo(w / 2, -h / 2, w / 2, h / 2, r); c.arcTo(w / 2, h / 2, -w / 2, h / 2, r); c.arcTo(-w / 2, h / 2, -w / 2, -h / 2, r); c.arcTo(-w / 2, -h / 2, w / 2, -h / 2, r); c.closePath(); c.restore(); }; rr(-0.3, 0.3, 0.9, 0.46, 0.23, -0.785); rr(0.3, -0.3, 0.9, 0.46, 0.23, -0.785); },
+    core: (c) => { c.moveTo(0, -0.86); c.lineTo(0.62, 0); c.lineTo(0, 0.86); c.lineTo(-0.62, 0); c.closePath(); c.moveTo(0.24, 0); c.arc(0, 0, 0.24, 0, 6.2832); },
+    sprout: (c) => { c.moveTo(0, 0.86); c.lineTo(0, -0.1); c.moveTo(0, 0.1); c.quadraticCurveTo(-0.7, 0.1, -0.7, -0.5); c.quadraticCurveTo(-0.1, -0.5, 0, 0.1); c.moveTo(0, -0.1); c.quadraticCurveTo(0.7, -0.2, 0.62, -0.8); c.quadraticCurveTo(0.06, -0.72, 0, -0.1); },
+    gem: (c) => { c.moveTo(-0.46, -0.6); c.lineTo(0.46, -0.6); c.lineTo(0.82, -0.18); c.lineTo(0, 0.8); c.lineTo(-0.82, -0.18); c.closePath(); c.moveTo(-0.82, -0.18); c.lineTo(0.82, -0.18); c.moveTo(-0.2, -0.6); c.lineTo(-0.34, -0.18); c.lineTo(0, 0.8); c.lineTo(0.34, -0.18); c.lineTo(0.2, -0.6); },
+    drone: (c) => { c.moveTo(-0.3, -0.18); c.lineTo(0.3, -0.18); c.lineTo(0.3, 0.2); c.lineTo(-0.3, 0.2); c.closePath(); for (const [x, y] of [[-0.62, -0.5], [0.62, -0.5], [-0.62, 0.52], [0.62, 0.52]]) { c.moveTo(x * 0.5, y * 0.4); c.lineTo(x, y); c.moveTo(x + 0.26, y); c.arc(x, y, 0.26, 0, 6.2832); } },
+    heart: (c) => { c.moveTo(0, 0.78); c.bezierCurveTo(-0.9, 0.12, -0.84, -0.78, 0, -0.34); c.bezierCurveTo(0.84, -0.78, 0.9, 0.12, 0, 0.78); c.closePath(); },
+    flame: (c) => { c.moveTo(0, 0.86); c.bezierCurveTo(-0.76, 0.8, -0.72, 0, -0.32, -0.34); c.quadraticCurveTo(-0.28, 0, -0.06, 0.06); c.bezierCurveTo(-0.24, -0.4, 0.06, -0.72, 0.12, -0.9); c.bezierCurveTo(0.5, -0.5, 0.82, -0.04, 0.6, 0.46); c.bezierCurveTo(0.48, 0.74, 0.26, 0.86, 0, 0.86); c.closePath(); },
+    drop: (c) => { c.moveTo(0, -0.88); c.bezierCurveTo(0.2, -0.5, 0.64, -0.06, 0.64, 0.3); c.bezierCurveTo(0.64, 0.66, 0.34, 0.86, 0, 0.86); c.bezierCurveTo(-0.34, 0.86, -0.64, 0.66, -0.64, 0.3); c.bezierCurveTo(-0.64, -0.06, -0.2, -0.5, 0, -0.88); c.closePath(); },
+    snow: (c) => { for (let i = 0; i < 6; i++) { const a = i * 1.0472 - 1.5708, x = Math.cos(a), y = Math.sin(a); c.moveTo(0, 0); c.lineTo(x * 0.86, y * 0.86); const bx = x * 0.52, by = y * 0.52; c.moveTo(bx, by); c.lineTo(bx + Math.cos(a + 0.8) * 0.26, by + Math.sin(a + 0.8) * 0.26); c.moveTo(bx, by); c.lineTo(bx + Math.cos(a - 0.8) * 0.26, by + Math.sin(a - 0.8) * 0.26); } },
+    boot: (c) => { c.moveTo(-0.36, -0.82); c.lineTo(0.14, -0.82); c.lineTo(0.14, 0.08); c.lineTo(0.72, 0.32); c.quadraticCurveTo(0.86, 0.4, 0.82, 0.66); c.lineTo(-0.36, 0.66); c.closePath(); c.moveTo(-0.92, -0.3); c.lineTo(-0.56, -0.3); c.moveTo(-0.92, 0.02); c.lineTo(-0.56, 0.02); c.moveTo(-0.92, 0.34); c.lineTo(-0.56, 0.34); },
+    spiral: (c) => { for (let i = 0; i <= 40; i++) { const a = i * 0.32, r = 0.06 + i * 0.02; i ? c.lineTo(Math.cos(a) * r, Math.sin(a) * r) : c.moveTo(Math.cos(a) * r, Math.sin(a) * r); } },
+    sparkle: (c) => { c.moveTo(0, -0.9); c.quadraticCurveTo(0.1, -0.1, 0.9, 0); c.quadraticCurveTo(0.1, 0.1, 0, 0.9); c.quadraticCurveTo(-0.1, 0.1, -0.9, 0); c.quadraticCurveTo(-0.1, -0.1, 0, -0.9); c.closePath(); },
+    shield: (c) => { c.moveTo(0, -0.86); c.lineTo(0.7, -0.56); c.lineTo(0.62, 0.1); c.quadraticCurveTo(0.48, 0.62, 0, 0.88); c.quadraticCurveTo(-0.48, 0.62, -0.62, 0.1); c.lineTo(-0.7, -0.56); c.closePath(); },
+    thorns: (c) => { const n = 9; for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n, r = i % 2 ? 0.46 : 0.9; i ? c.lineTo(Math.cos(a) * r, Math.sin(a) * r) : c.moveTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); },
+    plus: (c) => { c.moveTo(-0.22, -0.78); c.lineTo(0.22, -0.78); c.lineTo(0.22, -0.22); c.lineTo(0.78, -0.22); c.lineTo(0.78, 0.22); c.lineTo(0.22, 0.22); c.lineTo(0.22, 0.78); c.lineTo(-0.22, 0.78); c.lineTo(-0.22, 0.22); c.lineTo(-0.78, 0.22); c.lineTo(-0.78, -0.22); c.lineTo(-0.22, -0.22); c.closePath(); },
+    wing: (c) => { c.moveTo(-0.86, 0.6); c.bezierCurveTo(-0.4, -0.2, 0.2, -0.7, 0.88, -0.74); c.bezierCurveTo(0.7, -0.4, 0.5, -0.3, 0.3, -0.24); c.lineTo(0.6, -0.16); c.bezierCurveTo(0.4, 0.06, 0.2, 0.1, 0, 0.12); c.lineTo(0.24, 0.22); c.bezierCurveTo(-0.1, 0.5, -0.5, 0.56, -0.86, 0.6); c.closePath(); },
+    up: (c) => { c.moveTo(-0.6, 0.1); c.lineTo(0, -0.5); c.lineTo(0.6, 0.1); c.moveTo(-0.6, 0.6); c.lineTo(0, 0); c.lineTo(0.6, 0.6); },
+    chest: (c) => { c.moveTo(-0.82, -0.1); c.lineTo(0.82, -0.1); c.lineTo(0.82, 0.7); c.lineTo(-0.82, 0.7); c.closePath(); c.moveTo(-0.82, -0.1); c.bezierCurveTo(-0.82, -0.7, 0.82, -0.7, 0.82, -0.1); c.moveTo(-0.14, -0.1); c.lineTo(-0.14, 0.24); c.lineTo(0.14, 0.24); c.lineTo(0.14, -0.1); },
+    flag: (c) => { c.moveTo(-0.6, 0.9); c.lineTo(-0.6, -0.82); c.moveTo(-0.6, -0.74); c.quadraticCurveTo(-0.1, -0.98, 0.2, -0.7); c.quadraticCurveTo(0.5, -0.44, 0.82, -0.62); c.lineTo(0.82, 0.08); c.quadraticCurveTo(0.5, 0.26, 0.2, 0); c.quadraticCurveTo(-0.1, -0.26, -0.6, 0.02); },
+    pouch: (c) => { c.moveTo(-0.3, -0.5); c.lineTo(0.3, -0.5); c.bezierCurveTo(0.96, 0.0, 0.86, 0.86, 0, 0.86); c.bezierCurveTo(-0.86, 0.86, -0.96, 0.0, -0.3, -0.5); c.closePath(); c.moveTo(-0.3, -0.5); c.lineTo(-0.44, -0.84); c.lineTo(0.44, -0.84); c.lineTo(0.3, -0.5); },
+    clover: (c) => { for (let i = 0; i < 4; i++) { const a = i * 1.5708 + 0.785, x = Math.cos(a) * 0.36, y = Math.sin(a) * 0.36 - 0.1; c.moveTo(x + 0.3, y); c.arc(x, y, 0.3, 0, 6.2832); } c.moveTo(0, -0.1); c.quadraticCurveTo(0.1, 0.5, 0.36, 0.9); },
+    flask: (c) => { c.moveTo(-0.22, -0.84); c.lineTo(0.22, -0.84); c.moveTo(-0.16, -0.84); c.lineTo(-0.16, -0.26); c.lineTo(-0.7, 0.66); c.quadraticCurveTo(-0.76, 0.84, -0.56, 0.84); c.lineTo(0.56, 0.84); c.quadraticCurveTo(0.76, 0.84, 0.7, 0.66); c.lineTo(0.16, -0.26); c.lineTo(0.16, -0.84); c.moveTo(-0.44, 0.3); c.lineTo(0.44, 0.3); },
+    sun: (c) => { c.moveTo(0.36, 0); c.arc(0, 0, 0.36, 0, 6.2832); for (let i = 0; i < 8; i++) { const a = i * 0.785; c.moveTo(Math.cos(a) * 0.56, Math.sin(a) * 0.56); c.lineTo(Math.cos(a) * 0.88, Math.sin(a) * 0.88); } },
+    horns: (c) => { c.moveTo(-0.36, 0.1); c.bezierCurveTo(-0.9, -0.1, -0.9, -0.6, -0.66, -0.86); c.quadraticCurveTo(-0.62, -0.4, -0.18, -0.26); c.moveTo(0.36, 0.1); c.bezierCurveTo(0.9, -0.1, 0.9, -0.6, 0.66, -0.86); c.quadraticCurveTo(0.62, -0.4, 0.18, -0.26); c.moveTo(0.42, 0.22); c.arc(0, 0.22, 0.42, 0, 6.2832); },
+    moon: (c) => { c.moveTo(0.3, -0.78); c.arc(0, 0, 0.84, -1.2, 1.2, true); c.arc(0.42, 0, 0.66, 1.58, -1.58); c.closePath(); },
+    infinity: (c) => { c.moveTo(0, 0); c.bezierCurveTo(0.3, -0.5, 0.9, -0.5, 0.9, 0); c.bezierCurveTo(0.9, 0.5, 0.3, 0.5, 0, 0); c.bezierCurveTo(-0.3, -0.5, -0.9, -0.5, -0.9, 0); c.bezierCurveTo(-0.9, 0.5, -0.3, 0.5, 0, 0); },
+    trophy: (c) => { c.moveTo(-0.5, -0.78); c.lineTo(0.5, -0.78); c.lineTo(0.46, -0.2); c.quadraticCurveTo(0.4, 0.2, 0, 0.24); c.quadraticCurveTo(-0.4, 0.2, -0.46, -0.2); c.closePath(); c.moveTo(-0.5, -0.62); c.quadraticCurveTo(-0.9, -0.6, -0.8, -0.3); c.quadraticCurveTo(-0.7, -0.1, -0.44, -0.12); c.moveTo(0.5, -0.62); c.quadraticCurveTo(0.9, -0.6, 0.8, -0.3); c.quadraticCurveTo(0.7, -0.1, 0.44, -0.12); c.moveTo(0, 0.24); c.lineTo(0, 0.6); c.moveTo(-0.38, 0.84); c.lineTo(0.38, 0.84); c.lineTo(0.3, 0.6); c.lineTo(-0.3, 0.6); c.closePath(); },
+    fang: (c) => { c.moveTo(-0.86, -0.6); c.quadraticCurveTo(0, -0.3, 0.86, -0.6); c.moveTo(-0.56, -0.46); c.lineTo(-0.34, 0.66); c.lineTo(-0.14, -0.38); c.moveTo(0.14, -0.38); c.lineTo(0.34, 0.66); c.lineTo(0.56, -0.46); },
+    anvil: (c) => { c.moveTo(-0.86, -0.42); c.lineTo(0.7, -0.42); c.quadraticCurveTo(0.7, -0.02, 0.3, 0.02); c.lineTo(0.3, 0.38); c.lineTo(0.6, 0.66); c.lineTo(-0.6, 0.66); c.lineTo(-0.3, 0.38); c.lineTo(-0.3, 0.02); c.quadraticCurveTo(-0.64, -0.04, -0.86, -0.42); c.closePath(); },
+    hammer: (c) => { c.moveTo(-0.7, 0.84); c.lineTo(0.14, 0); c.moveTo(-0.14, -0.6); c.lineTo(0.24, -0.98 + 0.2); c.lineTo(0.86, -0.16); c.lineTo(0.48, 0.22); c.closePath(); },
+    warn: (c) => { c.moveTo(0, -0.84); c.lineTo(0.86, 0.72); c.lineTo(-0.86, 0.72); c.closePath(); c.moveTo(0, -0.26); c.lineTo(0, 0.2); c.moveTo(0, 0.44); c.lineTo(0, 0.48); },
+    medal: (c) => { c.moveTo(-0.4, -0.88); c.lineTo(-0.1, -0.22); c.moveTo(0.4, -0.88); c.lineTo(0.1, -0.22); c.moveTo(0.46, 0.3); c.arc(0, 0.3, 0.46, 0, 6.2832); c.moveTo(0, 0.08); c.lineTo(0.07, 0.24); c.lineTo(0.22, 0.26); c.lineTo(0.1, 0.36); c.lineTo(0.14, 0.52); c.lineTo(0, 0.43); c.lineTo(-0.14, 0.52); c.lineTo(-0.1, 0.36); c.lineTo(-0.22, 0.26); c.lineTo(-0.07, 0.24); c.closePath(); },
+    cube: (c) => { c.moveTo(0, -0.82); c.lineTo(0.72, -0.42); c.lineTo(0.72, 0.42); c.lineTo(0, 0.82); c.lineTo(-0.72, 0.42); c.lineTo(-0.72, -0.42); c.closePath(); c.moveTo(-0.72, -0.42); c.lineTo(0, 0); c.lineTo(0.72, -0.42); c.moveTo(0, 0); c.lineTo(0, 0.82); },
+    ring: (c) => { c.moveTo(0.8, 0); c.arc(0, 0, 0.8, 0, 6.2832); },
+    dot: (c) => { c.moveTo(0.3, 0); c.arc(0, 0, 0.3, 0, 6.2832); },
+    arrowR: (c) => { c.moveTo(-0.8, 0); c.lineTo(0.7, 0); c.moveTo(0.3, -0.4); c.lineTo(0.76, 0); c.lineTo(0.3, 0.4); },
+    swirl: (c) => { c.moveTo(-0.7, 0.1); c.bezierCurveTo(-0.7, -0.7, 0.5, -0.8, 0.6, -0.1); c.bezierCurveTo(0.66, 0.4, 0.06, 0.6, -0.14, 0.24); c.moveTo(0.7, -0.1); c.bezierCurveTo(0.7, 0.7, -0.5, 0.8, -0.6, 0.1); },
+    metro: (c) => { c.moveTo(-0.3, -0.84); c.lineTo(0.3, -0.84); c.lineTo(0.66, 0.8); c.lineTo(-0.66, 0.8); c.closePath(); c.moveTo(0, 0.5); c.lineTo(0.42, -0.6); c.moveTo(-0.5, 0.34); c.lineTo(0.5, 0.34); },
+    fist: (c) => { c.moveTo(-0.6, -0.36); c.lineTo(0.5, -0.36); c.quadraticCurveTo(0.76, -0.36, 0.76, -0.1); c.lineTo(0.76, 0.3); c.quadraticCurveTo(0.76, 0.76, 0.3, 0.76); c.lineTo(-0.3, 0.76); c.quadraticCurveTo(-0.6, 0.76, -0.6, 0.46); c.closePath(); for (const x of [-0.32, 0.04, 0.4]) { c.moveTo(x, -0.36); c.lineTo(x, -0.04); } c.moveTo(-0.6, 0.06); c.lineTo(0.1, 0.06); },
+    pierce: (c) => { c.moveTo(-0.86, 0.86); c.lineTo(0.62, -0.62); c.moveTo(0.2, -0.7); c.lineTo(0.74, -0.74); c.lineTo(0.7, -0.2); },
+  };
+  /* icon = list of [primitive, x, y, scale, fill?]. Small "badges" combine with a base for the less common talents */
+  const B = (p, x, y, s) => [p, x, y, s];
+  const I = {
+    blade: [B('blade', 0, 0, 1)], crosshair: [B('crosshair', 0, 0, 1)], bolt: [B('bolt', 0, 0, 1)], mag: [B('mag', 0, 0, 1)], burst: [B('burst', 0, 0, 1), B('dot', 0, 0, 0.6)],
+    skull: [B('skull', 0, 0, 1)], reload: [B('reload', 0, 0, 1)], bullet: [B('bullet', 0, 0, 1)], refund: [B('reload', 0, 0, 1), B('coin', 0, 0, 0.42)], clock: [B('clock', 0, 0, 1)],
+    swords: [B('blade', 0, 0, 0.95), ['blade', 0, 0, 0.95, 0, 1]], surge: [B('reload', -0.18, 0.1, 0.72), B('bolt', 0.42, -0.3, 0.52)], anvil: [B('anvil', 0, 0.06, 1)], prism: [B('prism', 0, 0, 1)],
+    aura: [B('prism', 0, 0.06, 0.62), B('ring', 0, 0, 1)], rack: [B('mag', -0.46, 0, 0.6), B('mag', 0, 0, 0.6), B('mag', 0.46, 0, 0.6)], hammer: [B('hammer', 0, 0, 1)], hourglass: [B('hourglass', 0, 0, 1)],
+    crown: [B('crown', 0, 0.04, 1)], gear: [B('gear', 0, 0, 1)], target: [B('target', 0, 0, 1)], rotor: [B('rotor', 0, 0, 1)], coin: [B('coin', 0, 0, 1)], hexbreak: [B('hex', 0, 0, 1), B('crack', 0, 0, 0.8)],
+    pulse: [B('pulse', 0, 0, 1)], eye: [B('eye', 0, 0, 1)], wrench: [B('wrench', 0, 0, 1)], alarm: [B('bell', 0, 0, 1)], echo: [B('crosshair', -0.2, 0, 0.62), B('ring', 0.1, 0, 0.9)],
+    link: [B('link', 0, 0, 1)], resonance: [B('gear', -0.3, 0.26, 0.56), B('blade', 0.34, -0.3, 0.56)], chain: [B('link', 0, 0, 1), B('sparkle', 0.56, -0.56, 0.36)], shieldgear: [B('shield', 0, 0, 1), B('gear', 0, 0.02, 0.4)],
+    core: [B('core', 0, 0, 1)], sprout: [B('sprout', 0, 0, 1)], gem: [B('gem', 0, 0, 1)], drone: [B('drone', 0, 0, 1)], heartgear: [B('heart', 0, 0.04, 1), B('gear', 0, -0.04, 0.38)],
+    flame: [B('flame', 0, 0, 1)], blood: [B('drop', 0, 0, 1), B('blade', 0.34, 0.34, 0.4)], flames: [B('flame', -0.3, 0.1, 0.7), B('flame', 0.36, -0.1, 0.62)], snow: [B('snow', 0, 0, 1)],
+    melt: [B('hex', 0, -0.12, 0.66), B('drop', 0, 0.56, 0.36)], acid: [B('drop', 0, 0, 1), B('hex', 0, 0.26, 0.34)], snowflake2: [B('snow', 0, 0, 0.7), B('ring', 0, 0, 1)], spread: [B('flame', 0, 0.2, 0.5), B('arrowR', -0.5, -0.5, 0.4), B('arrowR', 0.5, -0.5, 0.4)],
+    drops: [B('drop', -0.34, 0.1, 0.6), B('drop', 0.36, -0.16, 0.5)], boot: [B('boot', 0, 0, 1)], combo: [B('flame', -0.34, 0, 0.56), B('snow', 0.36, 0, 0.5)], shatter: [B('snow', 0, 0, 0.62), B('burst', 0, 0, 1)],
+    icecube: [B('cube', 0, 0, 1)], spiral: [B('spiral', 0, 0, 1)], reaction: [B('burst', 0, 0, 0.66), B('ring', 0, 0, 0.98)], meltdown: [B('flame', 0, -0.06, 0.7), B('drop', 0.5, 0.5, 0.34), B('drop', -0.5, 0.5, 0.34)],
+    sparkle: [B('sparkle', 0, 0, 1)], acid2: [B('drop', -0.2, 0, 0.8), B('pierce', 0.36, 0.1, 0.5)], coldsnap: [B('snow', 0, 0, 0.74), B('shield', 0.5, 0.48, 0.36)], harmony: [B('flame', 0, -0.48, 0.4), B('snow', -0.46, 0.34, 0.38), B('drop', 0.46, 0.34, 0.38), B('ring', 0, 0, 1)],
+    metronome: [B('metro', 0, 0, 1)], heart: [B('heart', 0, 0, 1)], plus: [B('plus', 0, 0, 1)], plate: [B('hex', 0, 0, 1), B('hex', 0, 0, 0.5)], shield: [B('shield', 0, 0, 1)], thorns: [B('thorns', 0, 0, 1)],
+    recharge: [B('shield', 0, 0, 1), B('bolt', 0, 0.02, 0.46)], blastpad: [B('shield', 0, 0, 1), B('burst', 0, 0.04, 0.42)], regen: [B('heart', 0, 0, 1), B('plus', 0, -0.04, 0.32)], overheal: [B('heart', -0.18, 0.12, 0.72), B('shield', 0.5, -0.42, 0.42)],
+    skin: [B('shield', 0, 0, 1), B('shield', 0, 0, 0.56)], spikeback: [B('thorns', 0, 0, 0.72), B('arrowR', 0, 0, 0.4)], wing: [B('wing', 0, 0, 1)], grit: [B('heart', 0, 0, 1), B('crack', 0, 0, 0.6)],
+    revive: [B('heart', 0, 0.04, 0.74), B('reload', 0, 0, 1)], shield2: [B('shield', -0.2, 0.08, 0.76), B('shield', 0.28, -0.12, 0.6)], fist: [B('fist', 0, 0, 1)], bash: [B('shield', 0, 0, 0.6), B('burst', 0, 0, 1)],
+    guard: [B('shield', 0, 0, 1), B('clock', 0, 0.02, 0.42)], laststand: [B('flag', 0, 0, 1)], unbroken: [B('shield', 0, 0, 1), B('up', 0, 0.04, 0.42)], pouch: [B('pouch', 0, 0.04, 1)],
+    flag: [B('flag', 0, 0, 1)], piggy: [B('pouch', 0, 0.06, 0.92), B('coin', 0, 0.3, 0.34)], veins: [B('gem', -0.28, 0.2, 0.6), B('gem', 0.34, -0.28, 0.5)], chestclock: [B('chest', -0.1, 0.16, 0.76), B('clock', 0.52, -0.5, 0.4)],
+    chesttag: [B('chest', 0, 0.12, 0.8), B('coin', 0.54, -0.52, 0.36)], trade: [B('arrowR', 0, -0.32, 0.8), ['arrowR', 0, 0.32, 0.8, 0, 2]], clover: [B('clover', 0, 0, 1)], purse: [B('pouch', 0, 0.06, 0.8), B('flag', 0.5, -0.5, 0.36)],
+    chestup: [B('chest', 0, 0.16, 0.76), B('up', 0, -0.58, 0.42)], flask: [B('flask', 0, 0, 1)], crownc: [B('crown', 0, -0.2, 0.7), B('coin', 0, 0.56, 0.34)], siphon: [B('core', 0, 0.16, 0.66), B('up', 0, -0.6, 0.36)],
+    vaultdoor: [B('ring', 0, 0, 1), B('gear', 0, 0, 0.5)], flask2: [B('flask', 0, 0, 0.84), B('coin', 0.54, -0.56, 0.32)], eventchest: [B('chest', 0, 0.16, 0.76), B('sparkle', 0, -0.62, 0.36)], chest: [B('chest', 0, 0.08, 1)],
+    sun: [B('sun', 0, 0, 1)], horns: [B('horns', 0, 0, 1)], minis: [B('horns', 0, 0, 0.7), B('dot', 0, 0.62, 0.4)], coresense: [B('core', 0, 0, 0.8), B('eye', 0, 0, 0.42)], eshield: [B('shield', 0, 0, 1), B('sparkle', 0, 0, 0.42)],
+    estar: [B('sparkle', 0, 0, 1)], pierce: [B('hex', 0.1, -0.1, 0.62), B('pierce', 0, 0, 1)], warn: [B('warn', 0, 0, 1)], after: [B('sparkle', -0.18, 0.12, 0.7), B('clock', 0.46, -0.46, 0.42)],
+    sov: [B('crown', 0, -0.26, 0.6), B('horns', 0, 0.3, 0.6)], medal: [B('medal', 0, 0, 1)], epay: [B('sparkle', -0.36, -0.36, 0.5), B('coin', 0.18, 0.2, 0.66)], giant: [B('target', 0, 0, 1), B('up', 0, 0, 0.4)],
+    cracked: [B('horns', 0, 0, 0.92), B('crack', 0.06, 0.1, 0.7)], coreplus: [B('core', -0.12, 0.1, 0.74), B('plus', 0.56, -0.56, 0.34)], moon: [B('moon', 0, 0, 1)], estreak: [B('sparkle', -0.42, 0, 0.5), B('sparkle', 0.42, 0, 0.5)],
+    fade: [B('hex', 0, 0, 1), ['hex', 0, 0, 0.6, 0, 3]], fang: [B('fang', 0, 0, 1)], infinity: [B('infinity', 0, 0, 1)], trophy: [B('trophy', 0, 0, 1)],
+    bridge01: [B('blade', -0.24, 0, 0.66), B('gear', 0.4, 0, 0.5)], bridge12: [B('gear', -0.28, 0.1, 0.56), B('bolt', 0.36, -0.1, 0.6)], bridge23: [B('flame', -0.3, 0, 0.6), B('shield', 0.36, 0, 0.56)],
+    bridge34: [B('heart', -0.32, 0, 0.56), B('coin', 0.38, 0, 0.5)], bridge45: [B('coin', -0.34, 0.1, 0.5), B('horns', 0.34, -0.06, 0.56)], bridge50: [B('crosshair', -0.3, 0, 0.6), B('horns', 0.36, 0, 0.5)],
+  };
+  const cache = new Map();
+  function draw(ctx, name, x, y, s, col, lw) {
+    const parts = I[name] || [B('dot', 0, 0, 1)];
+    ctx.save(); ctx.translate(x, y); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const p of parts) {
+      ctx.save(); ctx.translate(p[1] * s, p[2] * s); ctx.scale(p[3] * s, p[3] * s);
+      if (p[5] === 1) ctx.scale(-1, 1); if (p[5] === 2) ctx.scale(-1, 1); if (p[5] === 3) ctx.rotate(Math.PI / 6);
+      ctx.lineWidth = lw / (p[3] * s); ctx.beginPath(); P[p[0]](ctx); ctx.stroke(); ctx.restore();
+    }
+    ctx.restore();
+  }
+  function six7(ctx, x, y, s, col) {
+    ctx.save(); ctx.translate(x, y); ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '900 ' + Math.round(s * 1.05) + 'px Inter,system-ui,sans-serif'; ctx.fillText('6,7', 0, s * 0.06); ctx.restore();
+  }
+  /* cached bitmap of an icon at a pixel size and colour (drawn once, then drawImage) */
+  function bmp(name, px, col) {
+    const k = name + '|' + px + '|' + col; let c = cache.get(k); if (c) return c;
+    c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d');
+    if (name === 'six7') six7(g, px / 2, px / 2, px * 0.42, col); else draw(g, name, px / 2, px / 2, px * 0.4, col, Math.max(1.4, px * 0.06));
+    if (cache.size > 900) cache.clear(); cache.set(k, c); return c;
+  }
+  return { draw, bmp, names: I };
+})();
+
+/* ---------- the page ---------- */
+const TT = { on: false, el: null, cv: null, ctx: null, W: 0, H: 0, dpr: 1, cx: 0, cy: 0, z: 0.5, sel: null, anim: null, ptr: new Map(), drag: null, pinch: null, raf: 0, fx: [], t0: 0, stars: null };
+const TT_NODE_R = { minor: 38, key: 46, cap: 52, bridge: 40, land: 74, origin: 62 };
+function ttFmt(o, rank) {
+  if (!rank) return '';
+  const k = Object.keys(o.fx)[0]; let v = ttVal(o, k, rank);
+  const s = o.u === 'n' ? String(Math.round(v)) : o.u === 's' ? (Math.round(v * 100) / 100).toString() : o.u === 'f' ? (Math.round(v * 100) / 100).toString() : (Math.round(v * 1000) / 10).toString();
+  return o.d.replace('{v}', s);
+}
+const ttDescNow = (o) => o.d.includes('{v}') ? ttFmt(o, Math.max(1, ttRank(o.id))) : o.d;
+function ttEnsure() {
+  if (TT.el) return;
+  const el = document.createElement('div'); el.id = 'tt';
+  el.innerHTML = '<div class="tt-top"><button class="tt-back" data-tt="back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 L8 12 L15 19"/></svg><span>Back</span></button>' +
+    '<div class="tt-title"><b>TALENT TREE</b><span id="ttProg"></span></div>' +
+    '<div class="tt-zoom"><button data-tt="zout" aria-label="Zoom out">\u2212</button><button data-tt="zin" aria-label="Zoom in">+</button><button data-tt="center" class="tt-ctr">Center</button></div>' +
+    '<div class="tt-cores" id="ttCores"></div><button class="tt-respec" data-tt="respec">Respec</button></div>' +
+    '<div class="tt-pills" id="ttPills"></div>' +
+    '<div class="tt-stage"><canvas id="ttCv"></canvas><div class="tt-fzoom"><button data-tt="zin" aria-label="Zoom in">+</button><button data-tt="zout" aria-label="Zoom out">\u2212</button><button data-tt="center" aria-label="Center">\u25ce</button></div>' +
+    '<div class="tt-sheet" id="ttSheet"></div><div class="tt-modal" id="ttModal"></div></div>';
+  document.getElementById('app').appendChild(el);
+  TT.el = el; TT.cv = el.querySelector('#ttCv'); TT.ctx = TT.cv.getContext('2d');
+  const pills = TT_BR.map((b, i) => '<button class="tt-pill" data-tt="jump" data-b="' + i + '" style="--c:' + b.col + '"><i></i>' + b.name + '</button>').join('') + '<button class="tt-pill six" data-tt="jump" data-b="six7" style="--c:#ffb347"><i></i>6,7</button>';
+  el.querySelector('#ttPills').innerHTML = pills;
+  el.addEventListener('click', ttClick);
+  const cv = TT.cv;
+  cv.addEventListener('pointerdown', ttDown); cv.addEventListener('pointermove', ttMove); cv.addEventListener('pointerup', ttUp); cv.addEventListener('pointercancel', ttUp); cv.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') ttUp(e); });
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); const r = cv.getBoundingClientRect(); ttZoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+  addEventListener('resize', () => { if (TT.on) ttResize(); });
+  addEventListener('keydown', (e) => { if (!TT.on) return; if (e.key === 'Escape') { if (TT.el.querySelector('#ttModal').classList.contains('on')) ttModal(false); else if (TT.sel) ttSelect(null); else ttClose(); e.stopPropagation(); } }, true);
+  /* a fixed starfield (in screen space, drawn once per resize into a bitmap) */
+}
+function ttResize() {
+  const r = TT.cv.getBoundingClientRect(); TT.dpr = Math.min(2, window.devicePixelRatio || 1);
+  TT.W = Math.max(1, r.width); TT.H = Math.max(1, r.height); TT.cv.width = Math.round(TT.W * TT.dpr); TT.cv.height = Math.round(TT.H * TT.dpr);
+  const s = document.createElement('canvas'); s.width = TT.cv.width; s.height = TT.cv.height; const g = s.getContext('2d');
+  let a = 1337; const rnd = () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
+  for (let i = 0; i < 140; i++) { const x = rnd() * s.width, y = rnd() * s.height, r0 = (rnd() * 1.1 + 0.3) * TT.dpr; g.globalAlpha = 0.15 + rnd() * 0.45; g.fillStyle = rnd() < 0.2 ? '#bcd0ff' : '#ffffff'; g.beginPath(); g.arc(x, y, r0, 0, 6.2832); g.fill(); }
+  TT.stars = s; TT.wide = TT.W >= 640 && window.innerWidth >= 700;
+  TT.el.classList.toggle('narrow', !TT.wide);
+}
+function openTree() {
+  ttEnsure(); TT.on = true; TT.el.classList.add('on'); ttResize();
+  if (!TT.opened) { TT.opened = true; TT.cx = 0; TT.cy = -40; TT.z = ttZ0(); }
+  ttSelect(null); ttHud(); cancelAnimationFrame(TT.raf); TT.raf = requestAnimationFrame(ttFrame);
+}
+function ttClose() { if (!TT.el) return; TT.on = false; TT.el.classList.remove('on'); ttModal(false); cancelAnimationFrame(TT.raf); showMenu(UI.menuKind || 'start'); }
+const ttZ0 = () => Math.max(0.36, Math.min(0.62, Math.min(TT.W, TT.H) / 640));
+function ttHud() {
+  if (!TT.el) return;
+  let n = 0, rk = 0; for (const o of TT_N) { if (o.kind === 'origin') continue; const k = ttRank(o.id); if (k) n++; rk += k; }
+  TT.el.querySelector('#ttProg').textContent = n + ' / ' + (TT_N.length - 1) + ' talents \u00b7 ' + rk + ' / ' + TT_RANKS + ' ranks';
+  TT.el.querySelector('#ttCores').innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 2 L20 12 L12 22 L4 12 Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/></svg><b>' + fmtN(SAVE.rp || 0) + '</b><span>Cores</span>';
+  TT.el.querySelector('[data-tt="respec"]').classList.toggle('off', ttSpent() <= 0);
+}
+const ttSX = (x) => (x - TT.cx) * TT.z + TT.W / 2, ttSY = (y) => (y - TT.cy) * TT.z + TT.H / 2;
+function ttZoomAt(px, py, k) {
+  const z1 = Math.max(0.12, Math.min(1.5, TT.z * k)); const wx = (px - TT.W / 2) / TT.z + TT.cx, wy = (py - TT.H / 2) / TT.z + TT.cy;
+  TT.z = z1; TT.cx = wx - (px - TT.W / 2) / z1; TT.cy = wy - (py - TT.H / 2) / z1; TT.anim = null;
+}
+function ttGo(x, y, z) { TT.anim = { t0: performance.now(), d: 420, x0: TT.cx, y0: TT.cy, z0: TT.z, x1: x, y1: y, z1: z }; }
+function ttHit(px, py) {
+  let best = null, bd = 1e9;
+  for (const o of TT_N) { const r = Math.max(TT_NODE_R[o.kind] * TT.z, 24), dx = ttSX(o.x) - px, dy = ttSY(o.y) - py, d = Math.hypot(dx, dy); if (d <= r && d < bd) { bd = d; best = o; } }
+  return best;
+}
+function ttDown(e) {
+  try { TT.cv.setPointerCapture(e.pointerId); } catch (err) { }
+  TT.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (TT.ptr.size === 1) TT.drag = { x: e.clientX, y: e.clientY, cx: TT.cx, cy: TT.cy, moved: false };
+  else if (TT.ptr.size === 2) { const [a, b] = [...TT.ptr.values()]; TT.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: TT.z }; if (TT.drag) TT.drag.moved = true; }
+  TT.anim = null;
+}
+function ttMove(e) {
+  if (!TT.ptr.has(e.pointerId)) return; TT.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (TT.ptr.size >= 2 && TT.pinch) {
+    const [a, b] = [...TT.ptr.values()], r = TT.cv.getBoundingClientRect(), d = Math.hypot(a.x - b.x, a.y - b.y);
+    ttZoomAt((a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top, (TT.pinch.z * d / Math.max(1, TT.pinch.d)) / TT.z); return;
+  }
+  const D = TT.drag; if (!D) return;
+  const dx = e.clientX - D.x, dy = e.clientY - D.y;
+  if (!D.moved && Math.hypot(dx, dy) > 9) D.moved = true;
+  if (D.moved) { TT.cx = D.cx - dx / TT.z; TT.cy = D.cy - dy / TT.z; }
+}
+function ttUp(e) {
+  if (!TT.ptr.has(e.pointerId)) return; TT.ptr.delete(e.pointerId);
+  if (TT.ptr.size < 2) TT.pinch = null;
+  const D = TT.drag;
+  if (TT.ptr.size === 0) { TT.drag = null; if (D && !D.moved && e.type === 'pointerup') { const r = TT.cv.getBoundingClientRect(); const o = ttHit(e.clientX - r.left, e.clientY - r.top); ttSelect(o); } }
+  else if (TT.ptr.size === 1) { const p = [...TT.ptr.values()][0]; TT.drag = { x: p.x, y: p.y, cx: TT.cx, cy: TT.cy, moved: true }; }
+}
+function ttClick(e) {
+  const b = e.target.closest('[data-tt]'); if (!b) return; const a = b.dataset.tt; audioInit();
+  if (a === 'back') { sfx('open'); ttClose(); }
+  else if (a === 'zin') ttGo(TT.cx, TT.cy, Math.min(1.5, TT.z * 1.35));
+  else if (a === 'zout') ttGo(TT.cx, TT.cy, Math.max(0.12, TT.z / 1.35));
+  else if (a === 'center') ttGo(0, 0, ttZ0());
+  else if (a === 'jump') {
+    if (b.dataset.b === 'six7') { const o = TT_BY.six7; ttGo(o.x, o.y + 90, 0.6); ttSelect(o, true); }
+    else { const i = +b.dataset.b, th = (-90 + 60 * i) * Math.PI / 180, R = 880; ttGo(Math.cos(th) * R, Math.sin(th) * R, Math.max(0.3, Math.min(0.5, Math.min(TT.W, TT.H) / 900))); ttSelect(null); }
+    for (const p of TT.el.querySelectorAll('.tt-pill')) p.classList.toggle('on', p === b);
+  }
+  else if (a === 'respec') { if (ttSpent() > 0) ttModal(true); }
+  else if (a === 'respecyes') ttRespec();
+  else if (a === 'respecno') ttModal(false);
+  else if (a === 'buy') ttBuy(TT.sel);
+  else if (a === 'close') ttSelect(null);
+}
+function ttModal(on) {
+  if (!TT.el) return;
+  const m = TT.el.querySelector('#ttModal'); if (!on) { m.classList.remove('on'); return; }
+  const sp = ttSpent(), back = Math.floor(sp * 0.9);
+  m.innerHTML = '<div class="tt-mcard"><h3>Respec talents?</h3><p>Every talent goes back to 0 and you get <b>' + fmtN(back) + ' Cores</b> back (90% of the ' + fmtN(sp) + ' you spent).</p><div class="tt-mbtns"><button class="tt-btn" data-tt="respecyes">Respec</button><button class="tt-btn alt" data-tt="respecno">Cancel</button></div></div>';
+  m.classList.add('on');
+}
+function ttRespec() {
+  const sp = ttSpent(); if (sp <= 0) { ttModal(false); return; }
+  SAVE.rp = (SAVE.rp || 0) + Math.floor(sp * 0.9); SAVE.res = {}; persist(); refreshResCache(); ttModal(false); ttSelect(null); ttHud(); sfx('open');
+}
+function ttBuy(o) {
+  if (!o || o.kind === 'origin') return false; const k = ttRank(o.id); if (k >= o.r || !ttOpen(o)) return false;
+  const c = o.c[k]; if ((SAVE.rp || 0) < c) return false;
+  SAVE.rp -= c; SAVE.res[o.id] = k + 1; persist(); refreshResCache();
+  TT.fx.push({ o, t: performance.now() }); sfx('buy'); ttHud(); ttSheet(); return true;
+}
+function ttSelect(o, keep) {
+  TT.sel = o || null; ttSheet();
+  if (o && !keep && TT.W) { const sx = ttSX(o.x), sy = ttSY(o.y), padR = TT.wide ? 340 : 0, padB = TT.wide ? 0 : TT.H * 0.5; if (sx < 50 || sx > TT.W - padR - 50 || sy < 50 || sy > TT.H - padB - 40) ttGo(o.x + padR / 2 / TT.z, o.y + padB / 2 / TT.z, TT.z); }
+}
+function ttSheet() {
+  if (!TT.el) return;
+  const sh = TT.el.querySelector('#ttSheet'), o = TT.sel;
+  if (!o) { sh.classList.remove('on'); return; }
+  const k = ttRank(o.id), max = k >= o.r, open = ttOpen(o), c = ttCost(o), col = ttCol(o), rich = (SAVE.rp || 0) >= c;
+  const br = o.kind === 'origin' ? 'Origin' : o.kind === 'bridge' ? TT_BR[o.br[0]].name + ' \u00d7 ' + TT_BR[o.br[1]].name + ' bridge' : TT_BR[o.b].full;
+  const tag = o.kind === 'land' ? 'Landmark' : o.kind === 'cap' ? 'Capstone' : o.kind === 'key' ? 'Gateway' : o.kind === 'bridge' ? 'Bridge' : '';
+  let desc = '';
+  if (o.kind === 'origin') desc = '<p class="tt-d">' + o.d + '</p>';
+  else if (o.d.includes('{v}')) { desc = (k ? '<p class="tt-now"><i>Now</i>' + esc(ttFmt(o, k)) + '</p>' : '') + (!max ? '<p class="tt-next"><i>' + (k ? 'Next' : 'Rank 1') + '</i>' + esc(ttFmt(o, k + 1)) + '</p>' : '<p class="tt-d">' + esc(ttFmt(o, k)) + '</p>'); }
+  else desc = '<p class="tt-d">' + esc(o.d) + '</p>';
+  const need = !open && o.kind !== 'origin' ? '<p class="tt-req">Locked. Unlock a connected talent first: <b>' + o.req.map((p) => esc(TT_BY[p].n)).join('</b> or <b>') + '</b></p>' : '';
+  let btn;
+  if (o.kind === 'origin') btn = '<div class="tt-st">Always unlocked</div>';
+  else if (max) btn = '<div class="tt-st max">MAXED</div>';
+  else if (!open) btn = '<button class="tt-buy poor" data-tt="buy" disabled>LOCKED \u00b7 ' + fmtN(c) + '</button>';
+  else btn = '<button class="tt-buy' + (rich ? '' : ' poor') + '" data-tt="buy"' + (rich ? '' : ' disabled') + '>' + (k ? 'UPGRADE' : 'UNLOCK') + '<span><svg viewBox="0 0 24 24"><path d="M12 2 L20 12 L12 22 L4 12 Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>' + fmtN(c) + '</span></button>' + (rich ? '' : '<div class="tt-poor">Need ' + fmtN(c - (SAVE.rp || 0)) + ' more Cores</div>');
+  sh.style.setProperty('--c', col);
+  sh.innerHTML = '<button class="tt-x" data-tt="close" aria-label="Close">\u00d7</button><div class="tt-sh"><canvas class="tt-ic" width="112" height="112"></canvas><div><div class="tt-br">' + esc(br) + (tag ? ' \u00b7 ' + tag : '') + '</div><h2>' + esc(o.n) + '</h2><div class="tt-rk">' + (o.kind === 'origin' ? '' : 'Rank ' + k + ' / ' + o.r) + '</div></div></div>' +
+    '<div class="tt-body">' + desc + need + '</div><div class="tt-foot">' + btn + '</div>';
+  const g = sh.querySelector('.tt-ic').getContext('2d'); g.clearRect(0, 0, 112, 112); g.drawImage(TTI.bmp(o.ic, 112, col), 0, 0);
+  sh.classList.add('on');
+}
+/* ---------- drawing ---------- */
+function ttFrame(now) {
+  if (!TT.on) return; TT.raf = requestAnimationFrame(ttFrame);
+  if (TT.anim) { const A = TT.anim, k = Math.min(1, (now - A.t0) / A.d), e = 1 - Math.pow(1 - k, 3); TT.cx = A.x0 + (A.x1 - A.x0) * e; TT.cy = A.y0 + (A.y1 - A.y0) * e; TT.z = A.z0 + (A.z1 - A.z0) * e; if (k >= 1) TT.anim = null; }
+  ttDraw(now / 1000);
+}
+function ttPoly(c, x, y, r, n, rot) { c.beginPath(); for (let i = 0; i < n; i++) { const a = rot + i * 6.2832 / n; i ? c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : c.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } c.closePath(); }
+function ttDraw(t) {
+  const c = TT.ctx, d = TT.dpr, W = TT.W, H = TT.H, z = TT.z; if (!c) return;
+  c.setTransform(d, 0, 0, d, 0, 0);
+  c.fillStyle = '#070a14'; c.fillRect(0, 0, W, H);
+  if (TT.stars) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(TT.stars, 0, 0); c.setTransform(d, 0, 0, d, 0, 0); }
+  const ox = ttSX(0), oy = ttSY(0);
+  /* sector tints and guide rings */
+  for (let b = 0; b < 6; b++) { const a0 = (-120 + 60 * b) * Math.PI / 180; c.beginPath(); c.moveTo(ox, oy); c.arc(ox, oy, 2010 * z, a0, a0 + Math.PI / 3); c.closePath(); c.globalAlpha = 0.05; c.fillStyle = TT_BR[b].col; c.fill(); }
+  c.globalAlpha = 1; c.lineWidth = 1; c.strokeStyle = 'rgba(160,185,255,0.07)';
+  for (const R of TT_RAD) { c.beginPath(); c.arc(ox, oy, R * z, 0, 6.2832); c.stroke(); }
+  c.strokeStyle = 'rgba(160,185,255,0.06)'; for (let b = 0; b < 6; b++) { const a = (-120 + 60 * b) * Math.PI / 180; c.beginPath(); c.moveTo(ox + Math.cos(a) * 120 * z, oy + Math.sin(a) * 120 * z); c.lineTo(ox + Math.cos(a) * 2010 * z, oy + Math.sin(a) * 2010 * z); c.stroke(); }
+  /* links */
+  c.lineCap = 'round';
+  for (const o of TT_N) for (const p of o.req) {
+    const q = TT_BY[p], a = ttRank(q.id) > 0, b = ttRank(o.id) > 0, col = o.kind === 'bridge' ? ttCol(q) : ttCol(o);
+    const x1 = ttSX(q.x), y1 = ttSY(q.y), x2 = ttSX(o.x), y2 = ttSY(o.y);
+    if (Math.max(x1, x2) < -40 || Math.min(x1, x2) > W + 40 || Math.max(y1, y2) < -40 || Math.min(y1, y2) > H + 40) continue;
+    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2);
+    if (a && b) { c.globalAlpha = 0.28; c.strokeStyle = col; c.lineWidth = Math.max(5, 11 * z); c.stroke(); c.globalAlpha = 1; c.lineWidth = Math.max(2, 3.4 * z); c.stroke(); }
+    else if (a) { c.setLineDash([7, 7]); c.lineDashOffset = -t * 18; c.globalAlpha = 0.75; c.strokeStyle = col; c.lineWidth = Math.max(1.6, 2.6 * z); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; }
+    else { c.globalAlpha = 1; c.strokeStyle = 'rgba(150,165,210,0.16)'; c.lineWidth = Math.max(1.2, 2 * z); c.stroke(); }
+  }
+  c.globalAlpha = 1;
+  /* nodes */
+  const rp = SAVE.rp || 0, showName = z >= 0.42;
+  for (const o of TT_N) {
+    const x = ttSX(o.x), y = ttSY(o.y), R = TT_NODE_R[o.kind] * z;
+    if (x < -R - 80 || x > W + R + 80 || y < -R - 60 || y > H + R + 60) continue;
+    const k = ttRank(o.id), open = ttOpen(o), col = ttCol(o), max = k >= o.r, can = open && !max && o.kind !== 'origin' && rp >= o.c[k];
+    if (o.kind === 'origin') {
+      const g = c.createRadialGradient(x, y, 0, x, y, R * 1.9); g.addColorStop(0, 'rgba(238,243,255,0.55)'); g.addColorStop(0.45, 'rgba(160,190,255,0.16)'); g.addColorStop(1, 'rgba(160,190,255,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, R * 1.9, 0, 6.2832); c.fill();
+      for (let b = 0; b < 6; b++) { c.strokeStyle = TT_BR[b].col; c.lineWidth = Math.max(2, 4 * z); c.beginPath(); c.arc(x, y, R * 1.08, (-120 + 60 * b) * Math.PI / 180 + 0.08, (-60 + 60 * b) * Math.PI / 180 - 0.08); c.stroke(); }
+      c.fillStyle = '#0e1426'; c.beginPath(); c.arc(x, y, R * 0.92, 0, 6.2832); c.fill(); c.strokeStyle = '#eef3ff'; c.lineWidth = Math.max(1.5, 2.5 * z); c.stroke();
+      c.fillStyle = '#eef3ff'; c.beginPath(); c.arc(x, y, R * (0.34 + 0.03 * Math.sin(t * 2)), 0, 6.2832); c.fill();
+      if (TT.sel === o) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, R * 1.25, 0, 6.2832); c.stroke(); }
+      continue;
+    }
+    if (can) { const ph = (t * 0.9 + o.x * 0.001) % 1; c.globalAlpha = 0.55 * (1 - ph); c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.arc(x, y, R * (1.12 + ph * 0.45), 0, 6.2832); c.stroke(); c.globalAlpha = 1; }
+    if (o.kind === 'land') {
+      const g = c.createRadialGradient(x, y, R * 0.6, x, y, R * 1.8); g.addColorStop(0, k ? 'rgba(255,170,80,0.5)' : 'rgba(255,170,80,0.22)'); g.addColorStop(1, 'rgba(255,170,80,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, R * 1.8, 0, 6.2832); c.fill();
+      c.save(); c.translate(x, y); c.rotate(t * 0.25); c.setLineDash([R * 0.18, R * 0.12]); c.strokeStyle = k ? '#ffd27a' : 'rgba(255,190,110,0.55)'; c.lineWidth = Math.max(1.5, 3 * z); c.beginPath(); c.arc(0, 0, R * 1.22, 0, 6.2832); c.stroke(); c.setLineDash([]); c.restore();
+      ttPoly(c, x, y, R * 1.06, 12, t * -0.1); c.fillStyle = k ? '#3a2410' : '#1a1410'; c.fill(); c.strokeStyle = k ? '#ffb347' : open ? 'rgba(255,179,71,0.8)' : 'rgba(255,179,71,0.35)'; c.lineWidth = Math.max(2, 4 * z); c.stroke();
+    } else {
+      const path = () => { if (o.kind === 'key') ttPoly(c, x, y, R, 6, -Math.PI / 2); else if (o.kind === 'bridge') ttPoly(c, x, y, R * 1.1, 4, 0); else if (o.kind === 'cap') ttPoly(c, x, y, R, 8, Math.PI / 8); else { c.beginPath(); c.arc(x, y, R, 0, 6.2832); } };
+      path(); c.fillStyle = k ? '#141b30' : '#0c1020'; c.fill();
+      if (k) { c.globalAlpha = 0.24; c.fillStyle = col; c.fill(); c.globalAlpha = 1; }
+      c.lineWidth = Math.max(1.5, (k ? 4 : 2.6) * z); c.strokeStyle = k ? col : open ? col : 'rgba(150,165,210,0.28)'; if (!k && open) c.globalAlpha = 0.75; c.stroke(); c.globalAlpha = 1;
+      if (o.kind === 'cap' || (max && o.r > 1)) { c.save(); c.lineWidth = Math.max(1, 1.6 * z); c.strokeStyle = k ? col : 'rgba(150,165,210,0.22)'; if (o.kind === 'cap') ttPoly(c, x, y, R * 0.82, 8, Math.PI / 8); else { c.beginPath(); c.arc(x, y, R * 0.82, 0, 6.2832); } c.stroke(); c.restore(); }
+    }
+    /* icon */
+    const px = Math.max(16, Math.round(R * (o.kind === 'land' ? 1.2 : 1.15) * d / 4) * 4), icol = k ? '#ffffff' : open ? col : '#56607e';
+    const bm = TTI.bmp(o.ic, px, o.kind === 'land' ? (k ? '#ffe3b0' : open ? '#ffb347' : '#b98a52') : icol);
+    const sz = px / d; c.drawImage(bm, x - sz / 2, y - sz / 2, sz, sz);
+    if (k && o.kind !== 'land') { c.globalAlpha = 0.85; c.drawImage(TTI.bmp(o.ic, px, col), x - sz / 2, y - sz / 2, sz, sz); c.globalAlpha = 1; c.drawImage(bm, x - sz / 2, y - sz / 2, sz, sz); }
+    /* rank pill */
+    if (z >= 0.24) {
+      const txt = max ? 'MAX' : k + '/' + o.r, fs = 11, pw = c.measureText ? 0 : 0;
+      c.font = '800 ' + fs + 'px Inter,system-ui,sans-serif'; const tw = c.measureText(txt).width + 12, py = y + R * (o.kind === 'bridge' ? 1.1 : 1) - 2;
+      c.fillStyle = max ? col : k ? '#121a30' : '#0b0f1c'; c.strokeStyle = k || open ? col : 'rgba(150,165,210,0.3)'; c.lineWidth = 1.2;
+      c.beginPath(); if (c.roundRect) c.roundRect(x - tw / 2, py - 8, tw, 16, 8); else c.rect(x - tw / 2, py - 8, tw, 16); c.fill(); c.stroke();
+      c.fillStyle = max ? '#0b0e18' : k ? '#ffffff' : open ? '#cfd8f5' : '#6a7392'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, x, py + 0.5);
+    }
+    if (showName) {
+      c.font = (o.kind === 'land' ? '900 15px' : o.kind === 'cap' || o.kind === 'key' ? '800 12.5px' : '700 12px') + ' Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top';
+      c.fillStyle = k ? '#eef3ff' : open ? 'rgba(220,228,255,0.85)' : 'rgba(150,160,195,0.55)';
+      const lab = o.kind === 'land' ? '7th weapon slot' : o.n, ly = y + R * (o.kind === 'bridge' ? 1.1 : o.kind === 'land' ? 1.32 : 1) + 10, mw = 188 * z;
+      if (o.kind !== 'land' && c.measureText(lab).width > mw && lab.indexOf(' ') > 0) { const sp = lab.split(' '); let best = 1, bd = 1e9; for (let i = 1; i < sp.length; i++) { const d0 = Math.abs(c.measureText(sp.slice(0, i).join(' ')).width - c.measureText(sp.slice(i).join(' ')).width); if (d0 < bd) { bd = d0; best = i; } } c.fillText(sp.slice(0, best).join(' '), x, ly); c.fillText(sp.slice(best).join(' '), x, ly + 14); }
+      else c.fillText(lab, x, ly);
+    }
+    if (TT.sel === o) { c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.setLineDash([5, 5]); c.lineDashOffset = -t * 20; c.beginPath(); c.arc(x, y, R * 1.32, 0, 6.2832); c.stroke(); c.setLineDash([]); }
+  }
+  /* buy bursts */
+  const nowMs = performance.now();
+  TT.fx = TT.fx.filter((f) => nowMs - f.t < 650);
+  for (const f of TT.fx) { const k = (nowMs - f.t) / 650, x = ttSX(f.o.x), y = ttSY(f.o.y), R = TT_NODE_R[f.o.kind] * z; c.globalAlpha = 1 - k; c.strokeStyle = ttCol(f.o); c.lineWidth = 3 * (1 - k) + 1; c.beginPath(); c.arc(x, y, R * (1 + k * 1.2), 0, 6.2832); c.stroke(); }
+  c.globalAlpha = 1;
+}
+
 
 /* ---------- run state ---------- */
 let GS;
 function newRun() {
   GS = {
-    shards: START_SHARDS, lv: {}, clock: 0, t: 0, wave: 0, phase: 'prep', phaseT: FIRST_PREP,
+    shards: START_SHARDS + resStash(), lv: {}, clock: 0, t: 0, wave: 0, phase: 'prep', phaseT: FIRST_PREP,
     hp: PLAYER_BASE.hp, shield: 0, shieldT: 0, dead: false, over: false,
     weapons: [mkWeapon('blaster')], spent: { }, mounts: [null, null], drone: null, perks: [],
     buffs: [], vendLock: 0, vendUses: 0, vendBuys: {}, chestAt: 0, warpCd: 0,
@@ -2078,6 +2933,7 @@ function computeStats() {
   s.discount = 0; s.refund = SELL_BASE;
   s.slots = 6;   // v111 (Chase): 6 weapon slots by default (was 5 since v94; the Research slot unlocks are gone)
   s.deckStay = HATCH.stay;
+  resStats(s);   // v137 talents (Talent Tree)
   return s;
 }
 function refreshStats() {
@@ -2086,18 +2942,18 @@ function refreshStats() {
   GS.hp = Math.min(GS.hp, GS.stats.maxHp); GS.shield = Math.min(GS.shield, GS.stats.shieldMax);
 }
 /* reload time never reaches 0: each weapon keeps at least 25% of its base reload */
-const reloadOf = (d) => Math.max(d.reload * 0.25, d.reload - GS.stats.reloadCut);
+const reloadOf = (d) => { const r = d.reload / (1 + RC.rld); return Math.max(r * 0.25, r - GS.stats.reloadCut); };   // v137 Steady Hands
 const magOf = (d) => Math.max(1, Math.round(d.mag * GS.stats.magMul));
 
 /* ---------- prices ---------- */
-const upCost = (id) => { const d = UPG[id]; return Math.max(1, Math.round(d.c * Math.pow(d.g, L(id)) * (1 - GS.stats.discount))); };
+const upCost = (id) => { const d = UPG[id]; return Math.max(1, Math.round(d.c * Math.pow(d.g, L(id)) * (1 - GS.stats.discount) * (d.st === 'weapons' ? 1 - RC.bench : 1))); };   // v137 Bench Bargain
 const resCost = (it) => it.once ? it.once : it.c + 2 * Math.floor(resLv(it.id) / 5);
 const canPay = (n) => GS.shards + 1e-9 >= n;
 function pay(n, key) { GS.shards -= n; if (key) GS.spent[key] = (GS.spent[key] || 0) + n; }
 function earn(n) { GS.shards += n; GS.shardsEarned += n; }
 /* end of a cleared wave: the wave-clear bonus (v94: Interest removed), and this wave's Research Points are banked into the save */
 function payWaveEnd() {
-  const wc = Math.round(waveClearBonus(GS.wave) * (1 + up('wavebounty')));   // v136: Wave Bounty boosts only the wave-clear payout
+  const wc0 = waveClearBonus(GS.wave), wc = Math.round(wc0 * (1 + up('wavebounty'))) + resWavePay(wc0);   // v137: talent wave-clear Shards (Clear Bonus, Event Pay, Pocket Savings, Wave Purse...) on the base bonus   // v136: Wave Bounty boosts only the wave-clear payout
   if (wc > 0) earn(wc);
   rpBank();
   toast('Wave clear +' + fmtN(wc));
@@ -2623,7 +3479,7 @@ for (const id in V73_TIERS) CRAFT_TIERS[id] = V73_TIERS[id].map(([t, fn, why]) =
 const PRISM_PAL = ['#7df9ff', '#9ec9ff', '#b48cff', '#ff7ae0', '#ffd36e', '#8dffc1'];
 const PRISM = { cost: 25000, secs: 20, dmg: 2, rate: 1.2, mag: 1.5, reload: 0.7, blast: 1.2, refr: 0.45, refrGap: 0.12, refrSpread: 0.5, grabR: 30 };
 /* v98 (Chase): each Prism upgrade this run costs more: 25k, 50k, 100k, 150k, then +50k each time. Counted per run (GS.pzN), and selling a Prismatic weapon does not lower it */
-function prismCost(n) { n = n == null ? (GS && GS.pzN || 0) : n; return n <= 0 ? 25000 : n === 1 ? 50000 : 100000 + 50000 * (n - 2); }
+function prismCost(n) { n = n == null ? (GS && GS.pzN || 0) : n; return Math.round((n <= 0 ? 25000 : n === 1 ? 50000 : 100000 + 50000 * (n - 2)) * (1 - RC.pzs)); }   // v137 Prism Savings
 const prismIdx = (k) => (((Math.floor((GS ? GS.t : 0) * 2.5) + (k || 0)) % 6) + 6) % 6;
 const prismCol = (k) => PRISM_PAL[prismIdx(k)];
 function prismApply(d) {
@@ -2648,7 +3504,7 @@ function prismInsert(wid) {
   const w = GS.weapons.find((x) => x.id === wid);
   const c = prismCost(); if (!prismEligible(w) || GS.prism || !canPay(c)) return false;
   payUp(c, 'w_' + wid); GS.pzN = (GS.pzN || 0) + 1; w.inPrism = true; w.burstLeft = 0;
-  GS.prism = { wid, t0: GS.t, end: GS.t + PRISM.secs, ready: false, popT: 0 };
+  GS.prism = { wid, t0: GS.t, end: GS.t + prismSecs(), ready: false, popT: 0 };
   sfx('pzin'); return true;
 }
 function prismStation() { return GS_ST.find((s) => s.key === 'prism'); }
@@ -2676,7 +3532,7 @@ function drawPrismLive(ctx, t) {
     const X = sx(st.x), Y = sy(st.y), R = (Math.min(st.w, st.h) / 2 - 2) * s;
     ctx.save(); ctx.lineCap = 'round';
     if (!J.ready) {
-      const k = clamp((GS.t - J.t0) / PRISM.secs, 0, 1), ph = GS.t * 3;
+      const k = clamp((GS.t - J.t0) / prismSecs(), 0, 1), ph = GS.t * 3;
       ctx.globalAlpha = 0.25; ctx.strokeStyle = '#b48cff'; ctx.lineWidth = 3 * V.dpr; ctx.beginPath(); ctx.arc(X, Y, R + 7 * s, 0, TAU); ctx.stroke();
       for (let i = 0; i < 6; i++) { const a0 = -Math.PI / 2 + k * TAU * i / 6, a1 = -Math.PI / 2 + k * TAU * (i + 1) / 6; ctx.globalAlpha = 0.95; ctx.strokeStyle = PRISM_PAL[i]; ctx.beginPath(); ctx.arc(X, Y, R + 7 * s, a0, a1 + 0.002); ctx.stroke(); }
       // the beam: a light pulse runs in on the left, three split beams flicker out on the right
@@ -2760,7 +3616,7 @@ const CHEST_PATHS = [
     ['Perfect Rush', 'A quick clear without taking damage, with a streak of ' + LK.perfectAt + ' or more, adds the biggest bonus, and every Rush bonus pays ' + pc(LK.r5) + ' more'] ] },
 ];
 const chT = (id) => (GS.chest && GS.chest[id]) || 0;
-const chestCost = (id, t) => (CHEST_PATHS.find((p) => p.id === id).costs || CHEST_COSTS)[t];
+const chestCost = (id, t) => { const v = (CHEST_PATHS.find((p) => p.id === id).costs || CHEST_COSTS)[t]; return v === undefined ? v : Math.round(v * (1 - RC.chestSave)); };   // v137 Chest Savings
 function chestLock(id) { // BTD6 rule: at most two paths, and only one of them past Tier 2
   const t = chT(id); if (t >= 5) return 'MAX';
   const others = CHEST_PATHS.filter((p) => p.id !== id).map((p) => chT(p.id)), used = others.filter((x) => x > 0).length;
@@ -2776,7 +3632,7 @@ function buyChestTier(id) {
 const LOOT_U40 = waveClearBonus(40);
 function lootU() { const w = waveClearBonus(Math.max(1, GS.wave)); return w <= LOOT_U40 ? w : LOOT_U40 + (w - LOOT_U40) * 0.85; }   // past wave 40 the unit grows at 85% of the wave-clear bonus, which keeps chest payouts a steady share of late income
 const chestSt = () => GS_ST.find((s) => s.key === 'treasury');
-function chestEvery() { return CHEST.every; }
+function chestEvery() { return CHEST.every / (1 + RC.chestSpd); }   // v137 Faster Chest
 /* ---------- Investor ---------- */
 function invCap() { const I = Math.max(1, Math.min(5, chT('invest'))); return LK.caps[I - 1] * lootU(); }   // every Investor tier raises how much the chest can hold, so heavy spenders still gain from each tier
 function invShare() { const I = chT('invest'); return (I >= 2 ? LK.inv2 : LK.inv1) + (I >= 4 ? LK.inv4 + LK.stepAdd * Math.min(LK.stepMax, GS.invN || 0) : 0); }
@@ -2810,14 +3666,14 @@ function chestWaveEnd() {
 }
 /* ---------- the chest ---------- */
 function invPayout() { return (GS.ipot || 0) * (chT('invest') >= 5 ? 1 + LK.pay5 : 1); }
-function chestAmount() { return CHEST.base + invPayout() + (GS.rpot || 0); }
+function chestAmount() { return (CHEST.base + invPayout() + (GS.rpot || 0)) * (1 + RC.chestK); }   // v137 Path Boost / Golden Vault
 function openChest() {
   if (!chestReady()) return 0;
   const n = Math.round(chestAmount());
   earn(n); lstat('opens'); GS.cpaid = (GS.cpaid || 0) + n;
   if (GS.lootCarry >= 1) { const c = Math.round(GS.lootCarry); GS.lootCarry = 0; earn(c); toast('+' + fmtN(c) + ' Shards from old chest loot'); }
   GS.ipot = 0; GS.rpot = 0; GS.invK = {};
-  GS.chestAt = GS.t + CHEST.every;
+  GS.chestAt = GS.t + chestEvery();
   DROP_NOTE = ''; if (chT('drone')) guard('drop', () => orderDrone(chT('drone'), lootU()));
   refreshStats(); sfx('chest');
   return n;
@@ -2864,7 +3720,7 @@ function dispatchDrones() {   // called as a wave starts: every waiting order go
   for (const o of q) { if (KIND_N[o.kind] > KIND_N[kind]) kind = o.kind; if (o.D >= 3) vs += o.v; else v0 += o.v; }
   makeDrone(kind, vs > 0 ? vs : v0, vs > 0, vs > 0 ? v0 : 0);
 }
-function lootValue(o) { return (o.v || 0) + (o.sv || 0) * (o.sealed && chT('drone') >= 3 ? 1 + LK.seal : 1); }
+function lootValue(o) { return ((o.v || 0) + (o.sv || 0) * (o.sealed && chT('drone') >= 3 ? 1 + LK.seal : 1)) * (1 + RC.chestK); }
 /* v101 (Chase): the cargo drone no longer starts at the chest. It starts off screen on the right, level with the middle of the map and beyond the map's right edge,
    flies in from the right, hovers over the drop spot, lowers the crate on two cables, turns round and leaves to the right. One object, a few numbers per frame. */
 function drnHome(s) { return { x: Math.max(WG.x0 + WG.W * WG.C + 140, s.x + LK.dOver), y: s.y }; }
@@ -3220,6 +4076,7 @@ function sovDmgBase(k) { return BOSS.dmg * (1 + BOSS.dmgGrow * 3) * 1.5 * (1 + S
 
 function miniBossCount(w) { return w < 20 ? 1 : 2 + Math.floor((w - 20) / 20); }
 function startWave(w) {
+  resWaveStart(w);
   evOnWaveStart(w); chestWaveStart();
   GS.wave = w; GS.phase = 'wave'; WV.t0 = GS.t; if (w > 1) hideHint(); WV.queue = []; WV.killed = 0; WV.boss = null;
   const n = waveCount(w), ws = typeWeights(w);
@@ -3537,6 +4394,7 @@ function targetPoint() { return GS.deck ? [GS.deck.x, GS.deck.y] : [P.x, P.y]; }
 function hurt(e, amt, src) {
   if (e.dead || amt <= 0) return 0;
   if (LATE_KINDS[e.kind]) { amt = lateHurt(e, amt, src); if (amt <= 0) return 0; }
+  if (RES_ON) { amt *= resHurt(e, src); if (RES_PROC && HKW && !(src && src.dot)) resProc(e, amt); }   // v137 talents
   if (e.markT > 0) amt *= 1 + (e.markA || 0.25);
   if (e.freezeT > 0 && e.frzAmp) amt *= 1 + e.frzAmp;
   if (e.brkT > 0) amt *= 1.25;
@@ -3546,7 +4404,7 @@ function hurt(e, amt, src) {
     if (src.armourBonus) amt *= 1 + src.armourBonus;
     // v114: 'ignoreArmour' sources (Shell Breaker, Blue Flame hit + burn, Lance Beam) now ignore HALF of toughness, not all of it. Acid also halves toughness; the two multiply (x0.25)
     const ign = (src.ignoreArmour || (src.dot && src.burn && e.burnNoArmour)) ? 0.5 : 1;
-    amt /= 1 + e.armour * ign * (e.acidT > GS.t ? 0.5 : 1);   // Acid Lob pools halve toughness
+    amt /= 1 + e.armour * ign * (e.acidT > GS.t ? RT.acidK : 1) * (RES_ON ? resArm(e) : 1);   // Acid Lob pools halve toughness
   }
   if (window.__dm !== undefined) window.__dm += Math.min(amt, e.hp);   // test-only meter
   e.hp -= amt;
@@ -3561,6 +4419,7 @@ function killEnemy(e, src) {
   if (e.dead) return; e.dead = true; e.hp = 0; GS.kills++; WV.killed += 1;
   onWeaponKill(e, src);
   earn(e.sh * KILL_SH_MUL * GS.stats.golden);
+  resKill(e, src);   // v137 talents
   if (e.cores) { rpEarn(e.cores); toast('+' + e.cores + (e.cores > 1 ? ' Cores' : ' Core')); }
   if (HKW && HKW.prism) prismKillFx(e);
   FX.push({ en: 1,  type: 'ring', x: e.x, y: e.y, r: e.r, col: e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : e.kind === 'boss' ? BOSS.col : ETYPES[e.kind].col, t: 0, life: e.boss ? 0.8 : 0.32 });
@@ -3575,6 +4434,7 @@ function killEnemy(e, src) {
   }
 }
 function endWave() {
+  resWaveEnd();   // v137: read the event before it is cleared
   evOnWaveEnd();
   chestWaveEnd();   // v98 Rush
   payWaveEnd();   // wave-clear bonus + Interest, once per wave clear, at the moment the intermission starts
@@ -4533,7 +5393,7 @@ function findTarget(x, y, range, mode, needLos, exclude) {
   });
   return best;
 }
-function rollDmg(base, scale) { let d = base * scale, crit = false; if (Math.random() < GS.stats.crit) { d *= GS.stats.critMul; crit = true; } return [d, crit]; }
+function rollDmg(base, scale) { let d = base * scale, crit = false; if (Math.random() < GS.stats.crit) { d *= GS.stats.critMul; crit = true; if (RES_ON && HKW) resCrit(HKW); } return [d, crit]; }
 
 /* ---------- projectiles ---------- */
 function bolt(o) { // x,y,a,spd,dmg,range,r,col,pierce + extras
@@ -4733,7 +5593,7 @@ function updateWeapons(dt) {
   }
 }
 function shooterPos() { return { x: P.x, y: P.y }; } // on the Upper Deck you walk around, so shots and the camera follow you there too
-function fireWeapon(w, d, a, tgt, echo) { HKC = d.hk || null; HKW = w; try { fireWeapon0(w, d, a, tgt, echo); } finally { HKC = null; HKW = null; } }
+function fireWeapon(w, d, a, tgt, echo) { HKC = d.hk || null; HKW = w; const S0 = GS.stats, m0 = S0.dmgMul, sm = RES_ON ? resShotMul(w) : 1; if (sm !== 1) S0.dmgMul = m0 * sm; try { fireWeapon0(w, d, a, tgt, echo); } finally { HKC = null; HKW = null; S0.dmgMul = m0; } }   // v137: Last Round / Reload Surge are baked into the shot
 function fireWeapon0(w, d, a, tgt, echo) {
   const S = GS.stats, o = shooterPos(), range = d.range * S.rangeMul, spd = (d.spd || 500) * S.shotSpd * 0.95;   // player projectile travel speed -5%
   let scale = S.dmgMul; if (GS.overReady && !echo) { scale *= 5; GS.overReady = false; GS.stillT = 0; FX.push({ type: 'ring', x: o.x, y: o.y, r: 20, col: '#ffffff', t: 0, life: 0.3 }); }
@@ -4878,7 +5738,7 @@ function updateTimers(dt) { for (const g of GT) { g.t -= dt; if (g.t <= 0) { g.d
 function updateDrone(dt) {
   const D = GS.drone; if (!D) return; const d = droneDef(D), n = d.twin ? 2 : 1;
   if (!D.bots || D.bots.length !== n) D.bots = Array.from({ length: n }, (_, i) => ({ x: P.x + (i ? -24 : 24), y: P.y - 20, vx: 0, vy: 0, cd: i * 0.15, ang: -Math.PI / 2, bank: 0, pitch: 0, kick: 0, ph: Math.random() * TAU, spin: 0, vant: 0, vx0: 0, vy0: 0 }));
-  const range = d.range * GS.stats.rangeMul, leash = range * 1.8, sc = GS.stats.dmgMul * mountScale(), heavy = d.model === 'heavy', rate = d.rate * GS.stats.rateMul;   // v123 (Chase): the Drone gets your Damage, Range and Fire Rate upgrades (keeps its toughness scaling and the 0.9 PLAYER_ATK_SPD cut)
+  const range = d.range * GS.stats.rangeMul, leash = range * 1.8, sc = GS.stats.dmgMul * mountScale(), heavy = d.model === 'heavy', rate = d.rate * GS.stats.rateMul * RT.fRate;   // v123 (Chase): the Drone gets your Damage, Range and Fire Rate upgrades (keeps its toughness scaling and the 0.9 PLAYER_ATK_SPD cut)
   if (d.hk && d.hk.procs) procWeapon(D, d, 'timer', dt);
   /* spring-damper flight: stiffness/damping per chassis give each drone its own personality (light wings dart, heavy hauls, guard hugs you) */
   const K = d.guard ? 26 : heavy ? 9 : d.twin ? 20 : 14, C = d.guard ? 9 : heavy ? 5.2 : d.twin ? 7 : 6.2, VMAX = heavy ? 300 : d.twin ? 520 : 420;
@@ -4948,20 +5808,24 @@ function updateTrail(dt) {
 
 /* ---------- you get hit ---------- */
 function playerHit(dmg, src, raw, rmpSrc) {
-  if (GS.deck || GS.over || GS.vanishT > 0 || GS.csGrace > 0) return;
+  if (GS.deck || GS.over || GS.vanishT > 0 || GS.csGrace > 0 || GS._lsT > GS.t) return;
   if (!raw) dmg *= evDmgMul() * (1 - GS.stats.def);
+  if (RES_ON) dmg *= resTaken(src, raw, rmpSrc);   // v137 talents
+  if (RC.spike && !raw && !src && rmpSrc && rmpSrc.hp !== undefined && !rmpSrc.dead && GS.stats.thorns > 0) hurt(rmpSrc, dmg * GS.stats.thorns * RC.spike, {});   // v137 Spike Back
   if (!raw && GS.stats.thorns > 0 && src && !src.dead) { hurt(src, dmg * GS.stats.thorns, {}); FX.push({ type: 'ring', x: P.x, y: P.y, r: P.r + 6, col: '#ffffff', t: 0, life: 0.18 }); }
   if (!raw) dmg *= 1 + rampOf(rmpSrc || src);   // Chase 2026-12-15: enemy damage rises 1% for each 1% of the in-wave Ramp shown on the HUD (waveRamp for normal enemies, rampOf for bosses/Sovereigns); storm (raw) is not enemy damage
-  GS.shieldT = 5;
+  GS.shieldT = 5 - RC.fastRe;
   GS.dmgTaken = (GS.dmgTaken || 0) + dmg;   // test meter
-  if (GS.shield > 0) { const a = Math.min(GS.shield, dmg); GS.shield -= a; dmg -= a; }
+  if (GS.shield > 0) { const a = Math.min(GS.shield, dmg); GS.shield -= a; dmg -= a; if (RES_ON && GS.shield <= 1e-6) { GS.shield = 0; resShieldBreak(); } }
   if (GS.phase === 'wave') GS.wHit = (GS.wHit || 0) + dmg / Math.max(1, GS.stats.maxHp);   // v98 Rush Clean Run: health lost this wave (as a share of max health); a hit the shield fully blocks loses none
   GS.hp -= dmg; GS.hurtT = 0.25; sfx('hurt');
+  if (RC.fOd && !GS._odW && GS.hp > 0 && GS.hp < GS.stats.maxHp * 0.4) { GS._odW = true; GS._odT = GS.t + 4; }   // v137 Overdrive Core
   for (const w of GS.weapons) { if (w.inPrism) continue; const wd = weaponDef(w); if (wd.hk && wd.hk.procs) procWeapon(w, wd, 'hurt', P.x, P.y, w.aim || 0); }
   if (GS.drone) { const dd = droneDef(GS.drone); if (dd.hk && dd.hk.procs) procWeapon(GS.drone, dd, 'hurt', P.x, P.y, GS.drone.aim || 0); }
   if (hasPerk('vanish') && GS.hp > 0 && GS.hp < GS.stats.maxHp * 0.25 && GS.vanishCd <= 0) { GS.vanishT = 1; GS.vanishCd = 60; toast('Vanish'); }
   if (GS.hp <= 0) {
-    if (hasPerk('second') && !GS.secondUsed) { GS.secondUsed = true; GS.hp = GS.stats.maxHp / 2; toastBig('Second Wind', '#ffffff'); FX.push({ type: 'pulse', x: P.x, y: P.y, r: 160, col: '#ffffff', t: 0, life: 0.6 }); return; }
+    if (hasPerk('second') && !GS.secondUsed) { GS.secondUsed = true; GS.hp = GS.stats.maxHp * (0.5 + RC.scb); if (RC.ssh) GS.shield = GS.stats.shieldMax; toastBig('Second Wind', '#ffffff'); FX.push({ type: 'pulse', x: P.x, y: P.y, r: 160, col: '#ffffff', t: 0, life: 0.6 }); return; }
+    if (RC.last1 && !GS._lsUsed) { GS._lsUsed = true; GS.hp = 1; GS._lsT = GS.t + 1.5; toastBig('Last Stand', '#4ade80'); FX.push({ type: 'pulse', x: P.x, y: P.y, r: 140, col: '#4ade80', t: 0, life: 0.6 }); return; }   // v137 Last Stand
     GS.hp = 0; gameOver();
   }
 }
@@ -7658,8 +8522,8 @@ function craftItem(cid) {
   return false;
 }
 function buyPerk(id) { const p = LAB.find((x) => x.id === id); if (!p || hasPerk(id)) return false; const price = labPrice(); if (!canPay(price)) return false; payUp(price); GS.perks.push(id); return true; }
-function buyCraftTier(wid) { const w = GS.weapons.find((x) => x.id === wid); if (!w || !w.craft || !CRAFT_TIERS[w.craft]) return false; const t = w.tier || 0; if (t >= 5 || !canPay(TIER_COSTS[t])) return false; payUp(TIER_COSTS[t], 'w_' + wid); w.tier = t + 1; w.ammo = Math.min(magOf(weaponDef(w)), w.ammo); return true; }
-function buyDroneTier(kind) { const D = GS.drone; if (!D || !D.craft) return false; const t = D.tier || 0; if (t >= 5 || !canPay(TIER_COSTS[t])) return false; payUp(TIER_COSTS[t], 'drone'); D.tier = t + 1; return true; }   // v66: tiers only on crafted drone paths
+function buyCraftTier(wid) { const w = GS.weapons.find((x) => x.id === wid); if (!w || !w.craft || !CRAFT_TIERS[w.craft]) return false; const t = w.tier || 0; if (t >= 5 || !canPay(tierCost('w', t))) return false; payUp(tierCost('w', t), 'w_' + wid); w.tier = t + 1; w.ammo = Math.min(magOf(weaponDef(w)), w.ammo); return true; }
+function buyDroneTier(kind) { const D = GS.drone; if (!D || !D.craft) return false; const t = D.tier || 0; if (t >= 5 || !canPay(tierCost('d', t))) return false; payUp(tierCost('d', t), 'drone'); D.tier = t + 1; return true; }   // v66: tiers only on crafted drone paths
 function reUp() { if (!canPay(REUP)) return false; pay(REUP); for (const w of GS.weapons) { w.ammo = magOf(weaponDef(w)); w.rl = 0; } return true; }
 /* vending: intermissions only; always online right before a boss wave; lockout counted in waves and growing */
 function vendOnline() { return waveCdLeft(GS.vendReady) <= 0; }   // v126 (Chase): always online, including during waves, except for 2 waves after a visit you bought in
@@ -7912,7 +8776,7 @@ function wStats(d) {
 function craftGroupsHtml(groups) {
   let h = '';
   const tierRow = (id, icon, name, desc, t, tl, act, arg) => row({ id, icon, name, tag: 'Tier ' + t + ' / 5', desc: esc(desc), fx: t >= 5 ? 'All 5 tiers bought' : '<b class="nx">Next, Tier ' + (t + 1) + ':</b> ' + esc(tl[t][0]), cls: 'running',
-      btns: t >= 5 ? btn({ status: 'MAX', check: true }) : btn({ cost: TIER_COSTS[t], act, arg }) });
+      btns: t >= 5 ? btn({ status: 'MAX', check: true }) : btn({ cost: tierCostAct(act, t), act, arg }) });
   for (const g of groups) {
     h += head(g.name, g.done ? 'crafted' : 'pick one');
     if (g.done && CRAFT_TIERS[g.done]) {
@@ -7974,7 +8838,7 @@ function bodyHtml(st) {
   }
   if (k === 'prism') {   // v94: the Prism, a Pack-a-Punch for a full Tier 5 weapon
     const J = GS.prism;
-    let h = '<div class="banner' + (J && J.ready ? ' ok' : '') + '">' + (J ? (J.ready ? 'Done. Walk into the light beside the Prism to grab your weapon.' : esc(weaponDef(GS.weapons.find((x) => x.id === J.wid) || GS.weapons[0]).name) + ' is in the Prism · ' + Math.ceil(J.end - GS.t) + ' s left. It can\u2019t fire until you grab it.') : 'Put a full Tier 5 weapon in. It is out of action for ' + PRISM.secs + ' s, then pops out Prismatic.') + '</div>';
+    let h = '<div class="banner' + (J && J.ready ? ' ok' : '') + '">' + (J ? (J.ready ? 'Done. Walk into the light beside the Prism to grab your weapon.' : esc(weaponDef(GS.weapons.find((x) => x.id === J.wid) || GS.weapons[0]).name) + ' is in the Prism · ' + Math.ceil(J.end - GS.t) + ' s left. It can\u2019t fire until you grab it.') : 'Put a full Tier 5 weapon in. It is out of action for ' + prismSecs() + ' s, then pops out Prismatic.') + '</div>';
     h += '<div class="note top">Prismatic keeps everything the weapon does and adds: \u00d72 damage, +20% fire rate, +50% magazine, 30% faster reload, +20% blast size, and Refraction: every hit splits 2 prism shards off to the sides (45% damage, pierce 1). One weapon at a time.</div>';
     h += '<div class="note">Prism upgrades this run: ' + (GS.pzN || 0) + '. Next one costs <b>' + fmtN(prismCost()) + '</b> Shards, then ' + fmtN(prismCost((GS.pzN || 0) + 1)) + '. The price goes 25,000 · 50,000 · 100,000 · 150,000, then +50,000 each time.</div>';
     if (J && J.ready) h += row({ id: 'pzgrab', icon: 'prism', name: 'Grab it', desc: 'Or walk into the light', cls: 'running', btns: btn({ act: 'pzgrab', label: 'Grab' }) });
@@ -8098,7 +8962,7 @@ function hudUpdate() {
   }
   // ammo chips
   let ah = '';
-  for (const w of GS.weapons) { const d = weaponDef(w), mag = magOf(d); if (w.inPrism) { const J = GS.prism, f = J ? clamp((GS.t - J.t0) / PRISM.secs, 0, 1) : 1; ah += '<div class="am rl inpz">' + ico(WEAPONS[w.id].icon) + '<div class="ab"><i style="width:' + Math.round(f * 100) + '%"></i></div></div>'; continue; } const f = w.rl > 0 ? 1 - w.rl / reloadOf(d) : w.ammo / mag; ah += '<div class="am' + (w.rl > 0 ? ' rl' : '') + (w.prism ? ' pz' : '') + '">' + ico(WEAPONS[w.id].icon) + '<div class="ab"><i style="width:' + Math.round(f * 100) + '%"></i></div></div>'; }
+  for (const w of GS.weapons) { const d = weaponDef(w), mag = magOf(d); if (w.inPrism) { const J = GS.prism, f = J ? clamp((GS.t - J.t0) / prismSecs(), 0, 1) : 1; ah += '<div class="am rl inpz">' + ico(WEAPONS[w.id].icon) + '<div class="ab"><i style="width:' + Math.round(f * 100) + '%"></i></div></div>'; continue; } const f = w.rl > 0 ? 1 - w.rl / reloadOf(d) : w.ammo / mag; ah += '<div class="am' + (w.rl > 0 ? ' rl' : '') + (w.prism ? ' pz' : '') + '">' + ico(WEAPONS[w.id].icon) + '<div class="ab"><i style="width:' + Math.round(f * 100) + '%"></i></div></div>'; }
   if (ah !== _t.ah) { _t.ah = ah; H.ammo.innerHTML = ah; }
   // menu: live affordability and occasional re-render
   if (UI.st) { liveAfford(); if (performance.now() - UI.lastDown > 350) { const s = sigOf(UI.st); if (s !== UI.sig) renderPop(); } }
@@ -8124,19 +8988,20 @@ setEl.addEventListener('change', (e) => { if (e.target.id === 'musVol' || e.targ
 /* ----- start and game-over screens ----- */
 const menuEl = $('#menu');
 function showMenu(kind) {
-  UI.menuOn = true; menuEl.classList.add('on'); setEl.classList.remove('on');
+  UI.menuKind = kind; UI.menuOn = true; menuEl.classList.add('on'); setEl.classList.remove('on');
   const stat = (a, b) => '<div class="ms"><b>' + a + '</b><span>' + b + '</span></div>';
   const gear = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M18.79 10.31 L21.31 10.68 L21.31 13.32 L18.79 13.69 L18.00 15.61 L19.52 17.64 L17.64 19.52 L15.61 18.00 L13.69 18.79 L13.32 21.31 L10.68 21.31 L10.31 18.79 L8.39 18.00 L6.36 19.52 L4.48 17.64 L6.00 15.61 L5.21 13.69 L2.69 13.32 L2.69 10.68 L5.21 10.31 L6.00 8.39 L4.48 6.36 L6.36 4.48 L8.39 6.00 L10.31 5.21 L10.68 2.69 L13.32 2.69 L13.69 5.21 L15.61 6.00 L17.64 4.48 L19.52 6.36 L18.00 8.39Z"/><circle cx="12" cy="12" r="3"/></svg>';   // v75: same clean gear as the in-game button
   let body;
   if (kind === 'over') {
     body = '<div class="mn-left"><div class="mt sm">Run over</div><div class="msub">You reached wave ' + GS.wave + '</div></div>' +
       '<div class="mn-right"><div class="mstats wide">' + stat(GS.wave, 'wave') + stat(fmtN(GS.kills), 'kills') + stat(fmtN(GS.shardsEarned), 'Shards') + stat('+' + fmtN(GS.coresRun), 'Cores') + '</div>' +
-      '<button class="go" data-m="play">Play again</button><button class="go alt set" data-m="settings">' + gear + '<span>Settings</span></button><div class="mfoot">Every run starts fresh. Cores are kept: ' + fmtN(SAVE.rp || 0) + ' saved for the talent tree.</div></div>';
+      '<button class="go" data-m="play">Play again</button>' + '<button class="go alt tt" data-m="tree">' + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2.5 L20 12 L12 21.5 L4 12 Z"/><path d="M12 7.5 L15.6 12 L12 16.5 L8.4 12 Z" fill="currentColor" fill-opacity=".35"/></svg>' + '<span>Talent Tree</span><span class="ttb">' + fmtN(SAVE.rp || 0) + '</span></button>' + '<button class="go alt set" data-m="settings">' + gear + '<span>Settings</span></button><div class="mfoot">Every run starts fresh. Cores are kept: ' + fmtN(SAVE.rp || 0) + ' saved for the talent tree.</div></div>';
   } else {
     const rs = rsRead();
     body = '<div class="mn-left"><div class="orb"></div><div class="mt">GLOW</div><div class="msub">Hold the station. Waves get heavier, then tougher.</div><div class="mstats">' + stat(SAVE.best, 'best wave') + stat(SAVE.runs, 'runs') + stat(fmtN(SAVE.rp || 0), 'cores') + '</div></div>' +
       '<div class="mn-right">' +
       (rs ? '<button class="go" data-m="continue">Continue<span class="gw">Wave ' + Math.max(1, rs.gs.wave) + '</span></button><button class="go alt" data-m="new">New Run</button>' : '<button class="go" data-m="play">Play</button>') +
+      '<button class="go alt tt" data-m="tree">' + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2.5 L20 12 L12 21.5 L4 12 Z"/><path d="M12 7.5 L15.6 12 L12 16.5 L8.4 12 Z" fill="currentColor" fill-opacity=".35"/></svg>' + '<span>Talent Tree</span><span class="ttb">' + fmtN(SAVE.rp || 0) + '</span></button>' + 
       '<button class="go alt set" data-m="settings">' + gear + '<span>Settings</span></button>' +
       '</div>';
   }
@@ -8174,6 +9039,7 @@ function menuBgStart() {
 }
 menuEl.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const m = b.dataset.m; audioInit();
   if (m === 'settings') { const on = !setEl.classList.contains('on'); setEl.classList.toggle('on', on); if (on) renderSettings(); sfx('open'); return; }
+  if (m === 'tree') { sfx('open'); openTree(); return; }   // v137 Talent Tree
   if (m === 'continue') { continueRun(); return; }
   if (m === 'play' || m === 'new') { if (rsRead()) { rsConfirm(b); return; } rsClear(); startRun(); return; }
   if (m === 'yes') { rsClear(); startRun(); return; }
@@ -8858,12 +9724,13 @@ function tick(dt) {
   if (GS.phase !== 'wave') { GS.phaseT -= dt; if (GS.phaseT <= 0) { if (UI.st && UI.st.key === 'vending') { /* vending closes with the break */ closeStation('away'); } if (GS.phase === 'resume') resumeWave(); else startWave(GS.wave + 1); } }
   const nb = GS.buffs.length; GS.buffs = GS.buffs.filter((b) => b.end > GS.t); if (GS.buffs.length !== nb) refreshStats();
   const S = GS.stats;
-  GS.hp = Math.min(S.maxHp, GS.hp + S.regen * dt);
+  if (RES_ON) resRegen(S, dt); else GS.hp = Math.min(S.maxHp, GS.hp + S.regen * dt);
+  resTick(dt);   // v137 talents: live multipliers, bleeds
   GS.shieldT -= dt; if (GS.shieldT <= 0 && GS.shield < S.shieldMax) GS.shield = Math.min(S.shieldMax, GS.shield + S.shieldMax * dt / 2);
   GS.vanishT -= dt; GS.vanishCd -= dt; GS.csGrace = (GS.csGrace || 0) - dt; GS.hurtT = (GS.hurtT || 0) - dt;
   updateDeck(); guard('prism', updatePrism, dt);
   // movement
-  { const [ix, iy] = inputVec(); if ((ix || iy) && !GS.moved) { GS.moved = true; hideHint(); } movePlayer(ix * S.speed * dt, iy * S.speed * dt); }
+  { const [ix, iy] = inputVec(); if ((ix || iy) && !GS.moved) { GS.moved = true; hideHint(); } const spk = GS._srT > GS.t ? 1 + RC.srush : 1; movePlayer(ix * S.speed * spk * dt, iy * S.speed * spk * dt); }
   deckBarrier();
   guard('enemies', updateEnemies, dt); guard('portals', updatePortals, dt); guard('weapons', updateWeapons, dt); guard('mounts', updateMounts, dt); guard('drone', updateDrone, dt); guard('towers', twUpdate, dt); guard('events', evUpdate, dt); guard('bullets', updateBullets, dt); guard('ext', updateExt, dt); guard('lobs', updateLobs, dt); guard('zones', updateZones, dt); guard('loot', updateLoot, dt); guard('timers', updateTimers, dt); guard('trail', updateTrail, dt); guard('save', rsTick, dt);
   for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); if (FX.length > 420) FX = FX.slice(FX.length - 420);
@@ -8927,7 +9794,7 @@ function init() {
   showMenu('start');
   requestAnimationFrame(loop);
 }
-window.Game = { get AC_() { return AC; }, get LIMITER_() { return LIMITER; }, EVT, evGeom, evBlackout, speedDR, spinMulOf, buyTower, sellTower, buyTowerTier, twActivate, twDef, twCost, twWhy, twOffer, twState, get TW_BTN() { return TW_BTN; }, TWR, get TWBUS() { return TWBUS; },
+window.Game = { RC, RT, TT, TT_N, TT_BY, TT_TOTAL, TT_RANKS, refreshResCache, ttBuy, ttRespec, openTree, ttClose, ttSelect, ttOpen, ttRank, ttSpent, maxWeapons, BLEEDS, resStatus, ttDraw, get HKW_() { return HKW; }, get AC_() { return AC; }, get LIMITER_() { return LIMITER; }, EVT, evGeom, evBlackout, speedDR, spinMulOf, buyTower, sellTower, buyTowerTier, twActivate, twDef, twCost, twWhy, twOffer, twState, get TW_BTN() { return TW_BTN; }, TWR, get TWBUS() { return TWBUS; },
   get music() { return MUS; }, musicLevel, sfxLevel, get sfxBus() { return SFXB; },
   get GS() { return GS; }, P, M, V, SAVE, WG, get EN() { return EN; }, get BUL() { return BUL; }, get TOWERS() { return TOWERS; }, get ST() { return GS_ST; }, joy, keysDown,
   startRun, startWave, mkEnemy, prismInsert, prismGrab, buyChestTier, openChest, chestReady, chestAmount, chestEvery, CHEST_PATHS, get LOOT() { return GS.loot; }, lootU, LK, chT, chestLock, upCost, waveClearBonus, evGeom, chestCost, invCap, invShare, invPayout, rushK, prismCost, get DRN() { return GS.drn; }, dropSpot, enemiesInWave, lootValue, launchDrone, dropNote, PRISM, rpTotal, rpBank, haloVolley, HALO, get FX() { return FX; }, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
