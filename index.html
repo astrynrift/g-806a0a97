@@ -3325,10 +3325,12 @@ const isSovWave = (w) => w % 20 === 0;
 function fmtVal(d, v) {
   if (d.u === 'pct') return (v * 100 >= 10 ? (v * 100).toFixed(1).replace(/\.0$/, '') : (v * 100).toFixed(1)) + '%';
   if (d.u === 'int') return Math.round(v).toLocaleString('en-US') + (d.suf || '');
-  if (d.u === 'sec') return v.toFixed(2).replace(/0$/, '') + ' s';
+  if (d.u === 'sec') return fmtNum(v, 2) + ' s';   // v149: 1.00 used to show as "1.0 s"
   return (Math.round(v * 100) / 100).toString() + (d.suf || '');
 }
 const fmtN = (n) => Math.floor(n + 1e-9).toLocaleString('en-US');
+/* v149 (Chase 2026-12-17): clean display numbers. fmtNum rounds to d decimals and drops trailing zeros (116.50485 -> "116.5", 3.0 -> "3"); display only, game math untouched. */
+const fmtNum = (v, d = 1) => { const n = +v; if (!isFinite(n)) return '0'; const r = +(Math.round(n * Math.pow(10, d) + (n >= 0 ? 1e-9 : -1e-9)) / Math.pow(10, d)).toFixed(d); return String(r === 0 ? 0 : r); };
 const fmtTime = (s) => { s = Math.max(0, Math.ceil(s)); return s >= 60 ? Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's' : s + 's'; };
 const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -4006,7 +4008,7 @@ function chestWaveEnd() {
   if (R >= 5 && quick && clean && GS.rStreak >= LK.perfectAt) { b += LK.perfect * k; lstat('perfect'); }
   if (R >= 5) b *= 1 + LK.r5;
   if (quick) lstat('quick'); if (clean) lstat('clean');
-  if (b > 0) { GS.rpot = (GS.rpot || 0) + b; GS.rLast = b; toast('Rush +' + fmtN(Math.round(b)) + ' into the chest' + (quick ? ' \u00b7 cleared in ' + Math.max(0, o).toFixed(1) + ' s' : '') + (R >= 3 && clean ? ' \u00b7 no damage' : '') + (R >= 4 && GS.rStreak ? ' \u00b7 streak ' + GS.rStreak : '')); }
+  if (b > 0) { GS.rpot = (GS.rpot || 0) + b; GS.rLast = b; toast('Rush +' + fmtN(Math.round(b)) + ' into the chest' + (quick ? ' \u00b7 cleared in ' + fmtNum(Math.max(0, o), 1) + ' s' : '') + (R >= 3 && clean ? ' \u00b7 no damage' : '') + (R >= 4 && GS.rStreak ? ' \u00b7 streak ' + GS.rStreak : '')); }
 }
 /* ---------- the chest ---------- */
 function invPayout() { return (GS.ipot || 0) * (chT('invest') >= 5 ? 1 + LK.pay5 : 1); }
@@ -9121,7 +9123,7 @@ function upRow(id) {
 }
 function wStats(d) {
   const parts = [];
-  if (d.type === 'fan') parts.push(d.n + ' × ' + fnum(d.dmg) + ' dmg'); else if (d.type === 'ring') parts.push(d.n + ' × ' + fnum(d.dmg) + ' dmg'); else if (d.type === 'flame') parts.push(fnum(d.dmg) + ' dmg × ' + d.rate + '/s + burn'); else parts.push(fnum(d.dmg) + ' dmg');
+  if (d.type === 'fan') parts.push(d.n + ' × ' + fnum(d.dmg) + ' dmg'); else if (d.type === 'ring') parts.push(d.n + ' × ' + fnum(d.dmg) + ' dmg'); else if (d.type === 'flame') parts.push(fnum(d.dmg) + ' dmg × ' + fmtNum(d.rate, 2) + '/s + burn'); else parts.push(fnum(d.dmg) + ' dmg');
   if (d.type !== 'flame') parts.push(fnum(d.rate) + '/s');
   parts.push(d.mag + ' rounds', rangeName(d.range));
   return parts.join(' · ');
@@ -9227,12 +9229,12 @@ function bodyHtml(st) {
   if (k === 'treasury') {
     const ready = chestReady();
     const I = chT('invest'), R = chT('rush'), crate = GS.loot.find((o) => o.k === 'drop'), parts = [];
-    if (I) parts.push('Invested ' + fmtN(Math.round(GS.ipot || 0)) + ' / ' + fmtN(Math.round(invCap())) + (I >= 5 ? ' (pays \u00d7' + (1 + LK.pay5) + ')' : '') + (I >= 4 && GS.invN ? ' \u00b7 spend streak ' + GS.invN : ''));
+    if (I) parts.push('Invested ' + fmtN(Math.round(GS.ipot || 0)) + ' / ' + fmtN(Math.round(invCap())) + (I >= 5 ? ' (pays \u00d7' + fmtNum(1 + LK.pay5, 2) + ')' : '') + (I >= 4 && GS.invN ? ' \u00b7 spend streak ' + GS.invN : ''));
     if (R) parts.push('Rush ' + fmtN(Math.round(GS.rpot || 0)) + (R >= 4 && GS.rStreak ? ' \u00b7 streak ' + GS.rStreak : ''));
     if (crate) parts.push('a crate worth ' + fmtN(Math.round(lootValue(crate))) + ' waits in the middle');
     if (GS.drnQ && GS.drnQ.length) parts.push('the cargo drone comes at the start of the next wave');
     if (crate && crate.sealed && crate.sw > 0) parts.push('seal ' + Math.ceil(crate.sw) + ' s left');
-    let h = row({ id: 'chest', icon: 'n_chest', name: 'Treasure Chest', desc: (ready ? 'Ready: ' + fmtN(Math.round(chestAmount())) + ' Shards inside' : 'Refills in ' + fmtTime(GS.chestAt - GS.t) + ' \u00b7 ' + fmtN(Math.round(chestAmount())) + ' saved so far') + ' \u00b7 every ' + chestEvery() + ' s' + (parts.length ? ' \u00b7 ' + parts.join(' \u00b7 ') : '') + (GS.lootCarry >= 1 ? ' \u00b7 +' + fmtN(GS.lootCarry) + ' from old loot' : ''), cls: ready ? 'running' : '', btns: btn({ act: 'chest', label: ready ? 'Open' : 'Wait', ok: ready }) });
+    let h = row({ id: 'chest', icon: 'n_chest', name: 'Treasure Chest', desc: (ready ? 'Ready: ' + fmtN(Math.round(chestAmount())) + ' Shards inside' : 'Refills in ' + fmtTime(GS.chestAt - GS.t) + ' \u00b7 ' + fmtN(Math.round(chestAmount())) + ' saved so far') + ' \u00b7 every ' + Math.round(chestEvery()) + ' s' + (parts.length ? ' \u00b7 ' + parts.join(' \u00b7 ') : '') + (GS.lootCarry >= 1 ? ' \u00b7 +' + fmtN(GS.lootCarry) + ' from old loot' : ''), cls: ready ? 'running' : '', btns: btn({ act: 'chest', label: ready ? 'Open' : 'Wait', ok: ready }) });
     h += head('Chest paths', 'up to 2 paths \u00b7 only one past Tier 2');
     for (const p of CHEST_PATHS) {
       const t = chT(p.id), lock = chestLock(p.id), now = t ? p.tiers[t - 1] : null;
