@@ -4427,7 +4427,7 @@ function miniBossCount(w) { return w < 20 ? 1 : 2 + Math.floor((w - 20) / 20); }
 function startWave(w) {
   resWaveStart(w);
   evOnWaveStart(w); chestWaveStart();
-  GS.wave = w; GS.phase = 'wave'; WV.t0 = GS.t; if (w > 1) hideHint(); WV.queue = []; WV.killed = 0; WV.boss = null;
+  GS.wave = w; GS.phase = 'wave'; WV.t0 = GS.t; if (w > 1) hideHint(); if (w === 1 && IGN.w1) { IGN.w1 = false; IGN.w1on = true; IGN.w1t = 0; } WV.queue = [];   /* v151: 'WAVE 1' shows when the countdown hits 0 */ WV.killed = 0; WV.boss = null;
   const n = waveCount(w), ws = typeWeights(w);
   let slots = 0; const list = [];
   while (slots < n) { const k = pickType(ws); list.push({ kind: k }); slots += k === 'swarm' ? 5 : (ETYPES[k].slot || 1); }
@@ -7525,7 +7525,7 @@ function renderGame(t) {
   drawPlayerGame(ctx, t);
   drawGroupArrow(ctx, GARR.lastT == null ? 0 : Math.min(0.1, Math.max(0, t - GARR.lastT))); GARR.lastT = t;
   drawEventsTop(ctx, t); drawLootTop(ctx, t);
-  if (CS.on) drawCutscene(ctx); else if (IGN.tail) ignTailDraw();
+  if (CS.on) drawCutscene(ctx); else if (IGN.tail) ignTailDraw(); else if (IGN.w1on) ignW1Draw();
 }
 /* v127 Fuse Mine heat trail: a tapered gradient wedge plus a thin core line, pre-drawn once per heat step (16 steps) and size, then ONE drawImage per mine (no shadowBlur, no per-frame gradients) */
 const FUSE_TR = new Map();
@@ -8185,7 +8185,7 @@ function csIntro() {
   if (CS.on) csFinish();
   const T = CS_T.intro, e = { kind: 'intro', x: P.x, y: P.y, r: 15, csHide: true };
   CS.on = true; CS.k = 'intro'; CS.T = T; CS.t = 0; CS.e = e; CS.base = V.s; CS.sx0 = P.x; CS.sy0 = P.y; CS.hit = false; CS.skipped = false; CS.shakeT = 0; CS.n++;
-  CS.col = '#8ea6e8'; CS.rgb = '142,166,232'; CS.title = 'GLOW'; CS.sub = 'IGNITE'; IGN.tail = false;
+  CS.col = '#8ea6e8'; CS.rgb = '142,166,232'; CS.title = 'GLOW'; CS.sub = 'IGNITE'; IGN.tail = false; IGN.w1 = false; IGN.w1on = false;
   clearCache(cacheZ); const app = document.getElementById('app'); if (app) app.classList.add('cs', 'ign');
   keysDown && keysDown.clear && keysDown.clear(); if (typeof joy === 'object' && joy) { joy.x = 0; joy.y = 0; joy.id = null; }
   try { if (MUS && MUS.introArm && AC && SAVE.sound && AC.state === 'running') MUS.introArm(); } catch (err) { }   // v104: Neon Pulse waits for the Slow Ember handoff
@@ -8626,7 +8626,7 @@ function arOuterProps(c, px) {
    then at 5.6 s the run goes live (wave 1 starts), the HUD fades in and the WAVE 1 banner shows, 7.2 s in all. The drawing is the mockup's own code
    on its own overlay canvas (destination-out darkness, 'lighter' rings, shadowBlur player glow). The map under it is the normal map cache scaled up. ---------- */
 /* D (the mockup's device-pixel unit) is V.H / 585 = 2 on a 2532x1170 phone, exactly as the clip was rendered, whatever the device pixel ratio */
-const IGN = { tc: 5.6, total: 7.2, ign: 3.5, ov: null, o: null, tail: false, tt: 0, snd: null, pk: 1, busy: false, src: null, srcG: null, pending: null };
+const IGN = { tc: 5.6, total: 7.2, ign: 3.5, ov: null, o: null, tail: false, tt: 0, w1: false, w1on: false, w1t: 0, snd: null, pk: 1, busy: false, src: null, srcG: null, pending: null };
 const IG_FONT = '"Inter","Avenir Next","SF Pro Display","Helvetica Neue",Arial,sans-serif';
 const igSS = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 const igCl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -8715,11 +8715,13 @@ function igniteDraw() {
   igTitle(t, 4.5, 5.1, 6.0, 6.6, 'GLOW', 'IGNITE', null, 0.25);
 }
 /* ---------- the hand-over (CINE.step for t >= 5.6): the run is live (wave 1 starts), HUD fades in, title fades out, WAVE 1 banner ---------- */
-function ignHandover() { IGN.tail = true; IGN.tt = Math.max(IGN.tc, CS.t); GS.phase = 'prep'; GS.phaseT = FIRST_PREP; ignOv(); igClear(); }   // v150 (Chase): the Wave 1 countdown starts only once the intro is done or skipped (it was zeroed here, so Wave 1 began the instant the intro ended)
+function ignHandover() { IGN.w1 = true; IGN.tail = true; IGN.tt = Math.max(IGN.tc, CS.t); GS.phase = 'prep'; GS.phaseT = FIRST_PREP; ignOv(); igClear(); }   // v150 (Chase): the Wave 1 countdown starts only once the intro is done or skipped (it was zeroed here, so Wave 1 began the instant the intro ended)
 function ignTailDraw() {
-  const t = IGN.tt; ignOv(); igClear(); igWaveBanner(t, IGN.tc + 0.35); igTitle(t, 4.5, 5.1, 6.0, 6.6, 'GLOW', 'IGNITE', null, 0.25);
+  const t = IGN.tt; ignOv(); igClear(); igTitle(t, 4.5, 5.1, 6.0, 6.6, 'GLOW', 'IGNITE', null, 0.25);   // v151: the WAVE 1 banner now shows when Wave 1 starts (countdown hits 0)
 }
-function ignAbort() { IGN.tail = false; ignOvOff(); ignHud(null); const app = document.getElementById('app'); if (app) app.classList.remove('ign'); }
+function ignAbort() { IGN.tail = false; IGN.w1on = false; ignOvOff(); ignHud(null); const app = document.getElementById('app'); if (app) app.classList.remove('ign'); }
+/* v151: the same 'WAVE 1' call-out, drawn on the overlay from the moment Wave 1 begins (countdown 0), same 1.8 s fade in / hold / fade out */
+function ignW1Draw() { ignOv(); igClear(); igWaveBanner(IGN.w1t, 0); }
 function ignTailTick(dt) {
   if (UI.menuOn || GS.over) { ignStop(0.1); ignAbort(); return; }
   IGN.tt += dt; const t = IGN.tt;
@@ -10065,12 +10067,13 @@ function startRun() {
   csCancel(); newRun(); runResetFx(); LPOP = []; EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; PORTALS = []; PORTAL_RECENT = []; WV.queue = []; WV.full = null; WV.boss = null; WV.total = 0; WV.killed = 0;
   P.x = M.spawn.x; P.y = M.spawn.y; const q = resolveCollisions(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; camX = P.x; camY = P.y;
   for (const st of GS_ST) { st.blocked = boxDist(st, P.x, P.y) <= 6; }
-  const firstRun = !SAVE.runs; SAVE.runs++; persist(); UI.menuOn = false; menuEl.classList.remove('on'); clearTimeout(hintTO); if (firstRun) { $('#hint').classList.remove('gone'); hintTO = setTimeout(hideHint, 12000); } else $('#hint').classList.add('gone');
+  const firstRun = !SAVE.runs; SAVE.runs++; persist(); UI.menuOn = false; menuEl.classList.remove('on'); clearTimeout(hintTO); if (firstRun) { $('#hint').classList.remove('gone'); HINTP = true; clearTimeout(hintTO); } else $('#hint').classList.add('gone');   // v151: the 12 s hint timer starts once the intro is done or skipped and the hint is visible
   WG.tx = -1; refreshStats(); GS.hp = GS.stats.maxHp;
   rsCapture();   // snapshot for the prep before wave 1
   csIntro();     // v47: run-start drop-in cutscene (New Run only)
 }
-let hintTO = 0; function hideHint() { clearTimeout(hintTO); $('#hint').classList.add('gone'); }
+let hintTO = 0, HINTP = false; function hideHint() { HINTP = false; clearTimeout(hintTO); $('#hint').classList.add('gone'); }
+function hintArm() { if (!HINTP || CS.on || IGN.tail || UI.menuOn || GS.over) return; HINTP = false; clearTimeout(hintTO); hintTO = setTimeout(hideHint, 12000); }   // v151: hold the first-run hint's 12 s until the intro and its hand-over are over
 function resumeWave() {
   const q = GS.resumeQueue; GS.resumeQueue = null;
   startWave(GS.wave);
@@ -10097,7 +10100,10 @@ function tick(dt) {
   for (const s of SHARDS_FX) s.t += dt; SHARDS_FX = SHARDS_FX.filter((s) => s.t < s.life);
 }
 function frame(dt) {
-  if (IGN.tail) ignTailTick(dt);   // v99: the Ignition hand-over (HUD fade, WAVE 1 banner) plays over the live run
+  if (IGN.tail) ignTailTick(dt);
+  hintArm();
+  if (IGN.w1on) { if (UI.menuOn || GS.over) { IGN.w1on = false; ignOvOff(); } else { IGN.w1t += dt; if (IGN.w1t >= 1.85) { IGN.w1on = false; ignOvOff(); } } }   // v151
+  // v99: the Ignition hand-over (HUD fade, WAVE 1 banner) plays over the live run
   if (CS.on && (UI.menuOn || GS.over)) csCancel();
   if (CS.on && csUpdate(dt)) return;
   if (!UI.menuOn && !GS.over) {
