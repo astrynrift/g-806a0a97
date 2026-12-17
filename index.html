@@ -298,28 +298,15 @@ body:has(#menu.on) #settings:not(.on){transform:translate(-50%,-48%)}
 .tt-title{display:flex;flex-direction:column;line-height:1.1;min-width:0;flex:1}
 .tt-title b{font-size:17px;letter-spacing:.2em;font-weight:900;color:#eef3ff;white-space:nowrap}
 .tt-title span{font-size:12px;color:#9aa6c8;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tt-zoom{display:flex;gap:6px}
-.tt-zoom button{min-width:44px;height:44px;border-radius:22px;background:rgba(142,166,232,.1);border:1px solid rgba(160,190,255,.26);font-size:22px;font-weight:700;line-height:1}
-.tt-zoom .tt-ctr{font-size:14px;padding:0 14px;font-weight:800}
 .tt-cores{display:flex;align-items:center;gap:7px;height:44px;padding:0 14px;border-radius:22px;background:rgba(255,210,122,.1);border:1px solid rgba(255,210,122,.42);color:#ffe3a8;white-space:nowrap}
 .tt-cores svg{width:18px;height:18px;color:#ffd27a}
 .tt-cores b{font-size:18px;font-weight:900;font-variant-numeric:tabular-nums;color:#fff3d6}
 .tt-cores span{font-size:12px;font-weight:700;color:#d9c28f}
 .tt-respec{height:44px;padding:0 16px;border-radius:22px;background:rgba(255,77,109,.12);border:1px solid rgba(255,120,140,.45);font-weight:800;color:#ffd0d8}
 .tt-respec.off{opacity:.38;pointer-events:none}
-.tt-pills{display:flex;gap:8px;overflow-x:auto;padding:7px max(12px,env(safe-area-inset-right)) 7px max(12px,env(safe-area-inset-left));scrollbar-width:none;background:rgba(9,12,24,.96);border-bottom:1px solid rgba(160,185,255,.08)}
-.tt-pills::-webkit-scrollbar{display:none}
-.tt-pill{flex:none;display:flex;align-items:center;gap:8px;height:36px;padding:0 15px;border-radius:18px;background:color-mix(in srgb,var(--c) 10%,transparent);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);font-weight:800;font-size:14px;color:#eef3ff}
-.tt-pill i{width:10px;height:10px;border-radius:50%;background:var(--c)}
-.tt-pill.on{background:color-mix(in srgb,var(--c) 26%,transparent);border-color:var(--c)}
-.tt-pill.six{font-weight:900;letter-spacing:.04em}
 .tt-stage{position:relative;flex:1;min-height:0;overflow:hidden}
 #ttCv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 #ttCv:active{cursor:grabbing}
-.tt-fzoom{display:none;position:absolute;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));flex-direction:column;gap:8px}
-.tt-fzoom button{width:46px;height:46px;border-radius:23px;background:rgba(14,18,34,.86);border:1px solid rgba(160,190,255,.3);font-size:22px;font-weight:700}
-#tt.narrow .tt-fzoom{display:flex}
-#tt.narrow .tt-zoom{display:none}
 .tt-sheet{--c:#8b5cf6;position:absolute;right:max(10px,env(safe-area-inset-right));top:10px;bottom:10px;width:330px;display:none;flex-direction:column;border-radius:20px;background:linear-gradient(180deg,rgba(18,23,40,.96),rgba(10,13,26,.96));border:1.5px solid color-mix(in srgb,var(--c) 60%,transparent);box-shadow:0 18px 50px rgba(0,0,0,.5);overflow:hidden}
 .tt-sheet.on{display:flex;animation:ttIn .2s ease-out}
 @keyframes ttIn{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
@@ -357,7 +344,7 @@ body:has(#menu.on) #settings:not(.on){transform:translate(-50%,-48%)}
 .tt-btn.alt{background:rgba(255,255,255,.08);color:#e8edff;border:1px solid rgba(255,255,255,.2)}
 @media (max-width:620px){.tt-title b{font-size:15px;letter-spacing:.14em}.tt-respec{padding:0 12px}.tt-cores span{display:none}}
 @media (max-width:430px){.tt-top{flex-wrap:wrap;row-gap:6px}.tt-title{order:3;flex-basis:100%}.tt-back span{display:none}.tt-back{padding:0 12px}}
-@media (max-height:430px){.tt-top{min-height:48px;padding-top:max(4px,env(safe-area-inset-top));padding-bottom:4px}.tt-pills{padding-top:5px;padding-bottom:5px}.tt-pill{height:34px}.tt-sh{padding-top:10px}.tt-ic{width:48px;height:48px}.tt-sh h2{font-size:19px}.tt-body p{font-size:14px;margin:4px 0}.tt-buy{height:48px}.tt-foot{padding:6px 12px 10px}}
+@media (max-height:430px){.tt-top{min-height:48px;padding-top:max(4px,env(safe-area-inset-top));padding-bottom:4px}.tt-sh{padding-top:10px}.tt-ic{width:48px;height:48px}.tt-sh h2{font-size:19px}.tt-body p{font-size:14px;margin:4px 0}.tt-buy{height:48px}.tt-foot{padding:6px 12px 10px}}
 </style>
 </head>
 <body>
@@ -2246,24 +2233,24 @@ const TT_N = [], TT_BY = {}, TT_RAD = [280, 520, 760, 1020, 1280, 1530, 1800];
     const th = (-90 + 60 * b) * D2R;
     rows.forEach((row, t) => row.forEach((q, i) => {
       let rad = R[t], off = (i - (row.length - 1) / 2) * SPR[t] / rad;
-      if (q[0] === 'six7') { rad = TT_RAD[6]; off = 0; }
-      else if (t === 5) { rad = R[5]; off = (i - (row.length - 1) / 2) * SPR[5] / rad; if (b === 0) off = -0.2; }
+      if (t === 5) { rad = R[5]; off = (i - (row.length - 1) / 2) * SPR[5] / rad; }   // v138: 6,7 sits on the capstone ring like every other capstone
       const c = []; for (let k = 0; k < q[2]; k++) c.push(q[0] === 'six7' ? TT_SIX7 : t === 5 ? TT_CAP : Math.round(TT_BASE[t] * (1 + 0.6 * k) / 5) * 5);
       add({ id: q[0], n: q[1], r: q[2], ic: q[3], fx: q[4], d: q[5], u: q[6] || 'p', b, t, i, a: th + off, rad, x: Math.cos(th + off) * rad, y: Math.sin(th + off) * rad, req: [], c,
-        kind: q[0] === 'six7' ? 'land' : t === 5 ? 'cap' : t === 0 ? 'key' : 'minor' });
+        kind: t === 5 ? 'cap' : t === 0 ? 'key' : 'minor' });
     }));
   });
   /* links: each talent connects back to the 1-2 closest talents (by angle) in the row before it; gates connect to the Origin */
-  const rowOf = (b, t) => TT_N.filter((o) => o.b === b && o.t === t && o.id !== 'six7');
+  const rowOf = (b, t) => TT_N.filter((o) => o.b === b && o.t === t);
   for (const o of TT_N) {
     if (o.b < 0) continue;
     if (o.t === 0) { o.req.push('origin'); continue; }
-    const prev = o.id === 'six7' ? rowOf(o.b, 4) : rowOf(o.b, o.t - 1);
+    const prev = rowOf(o.b, o.t - 1);
     const by = prev.map((p) => [Math.abs(p.a - o.a), p]).sort((u, v) => u[0] - v[0]);
     o.req.push(by[0][1].id);
     if (by[1] && by[1][0] <= by[0][0] + 0.75 * (SPR[o.t] || 175) / o.rad && (o.t >= 2 || prev.length > 1)) o.req.push(by[1][1].id);
-    if (o.id === 'six7') { o.req.length = 0; for (const p of prev) if (Math.abs(p.a - o.a) < 0.2) o.req.push(p.id); }
   }
+  /* v138: 6,7 moved onto the capstone ring, but its links and Grand Arsenal's stay exactly as in v137 (unlock rules unchanged) */
+  TT_BY.six7.req = ['a_cft', 'a_pza', 'a_rack']; TT_BY.a_grand.req = ['a_pza', 'a_pzs'];
   /* bridges on each border, between row 2 and row 3 */
   TT_BRIDGES.forEach((q, b) => {
     const nb = (b + 1) % 6, th = (-60 + 60 * b) * D2R, rad = 890;
@@ -2616,7 +2603,7 @@ const TTI = (() => {
 
 /* ---------- the page ---------- */
 const TT = { on: false, el: null, cv: null, ctx: null, W: 0, H: 0, dpr: 1, cx: 0, cy: 0, z: 0.5, sel: null, anim: null, ptr: new Map(), drag: null, pinch: null, raf: 0, fx: [], t0: 0, stars: null };
-const TT_NODE_R = { minor: 38, key: 46, cap: 52, bridge: 40, land: 74, origin: 62 };
+const TT_NODE_R = { minor: 38, key: 46, cap: 52, bridge: 40, origin: 62 };
 function ttFmt(o, rank) {
   if (!rank) return '';
   const k = Object.keys(o.fx)[0]; let v = ttVal(o, k, rank);
@@ -2629,15 +2616,11 @@ function ttEnsure() {
   const el = document.createElement('div'); el.id = 'tt';
   el.innerHTML = '<div class="tt-top"><button class="tt-back" data-tt="back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 L8 12 L15 19"/></svg><span>Back</span></button>' +
     '<div class="tt-title"><b>TALENT TREE</b><span id="ttProg"></span></div>' +
-    '<div class="tt-zoom"><button data-tt="zout" aria-label="Zoom out">\u2212</button><button data-tt="zin" aria-label="Zoom in">+</button><button data-tt="center" class="tt-ctr">Center</button></div>' +
     '<div class="tt-cores" id="ttCores"></div><button class="tt-respec" data-tt="respec">Respec</button></div>' +
-    '<div class="tt-pills" id="ttPills"></div>' +
-    '<div class="tt-stage"><canvas id="ttCv"></canvas><div class="tt-fzoom"><button data-tt="zin" aria-label="Zoom in">+</button><button data-tt="zout" aria-label="Zoom out">\u2212</button><button data-tt="center" aria-label="Center">\u25ce</button></div>' +
+    '<div class="tt-stage"><canvas id="ttCv"></canvas>' +
     '<div class="tt-sheet" id="ttSheet"></div><div class="tt-modal" id="ttModal"></div></div>';
   document.getElementById('app').appendChild(el);
   TT.el = el; TT.cv = el.querySelector('#ttCv'); TT.ctx = TT.cv.getContext('2d');
-  const pills = TT_BR.map((b, i) => '<button class="tt-pill" data-tt="jump" data-b="' + i + '" style="--c:' + b.col + '"><i></i>' + b.name + '</button>').join('') + '<button class="tt-pill six" data-tt="jump" data-b="six7" style="--c:#ffb347"><i></i>6,7</button>';
-  el.querySelector('#ttPills').innerHTML = pills;
   el.addEventListener('click', ttClick);
   const cv = TT.cv;
   cv.addEventListener('pointerdown', ttDown); cv.addEventListener('pointermove', ttMove); cv.addEventListener('pointerup', ttUp); cv.addEventListener('pointercancel', ttUp); cv.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') ttUp(e); });
@@ -2652,16 +2635,34 @@ function ttResize() {
   const s = document.createElement('canvas'); s.width = TT.cv.width; s.height = TT.cv.height; const g = s.getContext('2d');
   let a = 1337; const rnd = () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
   for (let i = 0; i < 140; i++) { const x = rnd() * s.width, y = rnd() * s.height, r0 = (rnd() * 1.1 + 0.3) * TT.dpr; g.globalAlpha = 0.15 + rnd() * 0.45; g.fillStyle = rnd() < 0.2 ? '#bcd0ff' : '#ffffff'; g.beginPath(); g.arc(x, y, r0, 0, 6.2832); g.fill(); }
-  TT.stars = s; TT.wide = TT.W >= 640 && window.innerWidth >= 700;
+  TT.stars = s; TT.wide = TT.W >= 640 && window.innerWidth >= 700; ttBounds();
+  if (TT.z < TT.zmin) TT.z = TT.zmin; ttClamp();
   TT.el.classList.toggle('narrow', !TT.wide);
 }
 function openTree() {
   ttEnsure(); TT.on = true; TT.el.classList.add('on'); ttResize();
-  if (!TT.opened) { TT.opened = true; TT.cx = 0; TT.cy = -40; TT.z = ttZ0(); }
+  if (!TT.opened) { TT.opened = true; TT.cx = 0; TT.cy = 0; TT.z = ttZ0(); }
+  TT.z = Math.max(ttMinZoom(), TT.z); ttClamp();
   ttSelect(null); ttHud(); cancelAnimationFrame(TT.raf); TT.raf = requestAnimationFrame(ttFrame);
 }
 function ttClose() { if (!TT.el) return; TT.on = false; TT.el.classList.remove('on'); ttModal(false); cancelAnimationFrame(TT.raf); showMenu(UI.menuKind || 'start'); }
 const ttZ0 = () => Math.max(0.36, Math.min(0.62, Math.min(TT.W, TT.H) / 640));
+/* v138: padded world bounds of the whole web, pan clamp, and a fit-the-whole-web minimum zoom */
+const TT_PAD = 125;
+function ttBounds() {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const o of TT_N) { const R = TT_NODE_R[o.kind]; x0 = Math.min(x0, o.x - R); x1 = Math.max(x1, o.x + R); y0 = Math.min(y0, o.y - R); y1 = Math.max(y1, o.y + R + 44); }
+  TT.bb = { x0: x0 - TT_PAD, y0: y0 - TT_PAD, x1: x1 + TT_PAD, y1: y1 + TT_PAD };
+  TT.zmin = ttMinZoom();
+}
+function ttMinZoom() { const B = TT.bb; if (!B || !TT.W) return 0.1; return Math.min(TT.W / (B.x1 - B.x0), TT.H / (B.y1 - B.y0)) * 0.94; }
+function ttClamp() {
+  const B = TT.bb; if (!B || !TT.W) return;
+  const hw = TT.W / 2 / TT.z, hh = TT.H / 2 / TT.z;
+  TT.cx = B.x1 - B.x0 <= hw * 2 ? (B.x0 + B.x1) / 2 : Math.max(B.x0 + hw, Math.min(B.x1 - hw, TT.cx));
+  TT.cy = B.y1 - B.y0 <= hh * 2 ? (B.y0 + B.y1) / 2 : Math.max(B.y0 + hh, Math.min(B.y1 - hh, TT.cy));
+}
+const ttFadeK = (R) => R <= 1100 ? 1 : Math.max(0, 1 - (R - 1100) / 860);
 function ttHud() {
   if (!TT.el) return;
   let n = 0, rk = 0; for (const o of TT_N) { if (o.kind === 'origin') continue; const k = ttRank(o.id); if (k) n++; rk += k; }
@@ -2671,8 +2672,8 @@ function ttHud() {
 }
 const ttSX = (x) => (x - TT.cx) * TT.z + TT.W / 2, ttSY = (y) => (y - TT.cy) * TT.z + TT.H / 2;
 function ttZoomAt(px, py, k) {
-  const z1 = Math.max(0.12, Math.min(1.5, TT.z * k)); const wx = (px - TT.W / 2) / TT.z + TT.cx, wy = (py - TT.H / 2) / TT.z + TT.cy;
-  TT.z = z1; TT.cx = wx - (px - TT.W / 2) / z1; TT.cy = wy - (py - TT.H / 2) / z1; TT.anim = null;
+  const z1 = Math.max(ttMinZoom(), Math.min(1.5, TT.z * k)); const wx = (px - TT.W / 2) / TT.z + TT.cx, wy = (py - TT.H / 2) / TT.z + TT.cy;
+  TT.z = z1; TT.cx = wx - (px - TT.W / 2) / z1; TT.cy = wy - (py - TT.H / 2) / z1; TT.anim = null; ttClamp();
 }
 function ttGo(x, y, z) { TT.anim = { t0: performance.now(), d: 420, x0: TT.cx, y0: TT.cy, z0: TT.z, x1: x, y1: y, z1: z }; }
 function ttHit(px, py) {
@@ -2696,7 +2697,7 @@ function ttMove(e) {
   const D = TT.drag; if (!D) return;
   const dx = e.clientX - D.x, dy = e.clientY - D.y;
   if (!D.moved && Math.hypot(dx, dy) > 9) D.moved = true;
-  if (D.moved) { TT.cx = D.cx - dx / TT.z; TT.cy = D.cy - dy / TT.z; }
+  if (D.moved) { TT.cx = D.cx - dx / TT.z; TT.cy = D.cy - dy / TT.z; ttClamp(); }
 }
 function ttUp(e) {
   if (!TT.ptr.has(e.pointerId)) return; TT.ptr.delete(e.pointerId);
@@ -2708,14 +2709,6 @@ function ttUp(e) {
 function ttClick(e) {
   const b = e.target.closest('[data-tt]'); if (!b) return; const a = b.dataset.tt; audioInit();
   if (a === 'back') { sfx('open'); ttClose(); }
-  else if (a === 'zin') ttGo(TT.cx, TT.cy, Math.min(1.5, TT.z * 1.35));
-  else if (a === 'zout') ttGo(TT.cx, TT.cy, Math.max(0.12, TT.z / 1.35));
-  else if (a === 'center') ttGo(0, 0, ttZ0());
-  else if (a === 'jump') {
-    if (b.dataset.b === 'six7') { const o = TT_BY.six7; ttGo(o.x, o.y + 90, 0.6); ttSelect(o, true); }
-    else { const i = +b.dataset.b, th = (-90 + 60 * i) * Math.PI / 180, R = 880; ttGo(Math.cos(th) * R, Math.sin(th) * R, Math.max(0.3, Math.min(0.5, Math.min(TT.W, TT.H) / 900))); ttSelect(null); }
-    for (const p of TT.el.querySelectorAll('.tt-pill')) p.classList.toggle('on', p === b);
-  }
   else if (a === 'respec') { if (ttSpent() > 0) ttModal(true); }
   else if (a === 'respecyes') ttRespec();
   else if (a === 'respecno') ttModal(false);
@@ -2749,7 +2742,7 @@ function ttSheet() {
   if (!o) { sh.classList.remove('on'); return; }
   const k = ttRank(o.id), max = k >= o.r, open = ttOpen(o), c = ttCost(o), col = ttCol(o), rich = (SAVE.rp || 0) >= c;
   const br = o.kind === 'origin' ? 'Origin' : o.kind === 'bridge' ? TT_BR[o.br[0]].name + ' \u00d7 ' + TT_BR[o.br[1]].name + ' bridge' : TT_BR[o.b].full;
-  const tag = o.kind === 'land' ? 'Landmark' : o.kind === 'cap' ? 'Capstone' : o.kind === 'key' ? 'Gateway' : o.kind === 'bridge' ? 'Bridge' : '';
+  const tag = o.kind === 'cap' ? 'Capstone' : o.kind === 'key' ? 'Gateway' : o.kind === 'bridge' ? 'Bridge' : '';
   let desc = '';
   if (o.kind === 'origin') desc = '<p class="tt-d">' + o.d + '</p>';
   else if (o.d.includes('{v}')) { desc = (k ? '<p class="tt-now"><i>Now</i>' + esc(ttFmt(o, k)) + '</p>' : '') + (!max ? '<p class="tt-next"><i>' + (k ? 'Next' : 'Rank 1') + '</i>' + esc(ttFmt(o, k + 1)) + '</p>' : '<p class="tt-d">' + esc(ttFmt(o, k)) + '</p>'); }
@@ -2769,7 +2762,7 @@ function ttSheet() {
 /* ---------- drawing ---------- */
 function ttFrame(now) {
   if (!TT.on) return; TT.raf = requestAnimationFrame(ttFrame);
-  if (TT.anim) { const A = TT.anim, k = Math.min(1, (now - A.t0) / A.d), e = 1 - Math.pow(1 - k, 3); TT.cx = A.x0 + (A.x1 - A.x0) * e; TT.cy = A.y0 + (A.y1 - A.y0) * e; TT.z = A.z0 + (A.z1 - A.z0) * e; if (k >= 1) TT.anim = null; }
+  if (TT.anim) { const A = TT.anim, k = Math.min(1, (now - A.t0) / A.d), e = 1 - Math.pow(1 - k, 3); TT.cx = A.x0 + (A.x1 - A.x0) * e; TT.cy = A.y0 + (A.y1 - A.y0) * e; TT.z = A.z0 + (A.z1 - A.z0) * e; if (k >= 1) TT.anim = null; ttClamp(); }
   ttDraw(now / 1000);
 }
 function ttPoly(c, x, y, r, n, rot) { c.beginPath(); for (let i = 0; i < n; i++) { const a = rot + i * 6.2832 / n; i ? c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : c.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } c.closePath(); }
@@ -2780,10 +2773,16 @@ function ttDraw(t) {
   if (TT.stars) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(TT.stars, 0, 0); c.setTransform(d, 0, 0, d, 0, 0); }
   const ox = ttSX(0), oy = ttSY(0);
   /* sector tints and guide rings */
-  for (let b = 0; b < 6; b++) { const a0 = (-120 + 60 * b) * Math.PI / 180; c.beginPath(); c.moveTo(ox, oy); c.arc(ox, oy, 2010 * z, a0, a0 + Math.PI / 3); c.closePath(); c.globalAlpha = 0.05; c.fillStyle = TT_BR[b].col; c.fill(); }
-  c.globalAlpha = 1; c.lineWidth = 1; c.strokeStyle = 'rgba(160,185,255,0.07)';
-  for (const R of TT_RAD) { c.beginPath(); c.arc(ox, oy, R * z, 0, 6.2832); c.stroke(); }
-  c.strokeStyle = 'rgba(160,185,255,0.06)'; for (let b = 0; b < 6; b++) { const a = (-120 + 60 * b) * Math.PI / 180; c.beginPath(); c.moveTo(ox + Math.cos(a) * 120 * z, oy + Math.sin(a) * 120 * z); c.lineTo(ox + Math.cos(a) * 2010 * z, oy + Math.sin(a) * 2010 * z); c.stroke(); }
+  const FR = 1960;   // v138: sector tints dissolve smoothly to 0 at FR world units (no hard rim)
+  const rgba = (hex, al) => { const n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + al + ')'; };
+  for (let b = 0; b < 6; b++) {
+    const a0 = (-120 + 60 * b) * Math.PI / 180, col = TT_BR[b].col, g = c.createRadialGradient(ox, oy, 0, ox, oy, FR * z);
+    g.addColorStop(0, rgba(col, 0.06)); g.addColorStop(0.5, rgba(col, 0.056)); g.addColorStop(0.7, rgba(col, 0.04)); g.addColorStop(0.86, rgba(col, 0.016)); g.addColorStop(1, rgba(col, 0));
+    c.beginPath(); c.moveTo(ox, oy); c.arc(ox, oy, FR * z, a0, a0 + Math.PI / 3); c.closePath(); c.fillStyle = g; c.fill();
+  }
+  c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.lineWidth = 1;
+  for (const R of TT_RAD) { if (R > 1600) continue; c.strokeStyle = 'rgba(160,185,255,' + (0.07 * ttFadeK(R)).toFixed(4) + ')'; c.beginPath(); c.arc(ox, oy, R * z, 0, 6.2832); c.stroke(); }
+  for (let b = 0; b < 6; b++) { const a = (-120 + 60 * b) * Math.PI / 180, lg = c.createLinearGradient(ox + Math.cos(a) * 120 * z, oy + Math.sin(a) * 120 * z, ox + Math.cos(a) * FR * z, oy + Math.sin(a) * FR * z); lg.addColorStop(0, 'rgba(160,185,255,0.06)'); lg.addColorStop(0.7, 'rgba(160,185,255,0.04)'); lg.addColorStop(1, 'rgba(160,185,255,0)'); c.strokeStyle = lg; c.beginPath(); c.moveTo(ox + Math.cos(a) * 120 * z, oy + Math.sin(a) * 120 * z); c.lineTo(ox + Math.cos(a) * FR * z, oy + Math.sin(a) * FR * z); c.stroke(); }
   /* links */
   c.lineCap = 'round';
   for (const o of TT_N) for (const p of o.req) {
@@ -2812,12 +2811,7 @@ function ttDraw(t) {
       continue;
     }
     if (can) { const ph = (t * 0.9 + o.x * 0.001) % 1; c.globalAlpha = 0.55 * (1 - ph); c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.arc(x, y, R * (1.12 + ph * 0.45), 0, 6.2832); c.stroke(); c.globalAlpha = 1; }
-    if (o.kind === 'land') {
-      const g = c.createRadialGradient(x, y, R * 0.6, x, y, R * 1.8); g.addColorStop(0, k ? 'rgba(255,170,80,0.5)' : 'rgba(255,170,80,0.22)'); g.addColorStop(1, 'rgba(255,170,80,0)');
-      c.fillStyle = g; c.beginPath(); c.arc(x, y, R * 1.8, 0, 6.2832); c.fill();
-      c.save(); c.translate(x, y); c.rotate(t * 0.25); c.setLineDash([R * 0.18, R * 0.12]); c.strokeStyle = k ? '#ffd27a' : 'rgba(255,190,110,0.55)'; c.lineWidth = Math.max(1.5, 3 * z); c.beginPath(); c.arc(0, 0, R * 1.22, 0, 6.2832); c.stroke(); c.setLineDash([]); c.restore();
-      ttPoly(c, x, y, R * 1.06, 12, t * -0.1); c.fillStyle = k ? '#3a2410' : '#1a1410'; c.fill(); c.strokeStyle = k ? '#ffb347' : open ? 'rgba(255,179,71,0.8)' : 'rgba(255,179,71,0.35)'; c.lineWidth = Math.max(2, 4 * z); c.stroke();
-    } else {
+    {
       const path = () => { if (o.kind === 'key') ttPoly(c, x, y, R, 6, -Math.PI / 2); else if (o.kind === 'bridge') ttPoly(c, x, y, R * 1.1, 4, 0); else if (o.kind === 'cap') ttPoly(c, x, y, R, 8, Math.PI / 8); else { c.beginPath(); c.arc(x, y, R, 0, 6.2832); } };
       path(); c.fillStyle = k ? '#141b30' : '#0c1020'; c.fill();
       if (k) { c.globalAlpha = 0.24; c.fillStyle = col; c.fill(); c.globalAlpha = 1; }
@@ -2825,23 +2819,23 @@ function ttDraw(t) {
       if (o.kind === 'cap' || (max && o.r > 1)) { c.save(); c.lineWidth = Math.max(1, 1.6 * z); c.strokeStyle = k ? col : 'rgba(150,165,210,0.22)'; if (o.kind === 'cap') ttPoly(c, x, y, R * 0.82, 8, Math.PI / 8); else { c.beginPath(); c.arc(x, y, R * 0.82, 0, 6.2832); } c.stroke(); c.restore(); }
     }
     /* icon */
-    const px = Math.max(16, Math.round(R * (o.kind === 'land' ? 1.2 : 1.15) * d / 4) * 4), icol = k ? '#ffffff' : open ? col : '#56607e';
-    const bm = TTI.bmp(o.ic, px, o.kind === 'land' ? (k ? '#ffe3b0' : open ? '#ffb347' : '#b98a52') : icol);
+    const px = Math.max(16, Math.round(R * 1.15 * d / 4) * 4), icol = k ? '#ffffff' : open ? col : '#56607e';
+    const bm = TTI.bmp(o.ic, px, icol);
     const sz = px / d; c.drawImage(bm, x - sz / 2, y - sz / 2, sz, sz);
-    if (k && o.kind !== 'land') { c.globalAlpha = 0.85; c.drawImage(TTI.bmp(o.ic, px, col), x - sz / 2, y - sz / 2, sz, sz); c.globalAlpha = 1; c.drawImage(bm, x - sz / 2, y - sz / 2, sz, sz); }
+    if (k) { c.globalAlpha = 0.85; c.drawImage(TTI.bmp(o.ic, px, col), x - sz / 2, y - sz / 2, sz, sz); c.globalAlpha = 1; c.drawImage(bm, x - sz / 2, y - sz / 2, sz, sz); }
     /* rank pill */
-    if (z >= 0.24) {
+    if (z >= 0.34) {
       const txt = max ? 'MAX' : k + '/' + o.r, fs = 11, pw = c.measureText ? 0 : 0;
-      c.font = '800 ' + fs + 'px Inter,system-ui,sans-serif'; const tw = c.measureText(txt).width + 12, py = y + R * (o.kind === 'bridge' ? 1.1 : 1) - 2;
+      c.font = '800 ' + fs + 'px Inter,system-ui,sans-serif'; const tw = c.measureText(txt).width + 12, py = y + R * (o.kind === 'bridge' ? 1.1 : 1) + (z < 0.42 ? 11 : -2);
       c.fillStyle = max ? col : k ? '#121a30' : '#0b0f1c'; c.strokeStyle = k || open ? col : 'rgba(150,165,210,0.3)'; c.lineWidth = 1.2;
       c.beginPath(); if (c.roundRect) c.roundRect(x - tw / 2, py - 8, tw, 16, 8); else c.rect(x - tw / 2, py - 8, tw, 16); c.fill(); c.stroke();
       c.fillStyle = max ? '#0b0e18' : k ? '#ffffff' : open ? '#cfd8f5' : '#6a7392'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, x, py + 0.5);
     }
     if (showName) {
-      c.font = (o.kind === 'land' ? '900 15px' : o.kind === 'cap' || o.kind === 'key' ? '800 12.5px' : '700 12px') + ' Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top';
+      c.font = (o.kind === 'cap' || o.kind === 'key' ? '800 12.5px' : '700 12px') + ' Inter,system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top';
       c.fillStyle = k ? '#eef3ff' : open ? 'rgba(220,228,255,0.85)' : 'rgba(150,160,195,0.55)';
-      const lab = o.kind === 'land' ? '7th weapon slot' : o.n, ly = y + R * (o.kind === 'bridge' ? 1.1 : o.kind === 'land' ? 1.32 : 1) + 10, mw = 188 * z;
-      if (o.kind !== 'land' && c.measureText(lab).width > mw && lab.indexOf(' ') > 0) { const sp = lab.split(' '); let best = 1, bd = 1e9; for (let i = 1; i < sp.length; i++) { const d0 = Math.abs(c.measureText(sp.slice(0, i).join(' ')).width - c.measureText(sp.slice(i).join(' ')).width); if (d0 < bd) { bd = d0; best = i; } } c.fillText(sp.slice(0, best).join(' '), x, ly); c.fillText(sp.slice(best).join(' '), x, ly + 14); }
+      const lab = o.n, ly = y + R * (o.kind === 'bridge' ? 1.1 : 1) + 10, mw = 188 * z;
+      if (c.measureText(lab).width > mw && lab.indexOf(' ') > 0) { const sp = lab.split(' '); let best = 1, bd = 1e9; for (let i = 1; i < sp.length; i++) { const d0 = Math.abs(c.measureText(sp.slice(0, i).join(' ')).width - c.measureText(sp.slice(i).join(' ')).width); if (d0 < bd) { bd = d0; best = i; } } c.fillText(sp.slice(0, best).join(' '), x, ly); c.fillText(sp.slice(best).join(' '), x, ly + 14); }
       else c.fillText(lab, x, ly);
     }
     if (TT.sel === o) { c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.setLineDash([5, 5]); c.lineDashOffset = -t * 20; c.beginPath(); c.arc(x, y, R * 1.32, 0, 6.2832); c.stroke(); c.setLineDash([]); }
