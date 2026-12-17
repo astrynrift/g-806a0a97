@@ -2472,7 +2472,8 @@ const forgeCount = () => GS && GS.drone ? 1 : 0;
 function resStats(s) {
   s.dmgMul *= 1 + RC.wDmg + RC.allDmg; s.rateMul *= 1 + RC.wRate + RC.grandR;   // v146 Grand Arsenal: +10% weapon fire rate
   s.crit = Math.min(1, s.crit + RC.crit); s.critMul += RC.critD; s.magMul *= 1 + RC.mag;
-  s.maxHp += RC.hp; if (RC.emasterH && GS) s.maxHp *= 1 + RC.emasterH * Math.min(7, GS._evN || 0);   // v146 Event Master: +3% max health per event wave (up to 7) s.def = Math.min(0.9, s.def + RC.def); s.regen += RC.regen;
+  s.maxHp += RC.hp; if (RC.emasterH && GS) s.maxHp *= 1 + RC.emasterH * Math.min(7, GS._evN || 0);   // v146 Event Master: +3% max health per event wave (up to 7)
+  s.def = Math.min(0.9, s.def + RC.def); s.regen += RC.regen;   // v150 fix: Thick Plating and Slow Mend had been swallowed by the comment above since v146
   s.shieldMax = s.maxHp * (up('shield') + RC.shield); s.thorns += RC.thorns;
   s.golden *= 1 + RC.gold; s.speed *= 1 + RC.spd + RC.mSpd; s.refund = Math.min(0.75, s.refund + RC.refund);
   s.burnMul *= 1 + RC.burn; s.chillT *= 1 + RC.chillT; s.slots = maxWeapons();
@@ -2567,7 +2568,7 @@ function resKill(e, src, noMiniRw) {
   if (RC.coreB && e.boss) rpEarn(RC.coreB);
   if (RC.spread && (e.burnT > 0 || e.bldT > GS.t)) {
     let best = null, bd = 1e9; SH.query(e.x, e.y, 150, (o) => { if (o.dead || o === e) return; const d = (o.x - e.x) ** 2 + (o.y - e.y) ** 2; if (d < bd) { bd = d; best = o; } });
-    if (best) { TEMPO_SKIP = true; if (e.burnT > 0) applyBurn(best, e.burnT, e.burnDps); if (e.bldT > GS.t) resBleed(best, e.bldDps, e.bldT - GS.t); TEMPO_SKIP = false; FX.push({ type: 'zap', pts: [[e.x, e.y], [best.x, best.y]], col: '#c084fc', t: 0, life: 0.16 }); }
+    if (best) { TEMPO_SKIP = true; if (e.burnT > 0) applyBurn(best, e.burnT, e.burnDps / Math.max(1e-6, GS.stats.burnMul), e.burnNoArmour);   /* v150 fix: the copied Burn already carries Hotter Burns, so it is not multiplied again */ if (e.bldT > GS.t) resBleed(best, e.bldDps, e.bldT - GS.t); TEMPO_SKIP = false; FX.push({ type: 'zap', pts: [[e.x, e.y], [best.x, best.y]], col: '#c084fc', t: 0, life: 0.16 }); }
   }
 }
 /* damage you take: one multiplier from every defensive talent */
@@ -6705,7 +6706,7 @@ Object.assign(CRAFT_TIERS, {
     ['Blackout: the show ends with a flash that freezes every enemy in reach for 1.5 s, and frozen enemies take 25% more damage', (d) => { d.blackout = true; }]],
   bassdrop: [['+30% beam damage', (d) => { d.hit *= 1.3; }], ['Beams are 40% wider and splash nearby enemies for half damage', (d) => { d.wid *= 1.4; d.splash = 0.5; }],
     ['Kick Pulse: on every beat, 3 extra beams fire at once and hit twice as hard', (d) => { d.kick = 3; }],
-    ['+30% damage, and the beams ignore 40% of armour', (d) => { d.hit *= 1.3; d.armourBonus = 0.4; }],
+    ['+30% damage, and the beams ignore 40% of toughness', (d) => { d.hit *= 1.3; d.armourBonus = 0.4; }],
     ['The Drop: the show ends with a shockwave that hits every enemy in reach for 3x beam damage', (d) => { d.drop = true; }]],
   lightshow: [['3 beams at a time', (d) => { d.volley += 1; }], ['Fires 25% faster and the show runs 1 s longer', (d) => { d.fire *= 1.25; d.dur += 1; }],
     ['Counter Ring: 2 more beams fire at the same time, sweeping the crowd the other way', (d) => { d.ring2 = 2; }],
@@ -6714,7 +6715,7 @@ Object.assign(CRAFT_TIERS, {
   interrog: [['The light is 20% wider', (d) => { d.rad *= 1.2; }], ['The mark lingers 2 s after an enemy leaves the light', (d) => { d.linger = 2; }],
     ['Heat Lamp: lit enemies also burn for 20 damage a second', (d) => { d.heat = 20; }],
     ['Lit enemies take 50% more damage', (d) => { d.amp = 0.5; }],
-    ['Exposed: lit enemies lose half their armour and stay marked for 4 s', (d) => { d.expose = true; d.linger = 4; }]],
+    ['Exposed: lit enemies lose half their toughness and stay marked for 4 s', (d) => { d.expose = true; d.linger = 4; }]],
   blinding: [['Slow is 45%', (d) => { d.slow = 0.45; }], ['The show runs 1 s longer and the light is 15% wider', (d) => { d.dur += 1; d.rad *= 1.15; }],
     ['Flashbang: every 1.5 s the light flashes and freezes lit enemies for 0.5 s', (d) => { d.flash = 0.5; }],
     ['The slow lingers 2.5 s after leaving the light, and frozen enemies take 20% more damage', (d) => { d.slowT = 2.5; d.frzAmp = 0.2; }],
@@ -8714,7 +8715,7 @@ function igniteDraw() {
   igTitle(t, 4.5, 5.1, 6.0, 6.6, 'GLOW', 'IGNITE', null, 0.25);
 }
 /* ---------- the hand-over (CINE.step for t >= 5.6): the run is live (wave 1 starts), HUD fades in, title fades out, WAVE 1 banner ---------- */
-function ignHandover() { IGN.tail = true; IGN.tt = Math.max(IGN.tc, CS.t); GS.phaseT = 0.0001; ignOv(); igClear(); }
+function ignHandover() { IGN.tail = true; IGN.tt = Math.max(IGN.tc, CS.t); GS.phase = 'prep'; GS.phaseT = FIRST_PREP; ignOv(); igClear(); }   // v150 (Chase): the Wave 1 countdown starts only once the intro is done or skipped (it was zeroed here, so Wave 1 began the instant the intro ended)
 function ignTailDraw() {
   const t = IGN.tt; ignOv(); igClear(); igWaveBanner(t, IGN.tc + 0.35); igTitle(t, 4.5, 5.1, 6.0, 6.6, 'GLOW', 'IGNITE', null, 0.25);
 }
@@ -8766,7 +8767,7 @@ async function ignSynth() {
   boom(3.5,1.0,95,30,1.5); N(3.5,2.3,{type:'bandpass',f0:500,f1:3800,q:0.7,env:[[0.15,0.32],[0.5,0.22],[2.3,0]],wet:0.35}); N(3.52,2.4,{type:'highpass',f0:5200,q:0.6,env:[[0.3,0.07],[2.4,0]],wet:0.4});
   crackle(3.55,5.2,34,0.26,1800,5500);
   for(const [rt,pn] of [[3.95,-0.55],[4.4,0.55]]){ N(rt,1.5,{type:'bandpass',f0:2000,f1:300,q:0.9,env:[[0.12,0.16],[1.5,0]],pan:pn,wet:0.4}); thump(rt,0.24,70,40,0.4,0.3); }
-  titleHit(4.55); O(4.9,2.3,{f0:55,env:[[0.4,0.07],[1.2,0.05],[2.3,0]],wet:0.2}); waveCue(WC);
+  titleHit(4.55); O(4.9,2.3,{f0:55,env:[[0.4,0.07],[1.2,0.05],[2.3,0]],wet:0.2});   // v150 (Chase): the wave-cue thud at 5.95 s (the dud when you spawn in) is gone
  const buf = await ac.startRendering(); let pk = 1e-6; for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > pk) pk = v; } }
  return { buf, pk };
 }
@@ -10059,8 +10060,9 @@ function resize() {
   clearCache(cacheA); artReset(); GS && (GS.panelPx = UI.st ? popEl.offsetWidth + 24 : 0);
 }
 addEventListener('resize', resize);
+function runResetFx() { for (const e of BLEEDS) e._bl = false; BLEEDS.length = 0; if (EVT.on || EVT.id) { evOnWaveStart(0); } EVT.wave = 0; RT.giant = null; }   // v150: a bleed or event from the last run leaked into the next one
 function startRun() {
-  csCancel(); newRun(); LPOP = []; EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; PORTALS = []; PORTAL_RECENT = []; WV.queue = []; WV.full = null; WV.boss = null; WV.total = 0; WV.killed = 0;
+  csCancel(); newRun(); runResetFx(); LPOP = []; EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; PORTALS = []; PORTAL_RECENT = []; WV.queue = []; WV.full = null; WV.boss = null; WV.total = 0; WV.killed = 0;
   P.x = M.spawn.x; P.y = M.spawn.y; const q = resolveCollisions(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; camX = P.x; camY = P.y;
   for (const st of GS_ST) { st.blocked = boxDist(st, P.x, P.y) <= 6; }
   const firstRun = !SAVE.runs; SAVE.runs++; persist(); UI.menuOn = false; menuEl.classList.remove('on'); clearTimeout(hintTO); if (firstRun) { $('#hint').classList.remove('gone'); hintTO = setTimeout(hideHint, 12000); } else $('#hint').classList.add('gone');
@@ -10266,7 +10268,7 @@ function continueRun() {
   }
   if (typeof GS.hatchUses !== 'number') GS.hatchUses = 0;
   if (typeof GS.warpUses !== 'number') GS.warpUses = 0;
-  EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; PORTALS = []; PORTAL_RECENT = [];
+  runResetFx(); EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; PORTALS = []; PORTAL_RECENT = [];
   P.x = s.px; P.y = s.py; const q = resolveCollisions(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; camX = P.x; camY = P.y;
   refreshStats();
   WV.full = null; WV.queue = rsClone(s.queue); WV.total = s.total; WV.gap = s.gap; WV.killed = 0; WV.boss = null; { const bi = WV.queue.findIndex((q) => q.kind === 'boss' || q.kind === 'sov'); if (bi > 0) WV.queue.unshift(WV.queue.splice(bi, 1)[0]); }   // v58: older saves may still have the boss mid-list
