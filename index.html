@@ -2653,18 +2653,21 @@ function ttClose() { if (!TT.el) return; TT.on = false; TT.el.classList.remove('
 const ttZ0 = () => Math.max(0.36, Math.min(0.62, Math.min(TT.W, TT.H) / 640));
 /* v138: padded world bounds of the whole web, pan clamp, and a fit-the-whole-web minimum zoom */
 const TT_PAD = 125;
+const TT_PAN_PAD = 1050;   // v141: was 125; +925 world units of extra room so outer capstones can be panned into the clear area
 function ttBounds() {
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
   for (const o of TT_N) { const R = TT_NODE_R[o.kind]; x0 = Math.min(x0, o.x - R); x1 = Math.max(x1, o.x + R); y0 = Math.min(y0, o.y - R); y1 = Math.max(y1, o.y + R + 44); }
-  TT.bb = { x0: x0 - TT_PAD, y0: y0 - TT_PAD, x1: x1 + TT_PAD, y1: y1 + TT_PAD };
+  TT.bb = { x0: x0 - TT_PAD, y0: y0 - TT_PAD, x1: x1 + TT_PAD, y1: y1 + TT_PAD };   // fit box: drives the max zoom-out
+  TT.pb = { x0: x0 - TT_PAN_PAD, y0: y0 - TT_PAN_PAD, x1: x1 + TT_PAN_PAD, y1: y1 + TT_PAN_PAD };   // v141: wider pan boundary
   TT.zmin = ttMinZoom();
 }
 function ttMinZoom() { const B = TT.bb; if (!B || !TT.W) return 0.1; return Math.min(TT.W / (B.x1 - B.x0), TT.H / (B.y1 - B.y0)) * 0.94; }
 function ttClamp() {
-  const B = TT.bb; if (!B || !TT.W) return;
+  const B = TT.bb, P = TT.pb || TT.bb; if (!B || !TT.W) return;
   const hw = TT.W / 2 / TT.z, hh = TT.H / 2 / TT.z;
-  TT.cx = B.x1 - B.x0 <= hw * 2 ? (B.x0 + B.x1) / 2 : Math.max(B.x0 + hw, Math.min(B.x1 - hw, TT.cx));
-  TT.cy = B.y1 - B.y0 <= hh * 2 ? (B.y0 + B.y1) / 2 : Math.max(B.y0 + hh, Math.min(B.y1 - hh, TT.cy));
+  /* an axis locks to the centre while the fitted web fits on screen; otherwise pan is limited by the wider v141 boundary */
+  TT.cx = B.x1 - B.x0 <= hw * 2 || P.x1 - P.x0 <= hw * 2 ? (B.x0 + B.x1) / 2 : Math.max(P.x0 + hw, Math.min(P.x1 - hw, TT.cx));
+  TT.cy = B.y1 - B.y0 <= hh * 2 || P.y1 - P.y0 <= hh * 2 ? (B.y0 + B.y1) / 2 : Math.max(P.y0 + hh, Math.min(P.y1 - hh, TT.cy));
 }
 const ttFadeK = (R) => R <= 1100 ? 1 : Math.max(0, 1 - (R - 1100) / 860);
 function ttHud() {
