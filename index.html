@@ -2044,6 +2044,8 @@ const SAVE = (() => { try { return Object.assign({ cores: 0, rp: 0, res: {}, hat
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) { } }
 /* v139: ?cores=N adds N Cores once for Talent Tree testing, then removes the parameter so a reload does not add them again. */
 (() => { try { const q = new URLSearchParams(location.search), raw = q.get('cores'); if (raw === null || !/^\d+$/.test(raw.trim())) return; const n = Math.min(10000000, parseInt(raw, 10)); if (!(n >= 1)) return; SAVE.rp = (SAVE.rp || 0) + n; persist(); q.delete('cores'); const s = q.toString(); history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + location.hash); } catch (e) { } })();
+/* v140 (temporary): one-time +100,000 Cores for Home Screen testing. */
+if (!SAVE.testCores140) { SAVE.rp = (SAVE.rp || 0) + 100000; SAVE.testCores140 = 1; persist(); }
 
 /* total value of `lvl` levels: full value to the milestone, then v / (1 + 0.1 x levels past it), floored */
 const _tot = new Map();
