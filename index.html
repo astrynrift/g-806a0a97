@@ -1981,7 +1981,7 @@ const VEND = [
 ];
 const HATCH = { cost: 200, growth: 2, cd: 180, cdAdd: 60, stay: 8 }; // v126 (Chase): Upper Deck starts at 200 and doubles each use; cooldown is 2 waves
 const PORTAL = { cost: 100, growth: 2, cd: 180, cdAdd: 60 }; // v126 (Chase): starts at 100 and doubles each use; cooldown is 2 waves
-const CHEST = { every: 120, base: 50 };
+const CHEST = { waves: 3, base: 50 };   // v155 (Chase): the chest refills by wave progress cleared (3 full waves), not by a 120 s timer, so stalling the last enemy never helps
 const REUP = 40;
 const SELL_BASE = 0.5;
 const PLAYER_BASE = { hp: 100, regen: 0.5, speed: 184.11 }; // was 216.6, -15% (2026-12-12)
@@ -2261,7 +2261,7 @@ const TT_ROWS = [
      ['t_clear', 'Clear Bonus', 4, 'flag', { clear: 0.03 }, '+{v}% Shards from wave clears'],
      ['t_pocket', 'Pocket Savings', 3, 'piggy', { pocket: 0.005 }, 'Each wave clear pays {v}% of the Shards you are holding, up to the wave-clear bonus for that wave']],
     [['t_veins', 'Rich Veins', 3, 'veins', { veins: 0.02 }, 'Kills have a {v}% chance to drop double Shards'],
-     ['t_faster', 'Faster Chest', 3, 'chestclock', { chestSpd: 0.03 }, 'The Treasury chest refills {v}% faster'],
+     ['t_faster', 'Faster Chest', 3, 'chestclock', { chestSpd: 0.03 }, 'The Treasury chest charges {v}% faster from wave progress'],
      ['t_csave', 'Chest Savings', 3, 'chesttag', { chestSave: 0.03 }, 'Chest path tiers cost {v}% less'],
      ['t_trade', 'Trade-In', 3, 'trade', { refund: 0.02 }, 'Selling weapons, towers, the Drone and Forge creations refunds {v}% more of what you spent']],
     [['t_salv', 'Lucky Salvage', 2, 'clover', { salv: 0.10 }, 'Mini bosses drop bonus Shards worth {v}% of the wave-clear bonus'],
@@ -3233,7 +3233,7 @@ function newRun() {
     shards: START_SHARDS + resStash(), lv: {}, clock: 0, t: 0, wave: 0, phase: 'prep', phaseT: FIRST_PREP,
     hp: PLAYER_BASE.hp, shield: 0, shieldT: 0, dead: false, over: false,
     weapons: [mkWeapon('blaster')], spent: { }, mounts: [null, null], drone: null, perks: [],
-    buffs: [], vendLock: 0, vendUses: 0, vendBuys: {}, chestAt: 0, warpCd: 0,
+    buffs: [], vendLock: 0, vendUses: 0, vendBuys: {}, chestProg: CHEST.waves, chestWaveGot: 0, warpCd: 0,
     deck: null, hatchCd: 0, hatchUses: 0, warpUses: 0, kills: 0, cores: 0, coresRun: 0, rpPend: 0, shardsEarned: 0, chest: {}, prism: null, loot: [], lootCarry: 0, fhead: 0, fountN: 0, fountT: 0, echo: false, echoSpot: null, parN: 0, ipot: 0, rpot: 0, invK: {}, invN: 0, invSpent: false, rStreak: 0, wHit: 0, rqT: 0, drn: null, pzN: 0,
     res: {},
     secondUsed: false, vanishCd: 0, vanishT: 0, stillT: 0, overReady: false, chainN: 0,
@@ -3241,7 +3241,7 @@ function newRun() {
   };
   GS.spent.w_blaster = 0;
   GS.stats = computeStats(); GS.hp = GS.stats.maxHp;
-  GS.chestAt = 0;
+  GS.chestProg = chestGoal(); GS.chestWaveGot = 0;   // v155: the chest starts ready, as before
 }
 function mkWeapon(id) { const w = { id, craft: null, ammo: 0, rl: 0, cd: 0, target: 'closest', shotN: 0, spin: 0, burstLeft: 0, sweepT: 0, overT: 0, regenAcc: 0, pulseN: 0 }; w.ammo = weaponDef(w).mag; return w; }
 const PLAYER_ATK_SPD = 0.9; // -10% player attack speed across weapons, crafts, mounts, and drone (2026-12-12); enemies untouched
@@ -4006,7 +4006,32 @@ function buyChestTier(id) {
 const LOOT_U40 = waveClearBonus(40);
 function lootU() { const w = waveClearBonus(Math.max(1, GS.wave)); return w <= LOOT_U40 ? w : LOOT_U40 + (w - LOOT_U40) * 0.85; }   // past wave 40 the unit grows at 85% of the wave-clear bonus, which keeps chest payouts a steady share of late income
 const chestSt = () => GS_ST.find((s) => s.key === 'treasury');
-function chestEvery() { return CHEST.every / (1 + RC.chestSpd); }   // v137 Faster Chest
+// v155 (Chase): chest progress is measured in waves cleared (1 = one full wave). Ready at chestGoal() waves.
+function chestGoal() { return CHEST.waves / (1 + RC.chestSpd); }   // Faster Chest: +3% charge per rank, same as the old timer speed-up
+function chestProg() { const p = GS.chestProg; return typeof p === 'number' && isFinite(p) ? Math.max(0, p) : 0; }
+function chestFrac() { return clamp(chestProg() / chestGoal(), 0, 1); }
+function chestKillCredit() {   // each kill adds its share (1 / wave total) of this wave's 100%
+  if (GS.phase !== 'wave' || chestReady()) return;
+  const got = GS.chestWaveGot || 0; if (got >= 1 - 1e-9) return;
+  const add = Math.min(1 / Math.max(1, WV.total || 1), 1 - got), goal = chestGoal(), before = chestProg(), after = Math.min(goal, before + add);
+  GS.chestProg = after; GS.chestWaveGot = got + (after - before);
+}
+function chestWaveCredit() {   // wave cleared: top off this wave to an exact 100%
+  const got = GS.chestWaveGot || 0;
+  if (!chestReady() && got < 1) GS.chestProg = Math.min(chestGoal(), chestProg() + (1 - got));
+  GS.chestWaveGot = 0;
+}
+function chestMigrate(fresh, saved) {   // legacy saves: turn the old seconds timer (chestAt) into wave progress
+  if (saved && typeof saved.chestProg !== 'number' && typeof saved.chestAt === 'number') GS.chestProg = NaN;   // newRun() already set chestProg, so look at what the save itself stored
+  if (typeof GS.chestProg !== 'number' || !isFinite(GS.chestProg)) {
+    if (typeof GS.chestAt === 'number' && isFinite(GS.chestAt) && !fresh) {
+      const every = 120 / (1 + RC.chestSpd), left = clamp((GS.chestAt - (GS.t || 0)) / every, 0, 1);
+      GS.chestProg = (1 - left) * chestGoal();
+    } else GS.chestProg = chestGoal();
+  }
+  delete GS.chestAt;
+  if (typeof GS.chestWaveGot !== 'number' || !isFinite(GS.chestWaveGot)) GS.chestWaveGot = 0;
+}
 /* ---------- Investor ---------- */
 function invCap() { const I = Math.max(1, Math.min(5, chT('invest'))); return LK.caps[I - 1] * lootU(); }   // every Investor tier raises how much the chest can hold, so heavy spenders still gain from each tier
 function invShare() { const I = chT('invest'); return (I >= 2 ? LK.inv2 : LK.inv1) + (I >= 4 ? LK.inv4 + LK.stepAdd * Math.min(LK.stepMax, GS.invN || 0) : 0); }
@@ -4047,7 +4072,7 @@ function openChest() {
   earn(n); lstat('opens'); GS.cpaid = (GS.cpaid || 0) + n;
   if (GS.lootCarry >= 1) { const c = Math.round(GS.lootCarry); GS.lootCarry = 0; earn(c); toast('+' + fmtN(c) + ' Shards from old chest loot'); }
   GS.ipot = 0; GS.rpot = 0; GS.invK = {};
-  GS.chestAt = GS.t + chestEvery();
+  GS.chestProg = 0; GS.chestWaveGot = 0;   // v155: next cycle starts clean
   DROP_NOTE = ''; if (chT('drone')) guard('drop', () => orderDrone(chT('drone'), lootU()));
   refreshStats(); sfx('chest');
   return n;
@@ -4452,6 +4477,8 @@ function sovDmgBase(k) { return BOSS.dmg * (1 + BOSS.dmgGrow * 3) * 1.5 * (1 + S
 
 function miniBossCount(w) { return w < 20 ? 1 : 2 + Math.floor((w - 20) / 20); }
 function startWave(w) {
+  // v155: a wave restarted from its beginning (Continue after Save & Quit mid-wave) gives back the progress its earlier kills added
+  if (GS.chestWaveGot > 0) { if (!chestReady()) GS.chestProg = Math.max(0, chestProg() - GS.chestWaveGot); GS.chestWaveGot = 0; }
   resWaveStart(w);
   evOnWaveStart(w); chestWaveStart();
   GS.wave = w; GS.phase = 'wave'; WV.t0 = GS.t; if (w > 1) hideHint(); if (w === 1 && IGN.w1) { IGN.w1 = false; IGN.w1on = true; IGN.w1t = 0; } WV.queue = [];   /* v151: 'WAVE 1' shows when the countdown hits 0 */ WV.killed = 0; WV.boss = null;
@@ -4795,6 +4822,7 @@ function hurt(e, amt, src) {
 }
 function killEnemy(e, src) {
   if (e.dead) return; e.dead = true; e.hp = 0; GS.kills++; WV.killed += 1;
+  chestKillCredit();   // v155: chest charges by wave progress
   onWeaponKill(e, src);
   const coloMid = e.kind === 'colossus' && e.mini && (e.stage || 0) < COLO.stages.length - 1;   // v142: mini-boss Colossus pays its mini-boss reward on the final form only
   earn((coloMid ? ETYPES.colossus.sh : e.sh) * KILL_SH_MUL * GS.stats.golden);
@@ -4816,6 +4844,7 @@ function endWave() {
   resWaveEnd();   // v137: read the event before it is cleared
   evOnWaveEnd();
   chestWaveEnd();   // v98 Rush
+  if (!GS.over && GS.hp > 0) chestWaveCredit();   // v155: a cleared wave credits an exact 100%
   payWaveEnd();   // wave-clear bonus + Interest, once per wave clear, at the moment the intermission starts
   lateWaveEnd();
   // v154 (Chase): once a wave ends, health and shield fill back up so nobody drags the end of a wave out
@@ -8927,7 +8956,7 @@ function buyVend(id) {
   refreshStats(); return true;
 }
 function vendVisitEnd() { if (!GS.vendVisitBuy) return; GS.vendVisitBuy = false; GS.vendUses++; GS.vendReady = wavesDone() + 2; }   // v126: 2-wave cooldown, fixed
-const chestReady = () => GS.t >= GS.chestAt;
+const chestReady = () => chestProg() >= chestGoal() - 1e-9;   // v155: ready once wave progress reaches the goal
 function warp(st) {
   const dest = GS_ST.find((s) => s.key === 'portal' && s !== st); if (!dest || waveCdLeft(GS.warpReady) > 0 || !canPay(portalCost())) return false;
   const c = portalCost();
@@ -9266,7 +9295,7 @@ function bodyHtml(st) {
     if (crate) parts.push('a crate worth ' + fmtN(Math.round(lootValue(crate))) + ' waits in the middle');
     if (GS.drnQ && GS.drnQ.length) parts.push('the cargo drone comes at the start of the next wave');
     if (crate && crate.sealed && crate.sw > 0) parts.push('seal ' + Math.ceil(crate.sw) + ' s left');
-    let h = row({ id: 'chest', icon: 'n_chest', name: 'Treasure Chest', desc: (ready ? 'Ready: ' + fmtN(Math.round(chestAmount())) + ' Shards inside' : 'Refills in ' + fmtTime(GS.chestAt - GS.t) + ' \u00b7 ' + fmtN(Math.round(chestAmount())) + ' saved so far') + ' \u00b7 every ' + Math.round(chestEvery()) + ' s' + (parts.length ? ' \u00b7 ' + parts.join(' \u00b7 ') : '') + (GS.lootCarry >= 1 ? ' \u00b7 +' + fmtN(GS.lootCarry) + ' from old loot' : ''), cls: ready ? 'running' : '', btns: btn({ act: 'chest', label: ready ? 'Open' : 'Wait', ok: ready }) });
+    let h = row({ id: 'chest', icon: 'n_chest', name: 'Treasure Chest', desc: (ready ? 'Ready: ' + fmtN(Math.round(chestAmount())) + ' Shards inside' : 'Refilling: ' + Math.floor(chestFrac() * 100) + '% \u00b7 ' + fmtNum(chestProg(), 1) + ' / ' + fmtNum(chestGoal(), 2).replace(/\.?0+$/, '') + ' waves cleared \u00b7 ' + fmtN(Math.round(chestAmount())) + ' saved so far') + ' \u00b7 refills every ' + fmtNum(chestGoal(), 2).replace(/\.?0+$/, '') + ' waves' + (parts.length ? ' \u00b7 ' + parts.join(' \u00b7 ') : '') + (GS.lootCarry >= 1 ? ' \u00b7 +' + fmtN(GS.lootCarry) + ' from old loot' : ''), cls: ready ? 'running' : '', btns: btn({ act: 'chest', label: ready ? 'Open' : 'Wait', ok: ready }) });
     h += head('Chest paths', 'up to 2 paths \u00b7 only one past Tier 2');
     for (const p of CHEST_PATHS) {
       const t = chT(p.id), lock = chestLock(p.id), now = t ? p.tiers[t - 1] : null;
@@ -9289,7 +9318,7 @@ function bodyHtml(st) {
 }
 function sigOf(st) { // re-render the menu when something it shows changes
   if (!st) return ''; const k = st.key;
-  const tick = (k === 'treasury' || k === 'portal' || k === 'hatch' || k === 'vending' || k === 'ammo' || k === 'prism') ? Math.ceil(GS.t) : 0;
+  const tick = (k === 'treasury' ? Math.floor(chestFrac() * 1000) : (k === 'portal' || k === 'hatch' || k === 'vending' || k === 'ammo' || k === 'prism') ? Math.ceil(GS.t) : 0);
   return k + '|' + tick + '|' + GS.phase + '|' + GS.vendLock + '|' + GS.weapons.map((w) => w.id + w.craft + (w.tier || 0) + w.target + (k === 'ammo' ? w.ammo + ':' + (w.rl > 0) : '')).join() + '|' + GS.mounts.map((m) => m && m.id + m.craft).join() + '|' + (GS.drone && GS.drone.craft) + '|' + (GS.tw ? ['L', 'R'].map((q) => { const o = GS.tw[q] || {}; return +!!o.own + (o.craft || '') + (o.tier || 0) + ':' + (o.uses || 0); }).join() : '') + '|' + GS.perks.join() + '|' + GS.cores + "|" + waveArmour(GS.wave) + '|' + JSON.stringify(GS.chest || {}) + '|' + (GS.prism ? GS.prism.wid + GS.prism.ready : '') + GS.weapons.map((w) => (w.prism ? 'P' : '') + (w.inPrism ? 'I' : '')).join();
 }
 function renderPop() {
@@ -10563,6 +10592,7 @@ function startRun() {
   for (const st of GS_ST) { st.blocked = boxDist(st, P.x, P.y) <= 6; }
   const firstRun = !SAVE.runs; SAVE.runs++; persist(); UI.menuOn = false; menuEl.classList.remove('on'); clearTimeout(hintTO); if (firstRun) { $('#hint').classList.remove('gone'); HINTP = true; clearTimeout(hintTO); } else $('#hint').classList.add('gone');   // v151: the 12 s hint timer starts once the intro is done or skipped and the hint is visible
   WG.tx = -1; refreshStats(); GS.hp = GS.stats.maxHp;
+  chestMigrate(true);
   rsCapture();   // snapshot for the prep before wave 1
   csIntro();     // v47: run-start drop-in cutscene (New Run only)
 }
@@ -10676,7 +10706,7 @@ function init() {
 window.Game = { TT_GATE, ttBranchPts, playerHit, resHurt, applyBurn, applySlow, resBleed, resWavePay, resTick, resWaveEnd, resStats, ttCapsOwned, ttPrune, ttGateOk, RC, RT, TT, TT_N, TT_BY, TT_TOTAL, TT_RANKS, refreshResCache, ttBuy, ttRespec, TP_MAX, TP_TOTAL, BUILD_MAX, tpCost, ttBuyTP, ttRefund, ttBlocker, ttUsed, ttFree, ttBuildSwitch, ttBuildNew, ttBuildRename, ttBuildDelete, ttPop, openTree, ttClose, ttSelect, ttOpen, ttRank, ttSpent, maxWeapons, BLEEDS, resStatus, ttDraw, get HKW_() { return HKW; }, get AC_() { return AC; }, get LIMITER_() { return LIMITER; }, EVT, evGeom, evBlackout, speedDR, spinMulOf, buyTower, sellTower, buyTowerTier, twActivate, twDef, twCost, twWhy, twOffer, twState, get TW_BTN() { return TW_BTN; }, TWR, get TWBUS() { return TWBUS; },
   get music() { return MUS; }, musicLevel, sfxLevel, get sfxBus() { return SFXB; },
   get GS() { return GS; }, P, M, V, SAVE, WG, get EN() { return EN; }, get BUL() { return BUL; }, get TOWERS() { return TOWERS; }, get ST() { return GS_ST; }, joy, keysDown,
-  startRun, startWave, mkEnemy, prismInsert, prismGrab, buyChestTier, openChest, chestReady, chestAmount, chestEvery, CHEST_PATHS, get LOOT() { return GS.loot; }, lootU, LK, chT, chestLock, upCost, waveClearBonus, evGeom, chestCost, invCap, invShare, invPayout, rushK, prismCost, get DRN() { return GS.drn; }, dropSpot, enemiesInWave, lootValue, launchDrone, dropNote, PRISM, rpTotal, rpBank, haloVolley, HALO, get FX() { return FX; }, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
+  startRun, startWave, mkEnemy, prismInsert, prismGrab, buyChestTier, openChest, chestReady, chestAmount, chestGoal, chestProg, CHEST_PATHS, get LOOT() { return GS.loot; }, lootU, LK, chT, chestLock, upCost, waveClearBonus, evGeom, chestCost, invCap, invShare, invPayout, rushK, prismCost, get DRN() { return GS.drn; }, dropSpot, enemiesInWave, lootValue, launchDrone, dropNote, PRISM, rpTotal, rpBank, haloVolley, HALO, get FX() { return FX; }, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
   get CS() { return CS; }, get IGN() { return IGN; }, csSkip, csCancel, csIntro, continueRun, rsCapture, weaponDef, WEAPONS, CRAFTS, CRAFT_TIERS, DRONE, buyDroneTier, buyCraftTier, craftItem, droneDef, buyDrone, bodyHtml, endWave, get GARR() { return GARR; }, get XO() { return XO; }, hurt, audioInit, nz, get AC() { return AC; }, set AC(v) { AC = v; }, get SFXB() { return SFXB; }, set SFXB(v) { SFXB = v; }, get SAVE() { return SAVE; }, get WSFX_LAST() { return WSFX_LAST; }, wsfxPlay, weaponSfx, get WSFX_FAM() { return WSFX_FAM; }, get PORTALS() { return PORTALS; }, get WV() { return WV; }, xs, isBossWave, isSovWave, get MINES() { return MINES; }, MINE, INTERMISSION, FIRST_PREP,
   get cols() { return cols; }, get npInfo() { return { voices: MUS && MUS.info ? MUS.info() : null, track: MUS && MUS.track, failed: MUS && MUS.failed || '', state: typeof NP_STATE === 'string' ? NP_STATE : null, ac: AC ? AC.state : null, bus: MUS && MUS.bus ? MUS.bus.gain.value : null, dur: MUS && MUS.buf ? MUS.buf.duration : null, loop: MUS && MUS.src ? [MUS.src.loop, MUS.src.loopStart, MUS.src.loopEnd] : null, fallback: !!(MUS && !MUS.src && !MUS.buf && MUS.lay) }; }, musicApply, renderGame, drawStationsLive, get STA() { return STA; }, get mainCtx() { return mainCtx; }, get camX() { return camX; }, get camY() { return camY; },
   setCam(x, y) { camX = x; camY = y; }, setSpeed(k) { SPEED = k; }, tick, inputVec, get PORTALS() { return PORTALS; }, get WV() { return WV; }, get EBUL() { return EBUL; }, get TELE() { return TELE; }, get HAZ() { return HAZ; }, get SHOCK() { return SHOCK; }, MOVES, playerHit, HITLOG, deckBlocks, SOVX, sovWildKit, sovHp, sovDmg, get DECK() { return DECK; }, flowDir,
@@ -10787,6 +10817,7 @@ function continueRun() {
   }
   if (typeof GS.hatchUses !== 'number') GS.hatchUses = 0;
   if (typeof GS.warpUses !== 'number') GS.warpUses = 0;
+  refreshResCache(); chestMigrate(false, s.gs);   // v155: legacy chestAt timer -> wave progress
   runResetFx(); EN = []; EBUL = []; resetBossFx(); BUL = []; FX = []; SHARDS_FX = []; ZONES = []; LOBS = []; TRAIL = []; GT = []; PORTALS = []; PORTAL_RECENT = [];
   P.x = s.px; P.y = s.py; const q = resolveCollisions(P.x, P.y, P.r); P.x = q[0]; P.y = q[1]; camX = P.x; camY = P.y;
   refreshStats();
