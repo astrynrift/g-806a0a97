@@ -365,10 +365,14 @@ body:has(#menu.on) #settings:not(.on){transform:translate(-50%,-48%)}
 .tt-buy{width:100%;height:52px;border-radius:26px;display:flex;align-items:center;justify-content:center;gap:12px;background:var(--c);color:#0b0e18;font-weight:900;font-size:16px;letter-spacing:.08em}
 .tt-buy span{display:inline-flex;align-items:center;gap:5px;padding-left:12px;border-left:1.5px solid rgba(11,14,24,.3);font-variant-numeric:tabular-nums}
 .tt-buy svg{width:15px;height:15px}
+.tt-buy.capx{font-size:14px;letter-spacing:.04em}.tt-capc{color:#c9d4f5!important;opacity:1!important;font-weight:700}
 .tt-buy.poor{background:rgba(255,255,255,.07);color:#7d87a6;border:1px solid rgba(255,255,255,.12)}
 .tt-buy.poor span{border-color:rgba(255,255,255,.14)}
 .tt-buy .fr{color:#0b0e18;opacity:.8}.tt-buy .fr svg{color:#0b0e18}
 .tt-buy:active:not(.poor){transform:scale(.97)}
+/* v148 (Chase 2026-12-17): #tt button{color:inherit} outranks .tt-buy, so buy labels inherited the light sheet text and vanished on light buttons (Bridge near-white, Treasury gold...). Force dark ink on every enabled buy button, its price, Free label, divider and gem. */
+#tt .tt-buy:not(.poor),#tt .tt-buy:not(.poor) span,#tt .tt-buy:not(.poor) .fr,#tt .tt-buy:not(.poor) svg{color:#0b0e18}
+#tt .tt-buy:not(.poor) span{border-left-color:rgba(11,14,24,.35)}
 .tt-poor{margin-top:6px;text-align:center;font-size:12.5px;color:#9aa6c8}
 .tt-st{height:48px;display:grid;place-items:center;border-radius:24px;background:rgba(255,255,255,.05);color:#9aa6c8;font-weight:800}
 .tt-st.max{background:color-mix(in srgb,var(--c) 22%,transparent);color:#fff;letter-spacing:.14em}
@@ -2364,7 +2368,20 @@ function ttPrune(res) {
 }
 const ttCost = (o) => ttRank(o.id) >= o.r ? 0 : o.c[ttRank(o.id)];
 function ttVal(o, key, rank) { const v = o.fx[key]; if (Array.isArray(v)) return rank ? v[Math.min(rank, v.length) - 1] : 0; return v * rank; }
-function ttSpent() { let s = 0; for (const o of TT_N) { const k = ttRank(o.id); if (o.kind !== 'origin') for (let i = 0; i < k; i++) s += o.c[i]; } return s; }
+/* v148 (Chase 2026-12-17): escalating per-branch capstone cost. The k-th Tier 5 capstone taken in a branch costs TT_CAPSTEP[k-1] Talent Points
+   (1st = 1, 2nd = 5, 3rd = 10, 4th = 15), counted per branch. Totals for k capstones in a branch: 0, 1, 6, 16, 31, whatever the order they were taken.
+   Every other rank costs 1 Talent Point. ttSpent(res) = points a build uses; ttSpentCores = the old v137-v144 Core total, only for the one-time v145 refund. */
+const TT_CAPSTEP = [1, 5, 10, 15];
+const ttCapStep = (k) => TT_CAPSTEP[Math.min(Math.max(0, k), TT_CAPSTEP.length - 1)];
+const ttCapCum = (k) => { let s = 0; for (let i = 0; i < k; i++) s += ttCapStep(i); return s; };
+const ttBranchCaps = (b, res) => { res = res || SAVE.res; let n = 0; for (const o of TT_N) if (o.kind === 'cap' && o.b === b && (res[o.id] || 0) > 0) n++; return n; };
+function ttSpent(res) { res = res || SAVE.res; let s = 0; const caps = [0, 0, 0, 0, 0, 0]; for (const id in res) { const o = TT_BY[id], k = res[id] || 0; if (!o || o.kind === 'origin' || !(k > 0)) continue; if (o.kind === 'cap' && ttHasBranch(o)) caps[o.b]++; else s += k; } for (let b = 0; b < 6; b++) s += ttCapCum(caps[b]); return s; }
+/* point cost of the NEXT rank on a node */
+const ttPtCost = (o, res) => o && o.kind === 'cap' && ttHasBranch(o) ? ttCapStep(ttBranchCaps(o.b, res)) : 1;
+/* points given back by removing one rank of an owned node */
+const ttRefundPts = (o, res) => o && o.kind === 'cap' && ttHasBranch(o) ? ttCapStep(ttBranchCaps(o.b, res) - 1) : 1;
+const ttOrd = (n) => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
+function ttSpentCores() { let s = 0; for (const o of TT_N) { const k = ttRank(o.id); if (o.kind !== 'origin') for (let i = 0; i < k; i++) s += o.c[i]; } return s; }
 /* ---------- v145 (Chase 2026-12-16): a real spec tree. Cores unlock Talent Points (max 60, escalating price), every talent rank costs 1 point,
    Respec and single-rank refunds are free, and up to 10 free named builds share the same unlocked points. SAVE.res always IS the active build's res object. ---------- */
 const TP_MAX = 60, BUILD_MAX = 10;
@@ -2377,7 +2394,7 @@ const ttBuildName = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim(
 function ttSetup145() {
   /* one time: every Core spent on talents in v137-v144 comes back in full (old per-rank prices), and the tree starts empty under the point system */
   if (!SAVE.tpMigrated145) {
-    const back = ttSpent();
+    const back = ttSpentCores();
     if (back > 0) { SAVE.rp = (SAVE.rp || 0) + back; SAVE.tpRefund145 = back; }
     SAVE.res = {}; SAVE.tp = 0; SAVE.builds = [{ id: 1, name: 'Build 1', res: SAVE.res }]; SAVE.activeBuild = 0; SAVE.tpMigrated145 = 1; persist();
   }
@@ -2388,15 +2405,36 @@ function ttSetup145() {
     let id = b && Number.isInteger(b.id) && b.id > 0 ? b.id : i + 1; while (ids.has(id)) id++; ids.add(id);
     let res = ttCleanRes(b && b.res); if (ttResUsed(res) > SAVE.tp) res = {};   // never more ranks than unlocked points
     const cut = ttPrune(res); if (cut > 0) SAVE.tpFix146 = (SAVE.tpFix146 || 0) + cut;   // v146: trim builds that break the branch gates
+    const cut8 = ttTrimCaps148(res); if (cut8 > 0) SAVE.tpFix148 = (SAVE.tpFix148 || 0) + cut8;   // v148: trim capstones a v146-v147 build can no longer pay for under 1/5/10
     return { id, name: ttBuildName(b && b.name) || 'Build ' + (i + 1), res };
   });
   SAVE.activeBuild = Math.max(0, Math.min(SAVE.builds.length - 1, Math.floor(+SAVE.activeBuild || 0)));
   SAVE.res = SAVE.builds[SAVE.activeBuild].res;
-  if (SAVE.tpFix146 && !SAVE.tpFix146Saved) { SAVE.tpFix146Saved = 1; persist(); }
+  if ((SAVE.tpFix146 && !SAVE.tpFix146Saved) || (SAVE.tpFix148 && !SAVE.tpFix148Saved)) { SAVE.tpFix146Saved = 1; SAVE.tpFix148Saved = 1; persist(); }
+}
+/* v148: a build over SAVE.tp (or over 60) under the new capstone costs loses Tier 5 capstones, cheapest-to-remove first within the heaviest branch,
+   until it fits. Capstones are the outer ring, so removing one never breaks a link or a gate. Points go back to the free pool; SAVE.tp and Cores are untouched. */
+function ttTrimCaps148(res) {
+  let cut = 0; const lim = Math.min(TP_MAX, SAVE.tp);
+  while (ttSpent(res) > lim) {
+    let pick = null, pk = -1;
+    for (const o of TT_N) { if (o.kind !== 'cap' || !ttHasBranch(o) || !(res[o.id] > 0)) continue; const k = ttBranchCaps(o.b, res); if (k > pk) { pk = k; pick = o; } }
+    if (!pick) break; delete res[pick.id]; cut++;
+  }
+  if (ttSpent(res) > lim) { for (const k of Object.keys(res)) delete res[k]; }   // cannot happen (non-cap ranks are 1 pt each), kept as a safety net
+  return cut;
 }
 ttSetup145();
-const ttUsed = () => ttResUsed(SAVE.res);
+const ttUsed = () => ttSpent(SAVE.res);
 const ttFree = () => Math.max(0, SAVE.tp - ttUsed());
+/* v148: quote for taking the next rank of o: point cost, free points used, points to unlock, Core cost of those unlocks */
+function ttQuote(o) {
+  const pt = ttPtCost(o), spent = ttUsed(), free = Math.max(0, SAVE.tp - spent);
+  const over = spent + pt > TP_MAX;
+  const need = Math.max(0, pt - free); let cores = 0;
+  for (let i = 0; i < need; i++) cores += tpCost(SAVE.tp + i + 1);
+  return { pt, spent, free, over, left: TP_MAX - spent, need, useFree: Math.min(free, pt), cores, canPay: (SAVE.rp || 0) >= cores };
+}
 
 /* ---------- the cache read by gameplay: RC.key = summed talent value (0 when not owned). refreshResCache() runs at run start, buy and respec ---------- */
 const RC_KEYS = ['wDmg', 'wRate', 'crit', 'critD', 'mag', 'rld', 'last', 'surge', 'exec', 'var', 'crf', 'crc', 'bench', 'pza', 'pzf', 'pzs', 'rack', 'cft', 'six7', 'grand',
@@ -2941,9 +2979,12 @@ function ttRespec() {
    raises SAVE.tp by 1 (up to 60) and adds the rank, all in one go. The price depends only on the unlocked count, never on the node. */
 const ttNextCost = () => SAVE.tp < TP_MAX ? tpCost(SAVE.tp + 1) : Infinity;
 const ttCanAfford = () => ttFree() > 0 || (SAVE.tp < TP_MAX && (SAVE.rp || 0) >= ttNextCost());
+/* v148: 1-tap buying with multi-point capstones. Free points are used first; any shortfall (need) is unlocked with Cores in the same tap,
+   paying the exact v146 curve for each unlocked point. Blocked if the build would pass 60 points. */
 function ttBuy(o) {
-  if (!o || o.kind === 'origin') return false; const k = ttRank(o.id); if (k >= o.r || !ttOpen(o) || ttUsed() >= TP_MAX) return false;
-  if (ttFree() < 1) { if (SAVE.tp >= TP_MAX) return false; const c = ttNextCost(); if ((SAVE.rp || 0) < c) return false; SAVE.rp -= c; SAVE.tp++; }
+  if (!o || o.kind === 'origin') return false; const k = ttRank(o.id); if (k >= o.r || !ttOpen(o)) return false;
+  const q = ttQuote(o); if (q.over || !q.canPay) return false;
+  if (q.need > 0) { SAVE.rp -= q.cores; SAVE.tp += q.need; }
   SAVE.res[o.id] = k + 1; persist(); refreshResCache();
   TT.fx.push({ o, t: performance.now() }); sfx('buy'); ttHud(); ttSheet(); return true;
 }
@@ -2995,7 +3036,7 @@ function ttPop(on) {
   const len = SAVE.builds.length, pen = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 L4.6 16.2 L15.8 5 L19 8.2 L7.8 19.4 Z"/><path d="M13.6 7.2 L16.8 10.4"/></svg>',
     bin = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7 H19"/><path d="M9.5 7 V4.5 H14.5 V7"/><path d="M7 7 L8 20 H16 L17 7"/></svg>';
   const rows = SAVE.builds.map((b, i) => {
-    const act = i === SAVE.activeBuild, used = ttResUsed(b.res);
+    const act = i === SAVE.activeBuild, used = ttSpent(b.res);
     if (TT.popEdit === i) return '<div class="tt-prow on"><input class="tt-pin" id="ttPin" maxlength="20" autocomplete="off" enterkeyhint="done" aria-label="Build name" value="' + esc(b.name) + '"><button class="tt-psv" data-tt="bsave" data-i="' + i + '">Save</button></div>';
     return '<div class="tt-prow' + (act ? ' on' : '') + '"><button class="tt-pn" data-tt="bsel" data-i="' + i + '"><b>' + esc(b.name) + '</b><i>' + used + '/' + TP_MAX + ' pts</i></button>' +
       '<button class="tt-pi" data-tt="bren" data-i="' + i + '" aria-label="Rename">' + pen + '</button>' +
@@ -3018,6 +3059,7 @@ function ttSelect(o, keep) {
   TT.sel = o || null; ttSheet();
   if (o && !keep && TT.W) { const sx = ttSX(o.x), sy = ttSY(o.y), padR = TT.wide ? 340 : 0, padB = TT.wide ? 0 : TT.H * 0.5; if (sx < 50 || sx > TT.W - padR - 50 || sy < 50 || sy > TT.H - padB - 40) ttGo(o.x + padR / 2 / TT.z, o.y + padB / 2 / TT.z, TT.z); }
 }
+const isCap0 = (o) => o.kind === 'cap' && ttHasBranch(o);
 function ttSheet() {
   if (!TT.el) return;
   const sh = TT.el.querySelector('#ttSheet'), o = TT.sel;
@@ -3035,18 +3077,29 @@ function ttSheet() {
     if (!ttGateOk(o)) { const hv = ttBranchPts(o.b, o.t), nd = TT_GATE[o.t]; need += '<p class="tt-req">Need ' + nd + ' pts in ' + esc(TT_BR[o.b].name) + ' (you have ' + hv + '/' + nd + ')</p>'; }
   }
   if (o.kind === 'bridge') need += '<p class="tt-gate">Bridge: unlocks from the Tier 2 talent next to it in either branch. Its point does not count toward either branch.</p>';
-  else if (ttHasBranch(o) && o.t > 0) need += '<p class="tt-gate">Tier ' + o.t + ' \u00b7 needs ' + TT_GATE[o.t] + ' pts in ' + esc(TT_BR[o.b].name) + ' on lower tiers' + '</p>';
+  else if (ttHasBranch(o) && o.t > 0 && !isCap0(o)) need += '<p class="tt-gate">Tier ' + o.t + ' \u00b7 needs ' + TT_GATE[o.t] + ' pts in ' + esc(TT_BR[o.b].name) + ' on lower tiers' + '</p>';
+  if (isCap0(o)) {   /* v148: capstone cost line */
+    const bn = esc(TT_BR[o.b].name), kc = ttBranchCaps(o.b), rf0 = k > 0 ? ttRefundPts(o) : 0, pc0 = ttPtCost(o);
+    need += '<p class="tt-gate tt-capc">' + (k > 0 ? 'Owned \u00b7 ' + kc + ' capstone' + (kc === 1 ? '' : 's') + ' active in ' + bn + ' \u00b7 refunds ' + rf0 + ' pt' + (rf0 === 1 ? '' : 's')
+      : ttOrd(kc + 1) + ' capstone in ' + bn + ' \u00b7 ' + pc0 + ' pt' + (pc0 === 1 ? '' : 's') + (kc > 0 ? ' (each extra capstone in a branch costs more)' : '')) + '</p>';
+  }
   let btn, main, hint = '';
+  const isCap = o.kind === 'cap' && ttHasBranch(o), q = o.kind === 'origin' ? null : ttQuote(o);
   if (o.kind === 'origin') btn = '<div class="tt-st">Always unlocked</div>';
   else {
-    if (max) main = '<div class="tt-st max">MAXED</div>';
+    const pt = q.pt, lab = '+1 RANK' + (pt > 1 ? ' (' + pt + ' pts)' : '');
+    if (max && !isCap) main = '<div class="tt-st max">MAXED</div>';
+    else if (max) main = '<div class="tt-st max">OWNED</div>';
     else if (!open) { main = '<button class="tt-buy poor" data-tt="buy" disabled>LOCKED</button>'; }
-    else if (ttUsed() >= TP_MAX) { main = '<button class="tt-buy poor" data-tt="buy" disabled>' + TP_MAX + '/' + TP_MAX + ' CAP</button>'; hint = 'All ' + TP_MAX + ' talents in use. Refund a rank (−1 Rank) or Respec to free one.'; }
-    else if (free > 0) main = '<button class="tt-buy" data-tt="buy">+1 RANK<span class="fr">Free</span></button>';
-    else { const pc = ttNextCost(), have = SAVE.rp || 0, ok = have >= pc;   /* v147: 1 tap buys the next Talent Point with Cores and adds the rank */
-      main = '<button class="tt-buy' + (ok ? '' : ' poor') + '" data-tt="buy"' + (ok ? '' : ' disabled') + '>+1 RANK<span>' + TT_GEM + fmtN(pc) + '</span></button>';
-      if (!ok) hint = 'Need ' + fmtN(pc - have) + ' more Cores (next talent costs ' + fmtN(pc) + ' Cores)'; }
-    const sub = k > 0 ? '<button class="tt-sub" data-tt="refund"' + (blk ? ' disabled' : '') + '>\u22121 Rank</button>' : '';
+    else if (q.over) { main = '<button class="tt-buy poor capx" data-tt="buy" disabled>Need ' + pt + (pt === 1 ? ' pt (' : ' pts (') + q.left + ' left)</button>';
+      hint = 'Need ' + pt + (pt === 1 ? ' pt (' : ' pts (') + q.left + ' left in ' + TP_MAX + '-pt cap). Refund a rank (\u22121 Rank) or Respec to free some.'; }
+    else if (q.need === 0) main = '<button class="tt-buy" data-tt="buy">' + lab + '<span class="fr">Free</span></button>';
+    else { const ok = q.canPay, have = SAVE.rp || 0;   /* v147/v148: 1 tap unlocks the missing Talent Points with Cores and adds the rank */
+      main = '<button class="tt-buy' + (ok ? '' : ' poor') + '" data-tt="buy"' + (ok ? '' : ' disabled') + '>' + lab + '<span>' + TT_GEM + fmtN(q.cores) + '</span></button>';
+      if (!ok) hint = 'Need ' + fmtN(q.cores - have) + ' more Cores (' + (q.need > 1 ? 'unlocking ' + q.need + ' pts costs ' : 'next talent costs ') + fmtN(q.cores) + ' Cores)';
+      else if (q.useFree > 0 && q.need < pt) hint = 'Uses ' + q.useFree + ' free + buys ' + q.need + ' pts'; }
+    const rf = k > 0 ? ttRefundPts(o) : 0;
+    const sub = k > 0 ? '<button class="tt-sub" data-tt="refund"' + (blk ? ' disabled' : '') + '>\u22121 Rank' + (rf > 1 ? ' (+' + rf + ' pts)' : '') + '</button>' : '';
     if (k > 0 && blk) hint = (hint ? hint + '<br>' : '') + '\u22121 Rank: ' + blk.why + '.';
     btn = '<div class="tt-ft2">' + sub + main + '</div>' + (hint ? '<div class="tt-poor">' + hint + '</div>' : '');
   }
@@ -3097,7 +3150,7 @@ function ttDraw(t) {
   for (const o of TT_N) {
     const x = ttSX(o.x), y = ttSY(o.y), R = TT_NODE_R[o.kind] * z;
     if (x < -R - 80 || x > W + R + 80 || y < -R - 60 || y > H + R + 60) continue;
-    const k = ttRank(o.id), open = ttOpen(o), col = ttCol(o), max = k >= o.r, can = open && !max && o.kind !== 'origin' && used147 < TP_MAX && (fr > 0 || (SAVE.tp < TP_MAX && rp >= tpCost(SAVE.tp + 1)));   /* v147: glow when a free point or enough Cores */
+    const k = ttRank(o.id), open = ttOpen(o), col = ttCol(o), max = k >= o.r, can = open && !max && o.kind !== 'origin' && (() => { const q = ttQuote(o); return !q.over && q.canPay; })();   /* v148: glow only if it fits the 60-pt cap and the Cores for any missing points are there */   /* v147: glow when a free point or enough Cores */
     if (o.kind === 'origin') {
       const g = c.createRadialGradient(x, y, 0, x, y, R * 1.9); g.addColorStop(0, 'rgba(238,243,255,0.55)'); g.addColorStop(0.45, 'rgba(160,190,255,0.16)'); g.addColorStop(1, 'rgba(160,190,255,0)');
       c.fillStyle = g; c.beginPath(); c.arc(x, y, R * 1.9, 0, 6.2832); c.fill();
