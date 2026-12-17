@@ -4818,6 +4818,8 @@ function endWave() {
   chestWaveEnd();   // v98 Rush
   payWaveEnd();   // wave-clear bonus + Interest, once per wave clear, at the moment the intermission starts
   lateWaveEnd();
+  // v154 (Chase): once a wave ends, health and shield fill back up so nobody drags the end of a wave out
+  if (!GS.over && GS.hp > 0 && GS.stats) { GS.hp = GS.stats.maxHp; if (GS.stats.shieldMax > 0) GS.shield = Math.max(GS.shield || 0, GS.stats.shieldMax); GS.shieldT = 0; }
   GS.phase = 'break'; GS.phaseT = INTERMISSION; SAVE.best = Math.max(SAVE.best, GS.wave); persist(); WV.full = null; rsCapture();
   if (GS.vendLock > 0) GS.vendLock--;
   sfx('clear');
