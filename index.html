@@ -2086,7 +2086,7 @@ const resOnce = (id) => !!resLv(id);
    Row format: [id, name, ranks, icon, effects {key: per-rank value | [cumulative values]}, description ({v} = value at that rank)] ---------- */
 const TT_BR = [
   { key: 'arsenal', name: 'Arsenal', full: 'Arsenal & Weapons', col: '#ff7a45' },
-  { key: 'forge', name: 'Forge', full: 'Forge & Constructs', col: '#38d9ff' },
+  { key: 'momentum', name: 'Momentum', full: 'Momentum & Flow', col: '#38d9ff' },   // v143: Momentum replaces the Forge branch
   { key: 'elements', name: 'Elements', full: 'Elements & Statuses', col: '#c084fc' },
   { key: 'survival', name: 'Survival', full: 'Survival & Resilience', col: '#4ade80' },
   { key: 'treasury', name: 'Treasury', full: 'Treasury & Economy', col: '#ffd23f' },
@@ -2102,7 +2102,7 @@ const TT_ROWS = [
      ['a_exec', 'Executioner', 3, 'skull', { exec: 0.08 }, 'Weapons deal +{v}% damage to enemies below 25% health'],
      ['a_rld', 'Steady Hands', 4, 'reload', { rld: 0.025 }, '+{v}% reload speed'],
      ['a_last', 'Last Round', 3, 'bullet', { last: 0.15 }, 'The last round in each magazine deals +{v}% damage']],
-    [['a_crf', 'Crit Refund', 2, 'refund', { crf: 0.06 }, 'Weapon crits have a {v}% chance to put 1 round back in the magazine'],
+    [['a_crf', 'Crit Refund', 2, 'refund', { crf: 0.06 }, 'Each weapon crit has a {v}% chance to put 1 round back into that weapon\u2019s magazine'],
      ['a_crc', 'Crit Recharge', 2, 'clock', { crc: 0.05 }, 'Each weapon crit shaves {v} s off that weapon\u2019s next reload (up to 1 s banked)', 's'],
      ['a_var', 'Arsenal Variety', 3, 'swords', { var: 0.005 }, 'Each weapon you have equipped gives +{v}% weapon damage'],
      ['a_surge', 'Reload Surge', 3, 'surge', { surge: 0.06 }, 'After a reload, that weapon\u2019s next 3 shots deal +{v}% damage'],
@@ -2111,41 +2111,41 @@ const TT_ROWS = [
      ['a_pza', 'Prism Aura', 2, 'aura', { pza: 0.04 }, 'Weapons in the slots next to a Prismatic weapon deal +{v}% damage'],
      ['a_rack', 'Full Rack', 1, 'rack', { rack: 0.05 }, 'While every weapon slot is filled, +{v}% weapon damage'],
      ['a_cft', "Craftsman's Deal", 3, 'hammer', { cft: 0.02 }, 'Weapon crafts and weapon craft tiers cost {v}% less'],
-     ['a_pzf', 'Fast Prism', 1, 'hourglass', { pzf: 1 }, 'The Prism finishes in 16 seconds instead of 20']],
-    [['a_grand', 'Grand Arsenal', 1, 'crown', { grand: 0.01 }, 'Every weapon gains +1% damage for each weapon you have equipped'],
+     ['a_pzf', 'Fast Prism', 1, 'hourglass', { pzf: 1 }, 'The Prism finishes crafting in 16 s instead of 20 s']],
+    [['a_grand', 'Grand Arsenal', 1, 'crown', { grand: 0.01 }, 'Every weapon gains +1% weapon damage for each weapon you have equipped'],
      ['six7', '6,7', 1, 'six7', { six7: 1 }, 'Unlocks a 7th weapon slot. Carry 7 weapons instead of 6']],
   ],
-  [ // 1 Forge & Constructs
-    [['f_pow', 'Forge Power', 5, 'gear', { fPow: 0.03 }, 'Forge creations deal +{v}% damage']],
-    [['f_foc', 'Forge Focus', 3, 'target', { fFoc: 0.03 }, 'Forge creations deal +{v}% damage to Bosses, Sovereigns and mini bosses'],
-     ['f_tmp', 'Forge Tempo', 4, 'rotor', { fRate: 0.025 }, 'Forge creations fire +{v}% faster'],
-     ['f_disc', 'Forge Discount', 3, 'coin', { fDisc: 0.03 }, 'Forge creations and their crafts cost {v}% less']],
-    [['f_tough', 'Tough Work', 2, 'hexbreak', { fTough: 0.05 }, 'Forge creations deal +{v}% damage to enemies with toughness'],
-     ['f_open', 'Opening Pulse', 3, 'pulse', { fOpen: 0.12 }, 'For the first 5 s of each wave, Forge creations deal +{v}% damage'],
-     ['f_sight', 'Shared Sights', 2, 'eye', { fCrit: 0.10 }, 'Forge creation crits deal +{v}% more damage'],
-     ['f_tune', 'Tuned Crafts', 3, 'wrench', { fTune: 0.03 }, 'Forge craft tiers cost {v}% less']],
-    [['f_alarm', 'Boss Alarm', 2, 'alarm', { fAlarm: 0.12 }, 'On Boss and Sovereign waves, Forge creations fire +{v}% faster for the first 8 s'],
-     ['f_echo', 'Crit Echo', 2, 'echo', { fEcho: 0.08 }, 'When a weapon crits, Forge creations deal +{v}% damage for 1.5 s'],
-     ['f_res', 'Forge Resonance', 3, 'link', { fRes: 0.015 }, 'Each Forge creation you own gives your weapons +{v}% damage'],
-     ['f_wres', 'Weapon Resonance', 3, 'resonance', { fWres: 0.02 }, 'Each Tier 5 weapon you own gives Forge creations +{v}% damage'],
-     ['f_link', 'Status Link', 2, 'chain', { fLink: 0.05 }, 'Forge creation hits have a {v}% chance to Burn, Bleed, Chill or Shred']],
-    [['f_guard', 'Forge Guard', 2, 'shieldgear', { fGuard: 0.08 }, 'While you are below 50% health, Forge creations deal +{v}% damage'],
-     ['f_od', 'Overdrive Core', 2, 'core', { fOd: 0.25 }, 'Once per wave, dropping below 40% health gives Forge creations +{v}% damage for 4 s'],
-     ['f_bloom', 'Late Bloom', 3, 'sprout', { fBloom: 0.01 }, 'Forge creations gain +{v}% damage every 25 waves (up to 8 times)'],
-     ['f_kill', 'Salvage Protocol', 1, 'gem', { fKill: 0.08 }, 'Enemies killed by Forge creations drop +{v}% Shards']],
-    [['f_master', 'Master Constructor', 1, 'drone', { fPow: 0.12, fRate: 0.08 }, 'Forge creations deal +12% damage and fire +8% faster'],
-     ['f_live', 'Living Forge', 1, 'heartgear', { fLive: 0.02 }, 'Every 10 waves, Forge creations gain +2% damage for the rest of the run (up to +12%)']],
+  [ // 1 Momentum & Flow (v143, replaces Forge & Constructs): movement, kiting, kill streaks
+    [['m_spd', 'Light Feet', 5, 'mfeet', { mSpd: 0.015 }, '+{v}% move speed']],
+    [['m_mag', 'Crate Magnet', 3, 'mmagnet', { mMag: [80, 140, 200] }, 'Drone Drop crates up to {v} away from you are pulled toward you', 'n'],
+     ['m_run', 'Run and Gun', 4, 'mrun', { mRun: 0.02 }, 'While you are moving, weapons fire +{v}% faster'],
+     ['m_rld', 'Stride Reload', 3, 'mreload', { mRld: 0.04 }, 'While you are moving, weapons reload +{v}% faster']],
+    [['m_far', 'Long Kite', 2, 'mfar', { mFar: 0.06 }, 'Your hits deal +{v}% damage to enemies more than 200 away'],
+     ['m_open', 'Wave Rush', 3, 'mopen', { mOpen: 0.06 }, 'For the first 6 s of each wave, +{v}% move speed and +{v}% weapon fire rate'],
+     ['m_near', 'Close Quarters', 2, 'mnear', { mNear: 0.06 }, 'Your hits deal +{v}% damage to enemies within 150 of you'],
+     ['m_proj', 'Swift Shots', 3, 'mproj', { mProj: 0.05 }, '+{v}% projectile speed']],
+    [['m_streak', 'Flow Streak', 2, 'mstreak', { mStreak: 0.01 }, 'Each kill within 2 s of the last adds +{v}% move speed and +{v}% weapon fire rate (up to 5 stacks)'],
+     ['m_blast', 'Wide Wake', 2, 'mblast', { mBlast: 0.04 }, '+{v}% blast and area radius'],
+     ['m_multi', 'Crowd Burst', 3, 'mmulti', { mMulti: 0.05 }, 'Killing 3 enemies within 1 s gives +{v}% damage for 3 s'],
+     ['m_pace', 'Gathering Pace', 3, 'mclock', { mPace: 0.03 }, 'After moving for 2 s without stopping, +{v}% move speed until you stop'],
+     ['m_surge', 'Kill Surge', 2, 'msurge', { mSurge: 0.06 }, 'Every 12 kills, +{v}% weapon fire rate for 3 s']],
+    [['m_slip', 'Slipstream', 2, 'mslip', { mSlip: 0.06 }, 'After you take a hit, +{v}% move speed for 2 s'],
+     ['m_burst', 'Multi-Kill Rush', 2, 'mburst', { mBurst: 0.05 }, 'Killing 5 enemies within 2 s gives +{v}% move speed and +{v}% weapon fire rate for 4 s'],
+     ['m_range', 'Far Reach', 3, 'mrange', { mRange: 0.03 }, '+{v}% weapon range'],
+     ['m_crate', 'Crate Rush', 1, 'mcrate', { mCrate: 0.10 }, 'Picking up a Drone Drop crate gives +10% move speed for 3 s']],
+    [['m_perp', 'Perpetual Motion', 1, 'mperp', { mPerp: 1 }, 'While you keep moving, you build up to +15% damage and +10% move speed over 4 s. Stopping resets it'],
+     ['m_flow', 'Unstoppable Flow', 1, 'mflow', { mFlow: 1 }, 'Every 20 kills, gain +25% weapon fire rate and +15% move speed for 4 s']],
   ],
   [ // 2 Elements & Statuses
-    [['e_uburn', 'Universal Burn', 3, 'flame', { pBurn: [0.04, 0.07, 0.10] }, 'Every weapon hit has a {v}% chance to set the enemy on fire (2 s burn)']],
-    [['e_ubleed', 'Universal Bleed', 3, 'blood', { pBleed: [0.04, 0.07, 0.10] }, 'Every weapon hit has a {v}% chance to make the enemy Bleed (3 s)'],
+    [['e_uburn', 'Universal Burn', 3, 'flame', { pBurn: [0.04, 0.07, 0.10] }, 'Every weapon hit has a {v}% chance to Burn the enemy for 30% of that hit\u2019s damage per second (at least 1) for 2 s']],
+    [['e_ubleed', 'Universal Bleed', 3, 'blood', { pBleed: [0.04, 0.07, 0.10] }, 'Every weapon hit has a {v}% chance to make the enemy Bleed for 20% of that hit\u2019s damage per second (at least 1) for 3 s'],
      ['e_hot', 'Hotter Burns', 4, 'flames', { burn: 0.05 }, '+{v}% burn and bleed damage'],
-     ['e_uchill', 'Universal Chill', 3, 'snow', { pChill: [0.04, 0.07, 0.10] }, 'Every weapon hit has a {v}% chance to Chill the enemy (25% slow)']],
-    [['e_melt', 'Thermal Melt', 2, 'melt', { melt: 0.06 }, 'Burning enemies have {v}% less toughness'],
+     ['e_uchill', 'Universal Chill', 3, 'snow', { pChill: [0.04, 0.07, 0.10] }, 'Every weapon hit has a {v}% chance to Chill the enemy, slowing it by 25% for 1.2 s']],
+    [['e_melt', 'Thermal Melt', 2, 'melt', { melt: 0.06 }, 'Burning enemies have {v}% less toughness (toughness divides the damage they take)'],
      ['e_ling', 'Lingering Status', 3, 'hourglass', { ling: 0.08 }, 'Talent statuses (Burn, Bleed, Chill, Shred) last +{v}% longer'],
-     ['e_uacid', 'Universal Acid', 3, 'acid', { pAcid: [0.04, 0.07, 0.10] }, 'Every weapon hit has a {v}% chance to Shred the enemy\u2019s toughness (2 s)'],
+     ['e_uacid', 'Universal Acid', 3, 'acid', { pAcid: [0.04, 0.07, 0.10] }, 'Every weapon hit has a {v}% chance to Shred the enemy, halving its toughness for 2 s'],
      ['e_chill', 'Deeper Chill', 4, 'snowflake2', { chillT: 0.05 }, 'Chill, slow and freeze effects last +{v}% longer']],
-    [['e_spread', 'Status Spread', 1, 'spread', { spread: 1 }, 'When a burning or bleeding enemy dies, the nearest enemy catches it'],
+    [['e_spread', 'Status Spread', 1, 'spread', { spread: 1 }, 'When a burning or bleeding enemy dies, the nearest enemy within 150 catches the same Burn or Bleed for its remaining time'],
      ['e_corr', 'Corroded', 2, 'drops', { corr: 0.04 }, 'Shredded enemies take +{v}% damage from everything'],
      ['e_mom', 'Momentum', 3, 'boot', { mom: 0.02 }, 'While you are moving, +{v}% weapon damage'],
      ['e_combo', 'Combo Status', 2, 'combo', { combo: 0.06 }, 'Weapon hits on enemies with 2 or more statuses deal +{v}% damage'],
@@ -2155,43 +2155,43 @@ const TT_ROWS = [
      ['e_chain', 'Chain Reaction', 2, 'reaction', { chain: 0.20 }, 'Every 8 kills, your next weapon hit deals +{v}% damage'],
      ['e_meltd', 'Meltdown', 2, 'meltdown', { meltd: 0.08 }, 'Enemies that are both burning and shredded take +{v}% damage'],
      ['e_clean', 'Clean Wave', 2, 'sparkle', { clean: 0.04 }, 'Clear a wave without losing health and deal +{v}% damage all next wave'],
-     ['e_sacid', 'Sharper Acid', 3, 'acid2', { acid: 0.05 }, 'Shred and acid strip {v}% more toughness'],
+     ['e_sacid', 'Sharper Acid', 3, 'acid2', { acid: 0.05 }, 'Shred and acid strip an extra {v}% of toughness (a normal Shred halves it; at least 30% of toughness always remains)'],
      ['e_cold', 'Cold Snap', 2, 'coldsnap', { cold: 0.05 }, 'Chilled or frozen enemies deal {v}% less damage to you']],
     [['e_harm', 'Elemental Harmony', 1, 'harmony', { harm: 0.10 }, 'Enemies with 2 or more statuses take +10% damage from everything'],
-     ['e_tempo', 'Perfect Tempo', 1, 'metronome', { tempo: 1 }, 'Your kill streak carries over between waves']],
+     ['e_tempo', 'Perfect Tempo', 1, 'metronome', { tempo: 1 }, 'Your kill streak (kills within 2 s of each other) carries over between waves']],
   ],
   [ // 3 Survival & Resilience
     [['s_hull', 'Reinforced Hull', 5, 'heart', { hp: 5 }, '+{v} max health', 'n']],
-    [['s_mend', 'Slow Mend', 4, 'plus', { regen: 0.12 }, '+{v} health per second', 'f'],
+    [['s_mend', 'Slow Mend', 4, 'plus', { regen: 0.12 }, 'Regenerate +{v} health per second', 'f'],
      ['s_plate', 'Thick Plating', 5, 'plate', { def: 0.005 }, 'Take {v}% less damage'],
      ['s_feet', 'Quick Feet', 4, 'boot', { spd: 0.012 }, '+{v}% move speed']],
     [['s_cell', 'Shield Cell', 3, 'shield', { shield: 0.01 }, '+{v}% of max health as a recharging shield'],
-     ['s_barb', 'Barbed Hull', 3, 'thorns', { thorns: 0.02 }, '+{v}% Thorns (damage sent back to attackers)'],
-     ['s_fast', 'Fast Recharge', 3, 'recharge', { fastRe: 0.25 }, 'Your shield starts recharging {v} s sooner', 's'],
+     ['s_barb', 'Barbed Hull', 3, 'thorns', { thorns: 0.02 }, 'Attackers that touch you take an extra {v}% of their hit\u2019s damage back'],
+     ['s_fast', 'Fast Recharge', 3, 'recharge', { fastRe: 0.25 }, 'Your shield starts recharging {v} s sooner (normally after 5 s without being hit)', 's'],
      ['s_blast', 'Blast Padding', 2, 'blastpad', { blast: 0.06 }, 'Take {v}% less damage from explosions and hazards']],
     [['s_regen', 'Regen Guard', 2, 'regen', { regG: 0.20 }, 'Regeneration is {v}% stronger while you are below 50% health'],
      ['s_over', 'Overheal Trickle', 2, 'overheal', { over: 0.05 }, 'Healing past max health becomes shield, up to {v}% of max health extra'],
      ['s_skin', 'Tough Skin', 2, 'skin', { skin: 0.02 }, 'While your shield is up, take {v}% less damage'],
-     ['s_spike', 'Spike Back', 2, 'spikeback', { spike: [0.5, 1] }, 'Thorns also hit ranged attackers back at {v}% value'],
+     ['s_spike', 'Spike Back', 2, 'spikeback', { spike: [0.5, 1] }, 'Your Thorns also hit back enemies that damage you from range, at {v}% of your Thorns value'],
      ['s_rush', 'Shield Break Rush', 2, 'wing', { srush: 0.12 }, 'When your shield breaks, +{v}% move speed for 2 s'],
      ['s_grit', 'Low Grit', 2, 'grit', { grit: 0.04 }, 'Below 30% health, take {v}% less damage']],
     [['s_scb', 'Second Chance Boost', 1, 'revive', { scb: 0.15 }, 'Second Wind brings you back with 65% health instead of 50%'],
-     ['s_ssh', 'Second Shield', 1, 'shield2', { ssh: 1 }, 'Coming back with Second Wind also refills your shield'],
+     ['s_ssh', 'Second Shield', 1, 'shield2', { ssh: 1 }, 'Coming back with Second Wind also refills your shield to full'],
      ['s_iron', 'Iron Will', 2, 'fist', { iron: 0.05 }, 'Below 25% health, deal +{v}% damage'],
-     ['s_bash', 'Shield Bash', 1, 'bash', { bash: 0.15 }, 'When your shield breaks, nearby enemies take damage equal to 15% of your max health (no knockback)'],
+     ['s_bash', 'Shield Bash', 1, 'bash', { bash: 0.15 }, 'When your shield breaks, enemies within 150 take damage equal to 15% of your max health (no knockback)'],
      ['s_bg', 'Break Guard', 2, 'guard', { bg: 0.06 }, 'For 2 s after your shield breaks, take {v}% less damage']],
-    [['s_last', 'Last Stand', 1, 'laststand', { last1: 1 }, 'Once per run, a hit that would finish you leaves you at 1 health with 1.5 s of safety'],
-     ['s_unb', 'Unbroken', 1, 'unbroken', { unb: 1 }, 'The first time your shield breaks each wave, it instantly refills to 30%']],
+    [['s_last', 'Last Stand', 1, 'laststand', { last1: 1 }, 'Once per run, a hit that would finish you leaves you at 1 health, and nothing can hurt you for 1.5 s'],
+     ['s_unb', 'Unbroken', 1, 'unbroken', { unb: 1 }, 'The first time your shield breaks each wave, it instantly refills to 30% of its maximum']],
   ],
   [ // 4 Treasury & Economy (plus farming)
     [['t_stash', 'Starting Stash', 4, 'pouch', { stash: 40 }, 'Start every run with +{v} Shards', 'n']],
     [['t_gild', 'Gilded Hands', 5, 'gem', { gold: 0.015 }, '+{v}% Shards from kills'],
      ['t_clear', 'Clear Bonus', 4, 'flag', { clear: 0.03 }, '+{v}% Shards from wave clears'],
-     ['t_pocket', 'Pocket Savings', 3, 'piggy', { pocket: 0.005 }, 'Each wave clear pays {v}% of the Shards you are holding (up to 1 wave-clear bonus)']],
+     ['t_pocket', 'Pocket Savings', 3, 'piggy', { pocket: 0.005 }, 'Each wave clear pays {v}% of the Shards you are holding, up to the wave-clear bonus for that wave']],
     [['t_veins', 'Rich Veins', 3, 'veins', { veins: 0.02 }, 'Kills have a {v}% chance to drop double Shards'],
      ['t_faster', 'Faster Chest', 3, 'chestclock', { chestSpd: 0.03 }, 'The Treasury chest refills {v}% faster'],
      ['t_csave', 'Chest Savings', 3, 'chesttag', { chestSave: 0.03 }, 'Chest path tiers cost {v}% less'],
-     ['t_trade', 'Trade-In', 3, 'trade', { refund: 0.02 }, 'Selling refunds {v}% more']],
+     ['t_trade', 'Trade-In', 3, 'trade', { refund: 0.02 }, 'Selling weapons, towers, the Drone and Forge creations refunds {v}% more of what you spent']],
     [['t_salv', 'Lucky Salvage', 2, 'clover', { salv: 0.10 }, 'Mini bosses drop bonus Shards worth {v}% of the wave-clear bonus'],
      ['t_purse', 'Wave Purse', 2, 'purse', { purse: 0.15 }, 'Every 10th wave clear pays bonus Shards worth {v}% of the wave-clear bonus'],
      ['t_path', 'Path Boost', 3, 'chestup', { chestK: 0.03 }, 'Chest openings and Drone Drop crates pay +{v}% more'],
@@ -2199,8 +2199,8 @@ const TT_ROWS = [
      ['t_bounty', 'Boss Bounty', 3, 'crownc', { bossB: 0.08 }, 'Bosses and Sovereigns drop bonus Shards worth {v}% of the wave-clear bonus']],
     [['t_siphon', 'Core Siphon', 2, 'siphon', { siphon: 0.35 }, 'Every 10th wave clear has a {v}% chance to give +1 Core'],
      ['t_deep', 'Deep Savings', 2, 'vaultdoor', { deep: 0.5 }, 'Raises the Pocket Savings cap by +{v}% of the wave-clear bonus'],
-     ['t_blab', 'Bargain Lab', 1, 'flask2', { blab: 0.15 }, 'Your first Lab perk each run costs 15% less'],
-     ['t_refund', 'Refund Master', 2, 'refund', { refund: 0.03 }, 'Selling refunds {v}% more'],
+     ['t_blab', 'Bargain Lab', 1, 'flask2', { blab: 0.15 }, 'Your first Lab perk purchase each run costs 15% less'],
+     ['t_refund', 'Refund Master', 2, 'refund', { refund: 0.03 }, 'Selling weapons, towers, the Drone and Forge creations refunds {v}% more of what you spent'],
      ['t_echest', 'Event Chest', 2, 'eventchest', { echest: 0.10 }, 'Clearing an event wave adds Shards worth {v}% of the wave-clear bonus to the chest']],
     [['t_vault', 'Golden Vault', 1, 'chest', { chestK: 0.10 }, 'Chest openings and Drone Drop crates pay +10% more'],
      ['t_age', 'Golden Age', 1, 'sun', { gAge: 0.02 }, 'Each Lab perk you own this run gives +2% Shards from kills']],
@@ -2221,7 +2221,7 @@ const TT_ROWS = [
      ['x_giant', 'Giant Slayer', 2, 'giant', { giant: 0.04 }, '+{v}% damage to the enemy with the most health'],
      ['x_break', 'Boss Breaker', 1, 'cracked', { bbreak: 0.05 }, 'Bosses and Sovereigns take +5% damage while below 25% health']],
     [['x_core', 'Core Bonus', 2, 'coreplus', { coreB: 1 }, 'Bosses and Sovereigns drop +{v} extra Core', 'n'],
-     ['x_late', 'Late Hunter', 2, 'moon', { late: 0.03 }, 'After wave 100, +{v}% damage to Bosses and Sovereigns'],
+     ['x_late', 'Late Hunter', 2, 'moon', { late: 0.03 }, 'From wave 101 on, +{v}% damage to Bosses and Sovereigns'],
      ['x_estreak', 'Event Streak', 2, 'estreak', { estreak: 0.04 }, 'After you survive an event wave, deal +{v}% damage for the whole next wave'],
      ['x_fade', 'Toughness Fade', 1, 'fade', { fade: 0.02 }, 'Enemies with toughness take +2% damage every 50 waves (up to +10%)']],
     [['x_apex', 'Apex Predator', 1, 'fang', { bossD: 0.10, miniD: 0.10 }, '+10% damage to Bosses, Sovereigns and mini bosses'],
@@ -2231,9 +2231,9 @@ const TT_ROWS = [
 ];
 /* cross-branch bridges: sit on the border between branch b and b+1, connect both sides */
 const TT_BRIDGES = [
-  ['x01', 'Linked Arms', 'bridge01', { allDmg: 0.03 }, 'Weapons and Forge creations deal +3% damage'],
-  ['x12', 'Charged Cores', 'bridge12', { fStat: 0.10 }, 'Forge creations deal +10% damage to enemies with any status'],
-  ['x23', 'Cauterize', 'bridge23', { statTaken: 0.06 }, 'Enemies with any status deal 6% less damage to you'],
+  ['x01', 'Running Fire', 'bridge01', { mRun: 0.05 }, 'While you are moving, weapons fire +5% faster'],
+  ['x12', 'Scorched Trail', 'bridge12', { mTrail: 0.15 }, 'While you are moving, your Burn and Bleed deal +15% damage'],
+  ['x23', 'Cauterize', 'bridge23', { statTaken: 0.06 }, 'Enemies that are burning, bleeding, chilled, frozen or shredded deal 6% less damage to you'],
   ['x34', "Survivor's Pay", 'bridge34', { survPay: 0.10 }, 'Clear a wave without dropping below 50% health for +10% wave-clear Shards'],
   ['x45', 'Trophy Hunter', 'bridge45', { miniB: 0.10 }, 'Mini bosses drop bonus Shards worth 10% of the wave-clear bonus'],
   ['x50', "Hunter's Mark", 'bridge50', { hmark: 0.10 }, 'Weapon crits on Bosses, Sovereigns and mini bosses deal +10% damage'],
@@ -2282,6 +2282,22 @@ const TT_TOTAL = TT_N.reduce((s, o) => s + (o.kind === 'origin' ? 0 : o.c.reduce
 const TT_RANKS = TT_N.reduce((s, o) => s + (o.kind === 'origin' ? 0 : o.r), 0);
 const ttCol = (o) => o.b >= 0 && o.b < 6 ? TT_BR[o.b].col : o.b === 6 ? '#e6ecff' : '#eef3ff';
 /* save: { id: rank }. Old saves: anything that is not a current talent id is dropped (Cores were never spent on it) */
+/* v143: the Forge branch was replaced by Momentum. Every Core spent on an old f_* Forge talent (v137-v142) is refunded in full, once, and the old keys are removed. */
+const TT_FORGE_OLD = { f_pow: [[0, 5]], f_foc: [[1, 3]], f_tmp: [[1, 4]], f_disc: [[1, 3]], f_tough: [[2, 2]], f_open: [[2, 3]], f_sight: [[2, 2]], f_tune: [[2, 3]],
+  f_alarm: [[3, 2]], f_echo: [[3, 2]], f_res: [[3, 3]], f_wres: [[3, 3]], f_link: [[3, 2]], f_guard: [[4, 2]], f_od: [[4, 2]], f_bloom: [[4, 3]], f_kill: [[4, 1]], f_master: [[5, 1]], f_live: [[5, 1]] };
+function ttForgeRefund() {
+  if (!SAVE.res || typeof SAVE.res !== 'object') return;
+  const B = [10, 17, 30, 48, 72, 0]; let back = 0, any = false;
+  for (const id in TT_FORGE_OLD) {
+    if (!(id in SAVE.res)) continue; any = true;
+    const [t, r] = TT_FORGE_OLD[id][0], k = Math.min(r, Math.max(0, Math.floor(+SAVE.res[id] || 0)));
+    for (let i = 0; i < k; i++) back += t === 5 ? 420 : Math.round(B[t] * (1 + 0.6 * i) / 5) * 5;
+    delete SAVE.res[id];
+  }
+  if (!any) return;
+  SAVE.rp = (SAVE.rp || 0) + back; SAVE.forgeRefund143 = (SAVE.forgeRefund143 || 0) + back; persist();
+}
+ttForgeRefund();
 function ttClean() { if (!SAVE.res || typeof SAVE.res !== 'object') SAVE.res = {}; for (const k of Object.keys(SAVE.res)) { const o = TT_BY[k]; if (!o || o.kind === 'origin' || !(SAVE.res[k] > 0)) delete SAVE.res[k]; else SAVE.res[k] = Math.min(o.r, Math.floor(SAVE.res[k])); } }
 ttClean();
 const ttRank = (id) => id === 'origin' ? 1 : (SAVE.res[id] || 0);
@@ -2297,10 +2313,11 @@ const RC_KEYS = ['wDmg', 'wRate', 'crit', 'critD', 'mag', 'rld', 'last', 'surge'
   'hp', 'def', 'spd', 'regen', 'shield', 'thorns', 'fastRe', 'blast', 'srush', 'spike', 'grit', 'over', 'skin', 'regG', 'bash', 'scb', 'ssh', 'iron', 'bg', 'last1', 'unb',
   'stash', 'gold', 'clear', 'pocket', 'veins', 'chestSpd', 'chestSave', 'refund', 'salv', 'purse', 'chestK', 'lab', 'bossB', 'siphon', 'deep', 'blab', 'echest', 'gAge',
   'bossD', 'miniD', 'toughD', 'csense', 'eGuard', 'eFocus', 'after', 'pierce', 'haz', 'sovD', 'elite', 'epay', 'giant', 'bbreak', 'coreB', 'late', 'estreak', 'fade', 'endless', 'emaster',
-  'allDmg', 'fStat', 'statTaken', 'survPay', 'miniB', 'hmark'];
+  'allDmg', 'fStat', 'statTaken', 'survPay', 'miniB', 'hmark',
+  'mSpd', 'mMag', 'mRun', 'mRld', 'mFar', 'mOpen', 'mNear', 'mProj', 'mStreak', 'mBlast', 'mMulti', 'mPace', 'mSurge', 'mSlip', 'mBurst', 'mRange', 'mCrate', 'mPerp', 'mFlow', 'mTrail'];   // v143 Momentum
 const RC = {}; for (const k of RC_KEYS) RC[k] = 0;
 /* live multipliers worked out once per frame by resTick (plain numbers, so hurt() only multiplies) */
-const RT = { all: 1, w: 1, f: 1, fRate: 1, boss: 1, mini: 1, tough: 1, giant: null, t5: 0, armK: 1, acidK: 0.5 };
+const RT = { mSpd: 1, mRate: 1, mTrail: 1, all: 1, w: 1, f: 1, fRate: 1, boss: 1, mini: 1, tough: 1, giant: null, t5: 0, armK: 1, acidK: 0.5 };
 let RES_ON = false, RES_PROC = false;
 const RC_BASE = { cr: {}, drone: 0 };
 function refreshResCache() {
@@ -2327,8 +2344,11 @@ function resStats(s) {
   s.crit = Math.min(1, s.crit + RC.crit); s.critMul += RC.critD; s.magMul *= 1 + RC.mag;
   s.maxHp += RC.hp; s.def = Math.min(0.9, s.def + RC.def); s.regen += RC.regen;
   s.shieldMax = s.maxHp * (up('shield') + RC.shield); s.thorns += RC.thorns;
-  s.golden *= 1 + RC.gold; s.speed *= 1 + RC.spd; s.refund = Math.min(0.75, s.refund + RC.refund);
+  s.golden *= 1 + RC.gold; s.speed *= 1 + RC.spd + RC.mSpd; s.refund = Math.min(0.75, s.refund + RC.refund);
   s.burnMul *= 1 + RC.burn; s.chillT *= 1 + RC.chillT; s.slots = maxWeapons();
+  if (RC.mRange) s.rangeMul = speedDR(1 + up('range') + RC.mRange);   // v143 Far Reach
+  if (RC.mProj) s.shotSpd *= 1 + RC.mProj;                            // v143 Swift Shots
+  if (RC.mBlast) s.blastMul *= 1 + RC.mBlast;                         // v143 Wide Wake
 }
 const resStatus = (e) => (e.burnT > 0 ? 1 : 0) + (e.bldT > GS.t ? 1 : 0) + (e.slowT > 0 || e.freezeT > 0 ? 1 : 0) + (e.acidT > GS.t ? 1 : 0);
 /* every damage hit on an enemy: the talent multiplier (1 when nothing applies) */
@@ -2361,6 +2381,7 @@ function resHurt(e, src) {
   if (e.armour > 0) m *= RT.tough;
   if (RC.giant && e === RT.giant) m *= 1 + RC.giant;
   if (RC.shat && src && src.crit && (e.slowT > 0 || e.freezeT > 0)) m *= 1 + RC.shat;
+  if (RC.mFar || RC.mNear) { const dd = Math.hypot(e.x - P.x, e.y - P.y); if (RC.mFar && dd > 200) m *= 1 + RC.mFar; if (RC.mNear && dd <= 150) m *= 1 + RC.mNear; }   // v143 Long Kite / Close Quarters
   return m;
 }
 /* toughness after talents: Pierce Toughness, Thermal Melt (burning) */
@@ -2404,6 +2425,7 @@ function resKill(e, src, noMiniRw) {
   if (!RES_ON) return;
   if (GS.t - (GS._ksT || -9) <= 2) GS._ksN = (GS._ksN || 0) + 1; else GS._ksN = 1; GS._ksT = GS.t;
   if (RC.chain) { GS._chN = (GS._chN || 0) + 1; if (GS._chN >= 8) { GS._chN = 0; GS._chRdy = true; } }
+  momKill();   // v143 Momentum
   const base = e.sh * KILL_SH_MUL * GS.stats.golden, wc = waveClearBonus(Math.max(1, GS.wave)); let x = 0;
   if (RC.veins && Math.random() < RC.veins) x += base;
   if (RC.fKill && HKW && HKW === GS.drone) x += base * RC.fKill;
@@ -2468,11 +2490,36 @@ function resWavePay(wc0) {
 }
 /* once per frame: live multipliers, bleeds, reload tracking. Cheap: a handful of numbers, at most 7 weapons, and a short bleed list */
 let _rtT = 0;
+/* ---------- v143 Momentum: movement, kiting and kill-streak talents. All state is a handful of numbers on GS; nothing is allocated per frame. ---------- */
+const momMoving = () => GS.stillT < 0.05 && GS.moved;   // same "moving" test as the Elements Momentum talent
+function momKill() {
+  if (!RES_ON) return; const t = GS.t;
+  if (RC.mMulti) { if (t - (GS._mmT0 == null ? -9 : GS._mmT0) > 1) { GS._mmT0 = t; GS._mmN = 1; } else GS._mmN++; if (GS._mmN >= 3) { GS._mmN = 0; GS._mmT0 = -9; GS._mbT = t + 3; } }
+  if (RC.mBurst) { if (t - (GS._mrT0 == null ? -9 : GS._mrT0) > 2) { GS._mrT0 = t; GS._mrN = 1; } else GS._mrN++; if (GS._mrN >= 5) { GS._mrN = 0; GS._mrT0 = -9; GS._mrT = t + 4; } }
+  if (RC.mSurge) { GS._msN = (GS._msN || 0) + 1; if (GS._msN >= 12) { GS._msN = 0; GS._msT = t + 3; } }
+  if (RC.mFlow) { GS._mfN = (GS._mfN || 0) + 1; if (GS._mfN >= 20) { GS._mfN = 0; GS._mfT = t + 4; } }
+}
+function momTick(dt) {
+  const t = GS.t, mv = momMoving(), wave = GS.phase === 'wave';
+  let sp = 1 + (mv ? 0 : 0), rt = 1;
+  if (RC.mRun && mv) rt += RC.mRun;
+  if (RC.mOpen && wave && t - (GS._wsT || -99) < 6) { sp += RC.mOpen; rt += RC.mOpen; }
+  if (RC.mStreak) { const ks = t - (GS._ksT || -9) <= 2 ? Math.min(5, GS._ksN || 0) : 0; sp += RC.mStreak * ks; rt += RC.mStreak * ks; }
+  if (RC.mPace) { GS._mpT = mv ? (GS._mpT || 0) + dt : 0; if (GS._mpT >= 2) sp += RC.mPace; }
+  if (RC.mSurge && GS._msT > t) rt += RC.mSurge;
+  if (RC.mSlip && GS._mslT > t) sp += RC.mSlip;
+  if (RC.mBurst && GS._mrT > t) { sp += RC.mBurst; rt += RC.mBurst; }
+  if (RC.mCrate && GS._mcT > t) sp += RC.mCrate;
+  if (RC.mPerp) { GS._mpP = mv ? Math.min(4, (GS._mpP || 0) + dt) : 0; const f = GS._mpP / 4; sp += 0.10 * f; RT.mDmg = 0.15 * f; } else RT.mDmg = 0;
+  if (RC.mFlow && GS._mfT > t) { sp += 0.15; rt += 0.25; }
+  RT.mSpd = sp; RT.mRate = rt; RT.mTrail = RC.mTrail && mv ? 1 + RC.mTrail : 1;
+}
 function resTick(dt, force) {
-  if (!RES_ON || !GS) { RT.all = RT.w = RT.f = RT.fRate = RT.boss = RT.mini = RT.tough = 1; return; }
+  if (!RES_ON || !GS) { RT.mSpd = RT.mRate = RT.mTrail = 1; RT.mDmg = 0; RT.all = RT.w = RT.f = RT.fRate = RT.boss = RT.mini = RT.tough = 1; return; }
+  momTick(dt);
   const t = GS.t, w = GS.wave || 0, hpR = GS.hp / Math.max(1, GS.stats ? GS.stats.maxHp : 1), nW = GS.weapons.length;
   const ks = t - (GS._ksT || -9) <= 2 ? Math.min(5, GS._ksN || 0) : 0;
-  RT.all = 1 + (hpR < 0.25 ? RC.iron : 0) + (EVT.on ? RC.eFocus : 0) + (GS._afterT > t ? RC.after : 0) + (GS._evB ? RC.estreak : 0) + RC.emaster * Math.min(5, GS._evN || 0)
+  RT.all = 1 + (RT.mDmg || 0) + (RC.mMulti && GS._mbT > t ? RC.mMulti : 0) + (hpR < 0.25 ? RC.iron : 0) + (EVT.on ? RC.eFocus : 0) + (GS._afterT > t ? RC.after : 0) + (GS._evB ? RC.estreak : 0) + RC.emaster * Math.min(5, GS._evN || 0)
     + RC.endless * Math.min(5, Math.floor(w / 50)) + (GS._cleanB ? RC.clean : 0) + RC.streak * ks;
   RT.w = 1 + RC.var * nW + (RC.rack && GS.stats && nW >= GS.stats.slots ? RC.rack : 0) + RC.grand * nW + RC.fRes * forgeCount() + (RC.mom && GS.stillT < 0.05 && GS.moved ? RC.mom : 0);
   RT.f = 1 + RC.fPow + (t - (GS._wsT || -99) < 5 && GS.phase === 'wave' ? RC.fOpen : 0) + (hpR < 0.5 ? RC.fGuard : 0) + RC.fBloom * Math.min(8, Math.floor(w / 25)) + Math.min(0.12, RC.fLive * Math.floor(w / 10))
@@ -2486,7 +2533,7 @@ function resTick(dt, force) {
     q._prl = q.rl;
   }
   if (BLEEDS.length && dt > 0) {
-    for (let i = BLEEDS.length - 1; i >= 0; i--) { const e = BLEEDS[i]; if (e.dead || !(e.bldT > t)) { e._bl = false; e.bldT = 0; BLEEDS[i] = BLEEDS[BLEEDS.length - 1]; BLEEDS.pop(); continue; } hurt(e, e.bldDps * dt, BLEED_SRC); }
+    for (let i = BLEEDS.length - 1; i >= 0; i--) { const e = BLEEDS[i]; if (e.dead || !(e.bldT > t)) { e._bl = false; e.bldT = 0; BLEEDS[i] = BLEEDS[BLEEDS.length - 1]; BLEEDS.pop(); continue; } hurt(e, e.bldDps * dt * RT.mTrail, BLEED_SRC); }
   }
   _rtT -= dt; if (_rtT > 0 && !force) return; _rtT = 0.25;
   let t5 = 0; for (let i = 0; i < nW; i++) { const q = GS.weapons[i]; if (q.craft && (q.tier || 0) >= 5) t5++; q._pa = !q.prism && ((i > 0 && GS.weapons[i - 1].prism) || (i < nW - 1 && GS.weapons[i + 1].prism)) ? 1 : 0; if (RC.crf && (!q._mag || force)) { try { q._mag = magOf(weaponDef(q)); } catch (err) { q._mag = 0; } } }
@@ -2560,6 +2607,10 @@ const TTI = (() => {
     metro: (c) => { c.moveTo(-0.3, -0.84); c.lineTo(0.3, -0.84); c.lineTo(0.66, 0.8); c.lineTo(-0.66, 0.8); c.closePath(); c.moveTo(0, 0.5); c.lineTo(0.42, -0.6); c.moveTo(-0.5, 0.34); c.lineTo(0.5, 0.34); },
     fist: (c) => { c.moveTo(-0.6, -0.36); c.lineTo(0.5, -0.36); c.quadraticCurveTo(0.76, -0.36, 0.76, -0.1); c.lineTo(0.76, 0.3); c.quadraticCurveTo(0.76, 0.76, 0.3, 0.76); c.lineTo(-0.3, 0.76); c.quadraticCurveTo(-0.6, 0.76, -0.6, 0.46); c.closePath(); for (const x of [-0.32, 0.04, 0.4]) { c.moveTo(x, -0.36); c.lineTo(x, -0.04); } c.moveTo(-0.6, 0.06); c.lineTo(0.1, 0.06); },
     pierce: (c) => { c.moveTo(-0.86, 0.86); c.lineTo(0.62, -0.62); c.moveTo(0.2, -0.7); c.lineTo(0.74, -0.74); c.lineTo(0.7, -0.2); },
+    /* v143 Momentum primitives: clean geometric strokes */
+    magnet: (c) => { c.moveTo(-0.62, -0.8); c.lineTo(-0.62, 0.05); c.arc(0, 0.05, 0.62, Math.PI, 0, true); c.lineTo(0.62, -0.8); c.lineTo(0.26, -0.8); c.lineTo(0.26, 0.05); c.arc(0, 0.05, 0.26, 0, Math.PI, false); c.lineTo(-0.26, -0.8); c.closePath(); c.moveTo(-0.62, -0.46); c.lineTo(-0.26, -0.46); c.moveTo(0.26, -0.46); c.lineTo(0.62, -0.46); },
+    chev: (c) => { c.moveTo(-0.34, -0.62); c.lineTo(0.3, 0); c.lineTo(-0.34, 0.62); },
+    orbit: (c) => { c.moveTo(0.8, 0); c.ellipse(0, 0, 0.8, 0.36, -0.5, 0, 6.2832); },
   };
   /* icon = list of [primitive, x, y, scale, fill?]. Small "badges" combine with a base for the less common talents */
   const B = (p, x, y, s) => [p, x, y, s];
@@ -2591,8 +2642,28 @@ const TTI = (() => {
     sov: [B('crown', 0, -0.26, 0.6), B('horns', 0, 0.3, 0.6)], medal: [B('medal', 0, 0, 1)], epay: [B('sparkle', -0.36, -0.36, 0.5), B('coin', 0.18, 0.2, 0.66)], giant: [B('target', 0, 0, 1), B('up', 0, 0, 0.4)],
     cracked: [B('horns', 0, 0, 0.92), B('crack', 0.06, 0.1, 0.7)], coreplus: [B('core', -0.12, 0.1, 0.74), B('plus', 0.56, -0.56, 0.34)], moon: [B('moon', 0, 0, 1)], estreak: [B('sparkle', -0.42, 0, 0.5), B('sparkle', 0.42, 0, 0.5)],
     fade: [B('hex', 0, 0, 1), ['hex', 0, 0, 0.6, 0, 3]], fang: [B('fang', 0, 0, 1)], infinity: [B('infinity', 0, 0, 1)], trophy: [B('trophy', 0, 0, 1)],
-    bridge01: [B('blade', -0.24, 0, 0.66), B('gear', 0.4, 0, 0.5)], bridge12: [B('gear', -0.28, 0.1, 0.56), B('bolt', 0.36, -0.1, 0.6)], bridge23: [B('flame', -0.3, 0, 0.6), B('shield', 0.36, 0, 0.56)],
+    bridge01: [B('blade', -0.24, 0, 0.66), B('boot', 0.4, 0, 0.5)], bridge12: [B('boot', -0.28, 0.1, 0.56), B('flame', 0.36, -0.1, 0.6)], bridge23: [B('flame', -0.3, 0, 0.6), B('shield', 0.36, 0, 0.56)],
     bridge34: [B('heart', -0.32, 0, 0.56), B('coin', 0.38, 0, 0.5)], bridge45: [B('coin', -0.34, 0.1, 0.5), B('horns', 0.34, -0.06, 0.56)], bridge50: [B('crosshair', -0.3, 0, 0.6), B('horns', 0.36, 0, 0.5)],
+    /* v143 Momentum */
+    mfeet: [B('boot', -0.1, 0.08, 0.9), B('chev', 0.62, -0.42, 0.42)],
+    mmagnet: [B('magnet', 0, 0, 0.95)],
+    mrun: [B('boot', -0.2, 0.14, 0.8), B('bolt', 0.46, -0.36, 0.5)],
+    mreload: [B('reload', 0, 0, 1), B('boot', 0, 0.04, 0.46)],
+    mfar: [B('target', 0.3, -0.2, 0.6), B('arrowR', -0.36, 0.36, 0.62)],
+    mopen: [B('flag', -0.16, 0.06, 0.84), B('bolt', 0.5, -0.44, 0.42)],
+    mnear: [B('ring', 0, 0, 1), B('dot', 0, 0, 0.9), B('burst', 0, 0, 0.5)],
+    mproj: [B('bullet', -0.1, 0, 0.8), ['chev', 0.5, 0, 0.5, 0, 3]],
+    mstreak: [B('spiral', 0, 0, 1), B('chev', 0.0, 0, 0.0)],
+    mblast: [B('ring', 0, 0, 1), B('burst', 0, 0, 0.62)],
+    mmulti: [B('dot', -0.5, 0.3, 0.7), B('dot', 0, -0.1, 0.7), B('dot', 0.5, 0.3, 0.7), B('burst', 0, -0.1, 1)],
+    mclock: [B('clock', 0, 0, 1), B('chev', 0.0, 0, 0)],
+    msurge: [B('bolt', 0, 0, 0.9), B('ring', 0, 0, 1)],
+    mslip: [B('wing', 0, 0, 1)],
+    mburst: [B('burst', 0, 0, 1), B('chev', 0, 0, 0.0)],
+    mrange: [B('crosshair', 0, 0, 0.62), B('ring', 0, 0, 1)],
+    mcrate: [B('chest', -0.14, 0.16, 0.74), B('chev', 0.56, -0.46, 0.42)],
+    mperp: [B('orbit', 0, 0, 1), B('infinity', 0, 0, 0.62)],
+    mflow: [B('swirl', 0, 0, 1), B('bolt', 0, 0, 0.42)],
   };
   const cache = new Map();
   function draw(ctx, name, x, y, s, col, lw) {
@@ -2957,7 +3028,7 @@ function refreshStats() {
   GS.hp = Math.min(GS.hp, GS.stats.maxHp); GS.shield = Math.min(GS.shield, GS.stats.shieldMax);
 }
 /* reload time never reaches 0: each weapon keeps at least 25% of its base reload */
-const reloadOf = (d) => { const r = d.reload / (1 + RC.rld); return Math.max(r * 0.25, r - GS.stats.reloadCut); };   // v137 Steady Hands
+const reloadOf = (d) => { const r = d.reload / ((1 + RC.rld) * (RC.mRld && momMoving() ? 1 + RC.mRld : 1)); return Math.max(r * 0.25, r - GS.stats.reloadCut); };   // v137 Steady Hands
 const magOf = (d) => Math.max(1, Math.round(d.mag * GS.stats.magMul));
 
 /* ---------- prices ---------- */
@@ -3799,6 +3870,7 @@ function lootCollect(o) {
   lootFix(o); const v = lootValue(o);
   lstat(o.sealed ? 'grabSealed' : 'grabOpen'); GS.cpaid = (GS.cpaid || 0) + v;
   earn(v); lootPop(o.x, o.y, v); sfx('lcrate');
+  if (RC.mCrate) GS._mcT = GS.t + 3;   // v143 Crate Rush
 }
 function updateLoot(dt) {
   if (GS.chestRefund) { toast('Chest paths were rebuilt: ' + fmtN(GS.chestRefund) + ' Shards refunded'); GS.chestRefund = 0; }
@@ -3816,6 +3888,7 @@ function updateLoot(dt) {
     if (o.sealed && o.sw === undefined) o.sw = LK.sealWin;   // a crate from an older save gets the full window
     if (o.sealed && o.sw > 0 && (o.sw -= dt) <= 0) { o.sealed = false; o.v += o.sv; o.sv = 0; o.sw = 0; lstat('sealExpired'); if (FX.length < 400) FX.push({ type: 'ring', x: o.x, y: o.y, r: o.r + 6, col: '#9fb4c8', t: 0, life: 0.3 }); }   // v103: the crate stays, only the sealed bonus ends
     if (o.sealed && o.drop <= 0) SH.query(o.x, o.y, o.r + 50, (e) => { if (!o.sealed || e.dead) return; if (Math.hypot(e.x - o.x, e.y - o.y) < e.r + o.r) { o.sealed = false; o.v += o.sv; o.sv = 0; o.sw = 0; lstat('sealBroken'); if (FX.length < 400) FX.push({ type: 'ring', x: o.x, y: o.y, r: o.r + 6, col: '#ff8a8a', t: 0, life: 0.3 }); } });
+    if (canGrab && RC.mMag && o.drop <= 0) { const md = Math.hypot(P.x - o.x, P.y - o.y); if (md < RC.mMag + P.r + o.r && md > 1) { const st = Math.min(md - P.r - o.r - 1, 260 * dt); if (st > 0) { o.x += (P.x - o.x) / md * st; o.y += (P.y - o.y) / md * st; } } }   // v143 Crate Magnet
     if (canGrab && o.drop <= 0 && Math.hypot(P.x - o.x, P.y - o.y) < P.r + o.r + 2) { o.dead = true; dead = true; lootCollect(o); }
   }
   if (dead) GS.loot = GS.loot.filter((o) => !o.dead);
@@ -4303,7 +4376,7 @@ function updateEnemies(dt) {
     try {
     if (e.dead) continue;
     e.hitCd -= dt; e.flashT -= dt; e.crackT -= dt; e.markT -= dt; if (e._twMark && e.markT <= 0) e._twMark = false;
-    if (e.burnT > 0) { e.burnT -= dt; hurt(e, e.burnDps * dt, { dot: true, burn: true }); if (e.dead) continue; }
+    if (e.burnT > 0) { e.burnT -= dt; hurt(e, e.burnDps * dt * RT.mTrail, { dot: true, burn: true }); if (e.dead) continue; }
     let sm = 1; if (e.slowT > 0) { e.slowT -= dt; sm = 1 - e.slowA; } else e.slowA = 0;
     if (e.freezeT > 0) { e.freezeT -= dt; sm = e.boss ? Math.min(sm, 0.6) : 0; } else e.frzAmp = 0;
     if (e.brkT > 0) e.brkT -= dt;
@@ -5602,6 +5675,7 @@ function updateWeapons(dt) {
     let rate = d.rate * S.rateMul; if (d.spin) { w.spin = Math.min(3, w.spin + 1 / rate * 2 * (d.spinUp || 1)); w.lastShot = GS.t; rate *= 1 + (d.spinMax || 0.5) * Math.min(1, w.spin / 3); }
     if (w.finT > GS.t) rate *= 1.3;
     if (w.hasteT > GS.t) rate *= w.hasteK || 1.25;
+    if (RT.mRate !== 1) rate *= RT.mRate;   // v143 Momentum
     rate = speedDR(rate / d.rate) * d.rate;   // v68 (Chase): no ceiling; stacked fire-rate bonuses get diminishing returns
     w.spdMul = speedDR(rate / d.rate);   // the same DR'd multiplier drives spin / orbit speed
     w.aim = Math.atan2(tgt.y - origin.y, tgt.x - origin.x);
@@ -5838,6 +5912,7 @@ function playerHit(dmg, src, raw, rmpSrc) {
   GS.shieldT = 5 - RC.fastRe;
   GS.dmgTaken = (GS.dmgTaken || 0) + dmg;   // test meter
   if (GS.shield > 0) { const a = Math.min(GS.shield, dmg); GS.shield -= a; dmg -= a; if (RES_ON && GS.shield <= 1e-6) { GS.shield = 0; resShieldBreak(); } }
+  if (RC.mSlip && dmg > 0) GS._mslT = GS.t + 2;   // v143 Slipstream
   if (GS.phase === 'wave') GS.wHit = (GS.wHit || 0) + dmg / Math.max(1, GS.stats.maxHp);   // v98 Rush Clean Run: health lost this wave (as a share of max health); a hit the shield fully blocks loses none
   GS.hp -= dmg; GS.hurtT = 0.25; sfx('hurt');
   if (RC.fOd && !GS._odW && GS.hp > 0 && GS.hp < GS.stats.maxHp * 0.4) { GS._odW = true; GS._odT = GS.t + 4; }   // v137 Overdrive Core
@@ -9751,7 +9826,7 @@ function tick(dt) {
   GS.vanishT -= dt; GS.vanishCd -= dt; GS.csGrace = (GS.csGrace || 0) - dt; GS.hurtT = (GS.hurtT || 0) - dt;
   updateDeck(); guard('prism', updatePrism, dt);
   // movement
-  { const [ix, iy] = inputVec(); if ((ix || iy) && !GS.moved) { GS.moved = true; hideHint(); } const spk = GS._srT > GS.t ? 1 + RC.srush : 1; movePlayer(ix * S.speed * spk * dt, iy * S.speed * spk * dt); }
+  { const [ix, iy] = inputVec(); if ((ix || iy) && !GS.moved) { GS.moved = true; hideHint(); } const spk = (GS._srT > GS.t ? 1 + RC.srush : 1) * RT.mSpd; movePlayer(ix * S.speed * spk * dt, iy * S.speed * spk * dt); }
   deckBarrier();
   guard('enemies', updateEnemies, dt); guard('portals', updatePortals, dt); guard('weapons', updateWeapons, dt); guard('mounts', updateMounts, dt); guard('drone', updateDrone, dt); guard('towers', twUpdate, dt); guard('events', evUpdate, dt); guard('bullets', updateBullets, dt); guard('ext', updateExt, dt); guard('lobs', updateLobs, dt); guard('zones', updateZones, dt); guard('loot', updateLoot, dt); guard('timers', updateTimers, dt); guard('trail', updateTrail, dt); guard('save', rsTick, dt);
   for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); if (FX.length > 420) FX = FX.slice(FX.length - 420);
