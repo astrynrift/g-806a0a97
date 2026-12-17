@@ -305,8 +305,7 @@ body:has(#menu.on) #settings:not(.on){transform:translate(-50%,-48%)}
 .tt-respec{height:44px;padding:0 16px;border-radius:22px;background:rgba(255,77,109,.12);border:1px solid rgba(255,120,140,.45);font-weight:800;color:#ffd0d8}
 .tt-respec.off{opacity:.38;pointer-events:none}
 .tt-respec.arm{background:rgba(255,77,109,.38);border-color:#ff8da0;color:#fff}
-.tt-bar{display:flex;align-items:center;gap:8px;padding:5px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left));background:rgba(10,13,26,.95);border-bottom:1px solid rgba(160,185,255,.1)}
-.tt-bld{display:flex;align-items:center;gap:7px;height:38px;max-width:230px;min-width:0;flex:0 1 auto;padding:0 12px;border-radius:19px;background:rgba(142,166,232,.12);border:1px solid rgba(160,190,255,.34);font-weight:800}
+.tt-bld{display:flex;align-items:center;gap:7px;height:44px;max-width:200px;min-width:0;flex:none;padding:0 13px;border-radius:22px;background:rgba(142,166,232,.12);border:1px solid rgba(160,190,255,.34);font-weight:800}
 .tt-bld b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .tt-bld i{font-style:normal;font-size:12px;font-weight:700;color:#9aa6c8;white-space:nowrap}
 .tt-bld svg{width:14px;height:14px;flex:none;transition:transform .15s}
@@ -368,6 +367,7 @@ body:has(#menu.on) #settings:not(.on){transform:translate(-50%,-48%)}
 .tt-buy svg{width:15px;height:15px}
 .tt-buy.poor{background:rgba(255,255,255,.07);color:#7d87a6;border:1px solid rgba(255,255,255,.12)}
 .tt-buy.poor span{border-color:rgba(255,255,255,.14)}
+.tt-buy .fr{color:#0b0e18;opacity:.8}.tt-buy .fr svg{color:#0b0e18}
 .tt-buy:active:not(.poor){transform:scale(.97)}
 .tt-poor{margin-top:6px;text-align:center;font-size:12.5px;color:#9aa6c8}
 .tt-st{height:48px;display:grid;place-items:center;border-radius:24px;background:rgba(255,255,255,.05);color:#9aa6c8;font-weight:800}
@@ -380,9 +380,12 @@ body:has(#menu.on) #settings:not(.on){transform:translate(-50%,-48%)}
 .tt-mbtns{display:flex;gap:10px}
 .tt-btn{flex:1;height:48px;border-radius:24px;background:#ff6b85;color:#0b0e18;font-weight:900}
 .tt-btn.alt{background:rgba(255,255,255,.08);color:#e8edff;border:1px solid rgba(255,255,255,.2)}
-@media (max-width:620px){.tt-title b{font-size:15px;letter-spacing:.14em}.tt-respec{padding:0 12px}.tt-cores span{display:none}.tt-tpn .lg{display:none}.tt-bld{max-width:150px}}
-@media (max-width:430px){.tt-bld{max-width:132px;padding:0 10px}.tt-tpb{padding:0 10px}.tt-tpb .lg2{display:none}.tt-bar{gap:6px}.tt-top{flex-wrap:wrap;row-gap:6px}.tt-title{order:3;flex-basis:100%}.tt-back span{display:none}.tt-back{padding:0 12px}}
-@media (max-height:430px){.tt-top{min-height:48px;padding-top:max(4px,env(safe-area-inset-top));padding-bottom:4px}.tt-sh{padding-top:10px}.tt-ic{width:48px;height:48px}.tt-sh h2{font-size:19px}.tt-body p{font-size:14px;margin:4px 0}.tt-buy{height:48px}.tt-sub{height:48px}.tt-foot{padding:6px 12px 10px}.tt-bar{padding-top:4px;padding-bottom:4px}.tt-bld,.tt-tpb{height:34px}}
+@media (max-width:760px){.tt-top{gap:8px}.tt-title b{font-size:15px;letter-spacing:.12em}.tt-respec{padding:0 12px}.tt-cores{padding:0 11px}.tt-cores span{display:none}.tt-bld{max-width:140px;padding:0 11px}}
+@media (max-width:560px){.tt-top{gap:6px}.tt-title b{font-size:13px;letter-spacing:.08em}.tt-title span{font-size:11px}.tt-back span{display:none}.tt-back{padding:0 11px}.tt-bld{max-width:104px;padding:0 9px;gap:5px}.tt-cores{padding:0 9px;gap:5px}.tt-cores b{font-size:15px}.tt-respec{padding:0 10px;font-size:14px}}
+.tt-title{overflow:hidden}
+@media (max-width:470px){.tt-top{gap:5px;padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}.tt-title b{font-size:10.5px;letter-spacing:0}.tt-title span{font-size:10.5px}.tt-back{padding:0 9px}.tt-back svg{width:18px;height:18px}.tt-bld{padding:0 8px;gap:4px;max-width:92px;font-size:14px}.tt-cores{padding:0 8px;gap:4px}.tt-cores svg{width:15px;height:15px}.tt-cores b{font-size:14px}.tt-respec{padding:0 8px;font-size:13px}}
+@media (max-width:400px){.tt-top{gap:4px;padding-left:max(6px,env(safe-area-inset-left));padding-right:max(6px,env(safe-area-inset-right))}.tt-bld{max-width:86px;padding:0 7px;gap:3px;font-size:13px}.tt-bld svg{width:12px;height:12px}.tt-back{padding:0 8px}.tt-cores{gap:3px}.tt-cores b{font-size:13.5px}.tt-cores{padding:0 7px}.tt-respec{padding:0 7px}}
+@media (max-height:430px){.tt-top{min-height:48px;padding-top:max(4px,env(safe-area-inset-top));padding-bottom:4px}.tt-sh{padding-top:10px}.tt-ic{width:48px;height:48px}.tt-sh h2{font-size:19px}.tt-body p{font-size:14px;margin:4px 0}.tt-buy{height:48px}.tt-sub{height:48px}.tt-foot{padding:6px 12px 10px}.tt-back,.tt-cores,.tt-respec,.tt-bld{height:38px}}
 </style>
 </head>
 <body>
@@ -2796,8 +2799,8 @@ function ttEnsure() {
   const el = document.createElement('div'); el.id = 'tt';
   el.innerHTML = '<div class="tt-top"><button class="tt-back" data-tt="back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 L8 12 L15 19"/></svg><span>Back</span></button>' +
     '<div class="tt-title"><b>TALENT TREE</b><span id="ttProg"></span></div>' +
+    '<button class="tt-bld" data-tt="bld" aria-label="Builds" aria-haspopup="true"></button>' +
     '<div class="tt-cores" id="ttCores"></div><button class="tt-respec" data-tt="respec">Respec</button></div>' +
-    '<div class="tt-bar"><button class="tt-bld" data-tt="bld" aria-label="Builds" aria-haspopup="true"></button><div class="tt-tp"><span class="tt-tpn" id="ttTpn"></span><button class="tt-tpb" data-tt="tp1"></button><button class="tt-tpb" data-tt="tp5">+5</button></div></div>' +
     '<div class="tt-stage"><canvas id="ttCv"></canvas>' +
     '<div class="tt-sheet" id="ttSheet"></div><div class="tt-modal" id="ttModal"></div></div><div class="tt-pop" id="ttPop"></div>';
   document.getElementById('app').appendChild(el);
@@ -2852,21 +2855,14 @@ function ttHud() {
   if (!TT.el) return;
   let n = 0; for (const o of TT_N) { if (o.kind !== 'origin' && ttRank(o.id)) n++; }
   const used = ttUsed(), free = ttFree(), tp = SAVE.tp, rp = SAVE.rp || 0, b = SAVE.builds[SAVE.activeBuild];
-  TT.el.querySelector('#ttProg').textContent = n + ' talents \u00b7 ' + used + ' / ' + tp + ' pts used \u00b7 max ' + TP_MAX;
+  /* v147: compact subtitle. free points -> '52/60 \u00b7 4 free'; none free -> '56/60'; everything unlocked and used -> '60/60 max' */
+  TT.el.querySelector('#ttProg').textContent = free > 0 ? tp + '/' + TP_MAX + ' \u00b7 ' + free + ' free' : tp >= TP_MAX ? TP_MAX + '/' + TP_MAX + ' max' : tp + '/' + TP_MAX;
   TT.el.querySelector('#ttCores').innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 2 L20 12 L12 22 L4 12 Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/></svg><b>' + fmtN(rp) + '</b><span>Cores</span>';
   const rs = TT.el.querySelector('[data-tt="respec"]'); if (used <= 0) TT.rsArm = 0;
   rs.classList.toggle('off', used <= 0); rs.classList.toggle('arm', !!TT.rsArm); rs.textContent = TT.rsArm ? 'Confirm Respec?' : 'Respec';
   const bb = TT.el.querySelector('[data-tt="bld"]');
-  bb.innerHTML = '<b>' + esc(b.name) + '</b><i>' + used + '/' + TP_MAX + '</i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9 L12 15 L18 9"/></svg>';
+  bb.innerHTML = '<b>' + esc(b.name) + '</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9 L12 15 L18 9"/></svg>';
   bb.classList.toggle('open', !!TT.popOn);
-  TT.el.querySelector('#ttTpn').innerHTML = '<b>' + free + '</b> pts free<span class="lg"> \u00b7 ' + tp + '/' + TP_MAX + ' unlocked</span>';
-  const b1 = TT.el.querySelector('[data-tt="tp1"]'), b5 = TT.el.querySelector('[data-tt="tp5"]');
-  if (tp >= TP_MAX) { b1.className = 'tt-tpb max'; b1.disabled = true; b1.textContent = 'MAX (' + TP_MAX + '/' + TP_MAX + ')'; b5.className = 'tt-tpb hide'; b5.disabled = true; }
-  else {
-    const c = tpCost(tp + 1), ok = rp >= c; let c5 = 0; for (let i = 1; i <= Math.min(5, TP_MAX - tp); i++) c5 += tpCost(tp + i);
-    b1.className = 'tt-tpb' + (ok ? '' : ' poor'); b1.disabled = !ok; b1.innerHTML = '+1<span class="lg2"> Point</span> ' + TT_GEM + fmtN(c); b1.title = 'Unlock Talent Point ' + (tp + 1) + ' for ' + fmtN(c) + ' Cores';
-    b5.className = 'tt-tpb' + (ok ? '' : ' poor'); b5.disabled = !ok; b5.textContent = '+' + Math.min(5, TP_MAX - tp); b5.title = 'Unlock up to ' + Math.min(5, TP_MAX - tp) + ' points (' + fmtN(c5) + ' Cores for all of them)';
-  }
   if (TT.popOn) ttPop(true);
 }
 const ttSX = (x) => (x - TT.cx) * TT.z + TT.W / 2, ttSY = (y) => (y - TT.cy) * TT.z + TT.H / 2;
@@ -2914,8 +2910,6 @@ function ttClick(e) {
     if (TT.rsArm && performance.now() - TT.rsArm < 3000) ttRespec();
     else { const t0 = TT.rsArm = performance.now(); ttHud(); setTimeout(() => { if (TT.rsArm === t0) { TT.rsArm = 0; ttHud(); } }, 3000); }
   }
-  else if (a === 'tp1') ttBuyTP(1);
-  else if (a === 'tp5') ttBuyTP(5);
   else if (a === 'refund') ttRefund(TT.sel);
   else if (a === 'bld') { sfx('open'); ttPop(!TT.popOn); }
   else if (a === 'bsel') { TT.popDel = -1; if (bi !== SAVE.activeBuild) { ttBuildSwitch(bi); sfx('open'); } ttPop(false); }
@@ -2943,8 +2937,13 @@ function ttRespec() {
   for (const k of Object.keys(SAVE.res)) delete SAVE.res[k];   // in place: SAVE.res stays the active build's object
   persist(); refreshResCache(); ttModal(false); ttSelect(null); ttHud(); if (had) sfx('open'); return had;
 }
+/* v147 (Chase 2026-12-16): 1-tap buying. A free unlocked point is used first; otherwise the tap spends the next point's Core price,
+   raises SAVE.tp by 1 (up to 60) and adds the rank, all in one go. The price depends only on the unlocked count, never on the node. */
+const ttNextCost = () => SAVE.tp < TP_MAX ? tpCost(SAVE.tp + 1) : Infinity;
+const ttCanAfford = () => ttFree() > 0 || (SAVE.tp < TP_MAX && (SAVE.rp || 0) >= ttNextCost());
 function ttBuy(o) {
-  if (!o || o.kind === 'origin') return false; const k = ttRank(o.id); if (k >= o.r || !ttOpen(o) || ttFree() < 1 || ttUsed() >= TP_MAX) return false;
+  if (!o || o.kind === 'origin') return false; const k = ttRank(o.id); if (k >= o.r || !ttOpen(o) || ttUsed() >= TP_MAX) return false;
+  if (ttFree() < 1) { if (SAVE.tp >= TP_MAX) return false; const c = ttNextCost(); if ((SAVE.rp || 0) < c) return false; SAVE.rp -= c; SAVE.tp++; }
   SAVE.res[o.id] = k + 1; persist(); refreshResCache();
   TT.fx.push({ o, t: performance.now() }); sfx('buy'); ttHud(); ttSheet(); return true;
 }
@@ -3004,8 +3003,9 @@ function ttPop(on) {
   });
   p.innerHTML = '<div class="tt-ph">BUILDS \u00b7 ' + len + ' / ' + BUILD_MAX + ' \u00b7 ALL FREE</div><div class="tt-pl">' + rows.join('') + '</div>' +
     '<button class="tt-pnew" data-tt="bnew"' + (len >= BUILD_MAX ? ' disabled' : '') + '>' + (len >= BUILD_MAX ? BUILD_MAX + ' / ' + BUILD_MAX + ' builds' : '+ New Build') + '</button>';
-  const bar = TT.el.querySelector('.tt-bar').getBoundingClientRect(), root = TT.el.getBoundingClientRect(), top = bar.bottom - root.top + 4;
-  p.style.top = top + 'px'; p.style.maxHeight = Math.max(150, root.height - top - 8) + 'px';
+  const bb2 = TT.el.querySelector('[data-tt="bld"]').getBoundingClientRect(), root = TT.el.getBoundingClientRect(), top = bb2.bottom - root.top + 5;
+  const pw = p.offsetWidth || 340, left = Math.max(8, Math.min(bb2.left - root.left, root.width - pw - 8));
+  p.style.left = left + 'px'; p.style.top = top + 'px'; p.style.maxHeight = Math.max(150, root.height - top - 8) + 'px';
   p.classList.add('on'); TT.el.querySelector('[data-tt="bld"]').classList.add('open');
   const inp = p.querySelector('#ttPin');
   if (inp) {
@@ -3041,13 +3041,11 @@ function ttSheet() {
   else {
     if (max) main = '<div class="tt-st max">MAXED</div>';
     else if (!open) { main = '<button class="tt-buy poor" data-tt="buy" disabled>LOCKED</button>'; }
-    else if (free < 1) {
-      if (SAVE.tp >= TP_MAX) { main = '<button class="tt-buy poor" data-tt="buy" disabled>+1 RANK<span>1 pt</span></button>'; hint = 'All ' + TP_MAX + ' Talent Points are in use. Take a rank off another talent, or Respec.'; }
-      else { const pc = tpCost(SAVE.tp + 1), ok = (SAVE.rp || 0) >= pc;
-        main = '<button class="tt-buy' + (ok ? '' : ' poor') + '" data-tt="tp1"' + (ok ? '' : ' disabled') + '>GET 1 POINT<span>' + TT_GEM + fmtN(pc) + '</span></button>';
-        hint = ok ? 'No free Talent Points. Unlock one with Cores, then add the rank.' : 'No free Talent Points. The next point costs ' + fmtN(pc) + ' Cores (need ' + fmtN(pc - (SAVE.rp || 0)) + ' more).'; }
-    }
-    else main = '<button class="tt-buy" data-tt="buy">+1 RANK<span>1 pt</span></button>';
+    else if (ttUsed() >= TP_MAX) { main = '<button class="tt-buy poor" data-tt="buy" disabled>' + TP_MAX + '/' + TP_MAX + ' CAP</button>'; hint = 'All ' + TP_MAX + ' talents in use. Refund a rank (−1 Rank) or Respec to free one.'; }
+    else if (free > 0) main = '<button class="tt-buy" data-tt="buy">+1 RANK<span class="fr">Free</span></button>';
+    else { const pc = ttNextCost(), have = SAVE.rp || 0, ok = have >= pc;   /* v147: 1 tap buys the next Talent Point with Cores and adds the rank */
+      main = '<button class="tt-buy' + (ok ? '' : ' poor') + '" data-tt="buy"' + (ok ? '' : ' disabled') + '>+1 RANK<span>' + TT_GEM + fmtN(pc) + '</span></button>';
+      if (!ok) hint = 'Need ' + fmtN(pc - have) + ' more Cores (next talent costs ' + fmtN(pc) + ' Cores)'; }
     const sub = k > 0 ? '<button class="tt-sub" data-tt="refund"' + (blk ? ' disabled' : '') + '>\u22121 Rank</button>' : '';
     if (k > 0 && blk) hint = (hint ? hint + '<br>' : '') + '\u22121 Rank: ' + blk.why + '.';
     btn = '<div class="tt-ft2">' + sub + main + '</div>' + (hint ? '<div class="tt-poor">' + hint + '</div>' : '');
@@ -3080,7 +3078,7 @@ function ttDraw(t) {
     c.beginPath(); c.moveTo(ox, oy); c.arc(ox, oy, FR * z, a0, a0 + Math.PI / 3); c.closePath(); c.fillStyle = g; c.fill();
   }
   c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.lineWidth = 1;
-  for (const R of TT_RAD) { if (R > 1600) continue; c.strokeStyle = 'rgba(160,185,255,' + (0.07 * ttFadeK(R)).toFixed(4) + ')'; c.beginPath(); c.arc(ox, oy, R * z, 0, 6.2832); c.stroke(); }
+  /* v147 (Chase 2026-12-17): faint concentric orbit decor rings removed so they can't be confused with the real web links */
   for (let b = 0; b < 6; b++) { const a = (-120 + 60 * b) * Math.PI / 180, lg = c.createLinearGradient(ox + Math.cos(a) * 120 * z, oy + Math.sin(a) * 120 * z, ox + Math.cos(a) * FR * z, oy + Math.sin(a) * FR * z); lg.addColorStop(0, 'rgba(160,185,255,0.06)'); lg.addColorStop(0.7, 'rgba(160,185,255,0.04)'); lg.addColorStop(1, 'rgba(160,185,255,0)'); c.strokeStyle = lg; c.beginPath(); c.moveTo(ox + Math.cos(a) * 120 * z, oy + Math.sin(a) * 120 * z); c.lineTo(ox + Math.cos(a) * FR * z, oy + Math.sin(a) * FR * z); c.stroke(); }
   /* links */
   c.lineCap = 'round';
@@ -3095,11 +3093,11 @@ function ttDraw(t) {
   }
   c.globalAlpha = 1;
   /* nodes */
-  const rp = SAVE.rp || 0, fr = ttFree(), showName = z >= 0.42;
+  const rp = SAVE.rp || 0, fr = ttFree(), used147 = ttUsed(), showName = z >= 0.42;
   for (const o of TT_N) {
     const x = ttSX(o.x), y = ttSY(o.y), R = TT_NODE_R[o.kind] * z;
     if (x < -R - 80 || x > W + R + 80 || y < -R - 60 || y > H + R + 60) continue;
-    const k = ttRank(o.id), open = ttOpen(o), col = ttCol(o), max = k >= o.r, can = open && !max && o.kind !== 'origin' && fr > 0;
+    const k = ttRank(o.id), open = ttOpen(o), col = ttCol(o), max = k >= o.r, can = open && !max && o.kind !== 'origin' && used147 < TP_MAX && (fr > 0 || (SAVE.tp < TP_MAX && rp >= tpCost(SAVE.tp + 1)));   /* v147: glow when a free point or enough Cores */
     if (o.kind === 'origin') {
       const g = c.createRadialGradient(x, y, 0, x, y, R * 1.9); g.addColorStop(0, 'rgba(238,243,255,0.55)'); g.addColorStop(0.45, 'rgba(160,190,255,0.16)'); g.addColorStop(1, 'rgba(160,190,255,0)');
       c.fillStyle = g; c.beginPath(); c.arc(x, y, R * 1.9, 0, 6.2832); c.fill();
