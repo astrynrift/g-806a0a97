@@ -361,6 +361,7 @@ body:has(#menu.on) #settings:not(.on){transform:translate(-50%,-48%)}
 .tt-body i{display:inline-block;font-style:normal;font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;margin-right:8px;padding:2px 7px;border-radius:8px;background:rgba(255,255,255,.07);color:#9aa6c8;vertical-align:1px}
 .tt-next{color:#fff!important}.tt-next i{background:color-mix(in srgb,var(--c) 30%,transparent)!important;color:#fff!important}
 .tt-req{color:#ffb4c0!important;font-size:13.5px!important}
+.tt-gate{color:#9fb0d8!important;font-size:12px!important;opacity:.85;margin-top:6px!important}
 .tt-foot{padding:8px 14px 14px}
 .tt-buy{width:100%;height:52px;border-radius:26px;display:flex;align-items:center;justify-content:center;gap:12px;background:var(--c);color:#0b0e18;font-weight:900;font-size:16px;letter-spacing:.08em}
 .tt-buy span{display:inline-flex;align-items:center;gap:5px;padding-left:12px;border-left:1.5px solid rgba(11,14,24,.3);font-variant-numeric:tabular-nums}
@@ -2149,7 +2150,7 @@ const TT_ROWS = [
      ['a_rack', 'Full Rack', 1, 'rack', { rack: 0.05 }, 'While every weapon slot is filled, +{v}% weapon damage'],
      ['a_cft', "Craftsman's Deal", 3, 'hammer', { cft: 0.02 }, 'Weapon crafts and weapon craft tiers cost {v}% less'],
      ['a_pzf', 'Fast Prism', 1, 'hourglass', { pzf: 1 }, 'The Prism finishes crafting in 16 s instead of 20 s']],
-    [['a_grand', 'Grand Arsenal', 1, 'crown', { grand: 0.01 }, 'Every weapon gains +1% weapon damage for each weapon you have equipped'],
+    [['a_grand', 'Grand Arsenal', 1, 'crown', { grand: 0.04, grandR: 0.10 }, 'Every weapon gains +4% weapon damage for each weapon you have equipped (+24% with 6), and +10% weapon fire rate'],
      ['six7', '6,7', 1, 'six7', { six7: 1 }, 'Unlocks a 7th weapon slot. Carry 7 weapons instead of 6']],
   ],
   [ // 1 Momentum & Flow (v143, replaces Forge & Constructs): movement, kiting, kill streaks
@@ -2194,8 +2195,8 @@ const TT_ROWS = [
      ['e_clean', 'Clean Wave', 2, 'sparkle', { clean: 0.04 }, 'Clear a wave without losing health and deal +{v}% damage all next wave'],
      ['e_sacid', 'Sharper Acid', 3, 'acid2', { acid: 0.05 }, 'Shred and acid strip an extra {v}% of toughness (a normal Shred halves it; at least 30% of toughness always remains)'],
      ['e_cold', 'Cold Snap', 2, 'coldsnap', { cold: 0.05 }, 'Chilled or frozen enemies deal {v}% less damage to you']],
-    [['e_harm', 'Elemental Harmony', 1, 'harmony', { harm: 0.10 }, 'Enemies with 2 or more statuses take +10% damage from everything'],
-     ['e_tempo', 'Perfect Tempo', 1, 'metronome', { tempo: 1 }, 'Your kill streak (kills within 2 s of each other) carries over between waves']],
+    [['e_harm', 'Elemental Harmony', 1, 'harmony', { harm: 0.2 }, 'Enemies with 2 or more statuses take +20% damage from everything'],
+     ['e_tempo', 'Perfect Tempo', 1, 'metronome', { tempo: 1 }, 'Your kill streak (kills within 2 s of each other) carries over between waves. Every Burn, Bleed and Chill you apply lasts 50% longer, and your Burn and Bleed deal +25% damage per second']],
   ],
   [ // 3 Survival & Resilience
     [['s_hull', 'Reinforced Hull', 5, 'heart', { hp: 5 }, '+{v} max health', 'n']],
@@ -2217,8 +2218,8 @@ const TT_ROWS = [
      ['s_iron', 'Iron Will', 2, 'fist', { iron: 0.05 }, 'Below 25% health, deal +{v}% damage'],
      ['s_bash', 'Shield Bash', 1, 'bash', { bash: 0.15 }, 'When your shield breaks, enemies within 150 take damage equal to 15% of your max health (no knockback)'],
      ['s_bg', 'Break Guard', 2, 'guard', { bg: 0.06 }, 'For 2 s after your shield breaks, take {v}% less damage']],
-    [['s_last', 'Last Stand', 1, 'laststand', { last1: 1 }, 'Once per run, a hit that would finish you leaves you at 1 health, and nothing can hurt you for 1.5 s'],
-     ['s_unb', 'Unbroken', 1, 'unbroken', { unb: 1 }, 'The first time your shield breaks each wave, it instantly refills to 30% of its maximum']],
+    [['s_last', 'Last Stand', 1, 'laststand', { last1: 1 }, 'Once per run, a hit that would finish you leaves you at 1 health, refills your shield, and nothing can hurt you for 2.5 s. When that ends, you heal up to 25% of your max health'],
+     ['s_unb', 'Unbroken', 1, 'unbroken', { unb: 1 }, 'The first time your shield breaks each wave, it instantly refills to 40% of its maximum']],
   ],
   [ // 4 Treasury & Economy (plus farming)
     [['t_stash', 'Starting Stash', 4, 'pouch', { stash: 40 }, 'Start every run with +{v} Shards', 'n']],
@@ -2239,8 +2240,8 @@ const TT_ROWS = [
      ['t_blab', 'Bargain Lab', 1, 'flask2', { blab: 0.15 }, 'Your first Lab perk purchase each run costs 15% less'],
      ['t_refund', 'Refund Master', 2, 'refund', { refund: 0.03 }, 'Selling weapons, towers, the Drone and Forge creations refunds {v}% more of what you spent'],
      ['t_echest', 'Event Chest', 2, 'eventchest', { echest: 0.10 }, 'Clearing an event wave adds Shards worth {v}% of the wave-clear bonus to the chest']],
-    [['t_vault', 'Golden Vault', 1, 'chest', { chestK: 0.10 }, 'Chest openings and Drone Drop crates pay +10% more'],
-     ['t_age', 'Golden Age', 1, 'sun', { gAge: 0.02 }, 'Each Lab perk you own this run gives +2% Shards from kills']],
+    [['t_vault', 'Golden Vault', 1, 'chest', { chestK: 0.35, vaultW: 1 }, 'Chest openings and Drone Drop crates pay +35% more, and every 5th wave you clear pays its wave-clear Shards a second time'],
+     ['t_age', 'Golden Age', 1, 'sun', { gAge: 0.05, gAgeD: 0.02 }, 'Each Lab perk you own this run gives +5% Shards from kills and +2% weapon damage']],
   ],
   [ // 5 Apex, Bosses & Events
     [['x_boss', 'Boss Hunter', 4, 'horns', { bossD: 0.025 }, '+{v}% damage to Bosses and Sovereigns']],
@@ -2261,9 +2262,9 @@ const TT_ROWS = [
      ['x_late', 'Late Hunter', 2, 'moon', { late: 0.03 }, 'From wave 101 on, +{v}% damage to Bosses and Sovereigns'],
      ['x_estreak', 'Event Streak', 2, 'estreak', { estreak: 0.04 }, 'After you survive an event wave, deal +{v}% damage for the whole next wave'],
      ['x_fade', 'Toughness Fade', 1, 'fade', { fade: 0.02 }, 'Enemies with toughness take +2% damage every 50 waves (up to +10%)']],
-    [['x_apex', 'Apex Predator', 1, 'fang', { bossD: 0.10, miniD: 0.10 }, '+10% damage to Bosses, Sovereigns and mini bosses'],
-     ['x_endless', 'Endless Edge', 1, 'infinity', { endless: 0.02 }, 'Every 50 waves, gain +2% damage for the rest of the run (up to +10%)'],
-     ['x_master', 'Event Master', 1, 'trophy', { emaster: 0.02 }, 'Each event wave you survive gives +2% damage for the rest of the run (up to +10%)']],
+    [['x_apex', 'Apex Predator', 1, 'fang', { bossD: 0.25, miniD: 0.25 }, '+25% damage to Bosses, Sovereigns and mini bosses'],
+     ['x_endless', 'Endless Edge', 1, 'infinity', { endless: 0.04 }, 'Every 25 waves, gain +4% damage for the rest of the run (up to +32% at wave 200)'],
+     ['x_master', 'Event Master', 1, 'trophy', { emaster: 0.04, emasterH: 0.03 }, 'Each event wave you survive gives +4% damage and +3% max health for the rest of the run (up to +28% damage and +21% max health)']],
   ],
 ];
 /* cross-branch bridges: sit on the border between branch b and b+1, connect both sides */
@@ -2338,15 +2339,35 @@ ttForgeRefund();
 function ttClean() { if (!SAVE.res || typeof SAVE.res !== 'object') SAVE.res = {}; for (const k of Object.keys(SAVE.res)) { const o = TT_BY[k]; if (!o || o.kind === 'origin' || !(SAVE.res[k] > 0)) delete SAVE.res[k]; else SAVE.res[k] = Math.min(o.r, Math.floor(SAVE.res[k])); } }
 ttClean();
 const ttRank = (id) => id === 'origin' ? 1 : (SAVE.res[id] || 0);
-const ttOpen = (o) => o.kind === 'origin' || ttRank(o.id) > 0 || o.req.some((p) => ttRank(p) > 0);
+/* ---------- v146 (Chase 2026-12-16): Branch Investment Gates. No capstone cap.
+   A talent on tier t needs TT_GATE[t] points spent in ITS branch on lower tiers (bridges count for no branch). Capstones (tier 5) need 24,
+   so with 60 points capstones are reachable in at most 2 branches (24 + 24 = 48; 3 x 24 = 72 > 60), and every capstone in those branches can be taken. ---------- */
+const TT_GATE = [0, 2, 6, 11, 17, 24];
+function ttBranchPts(b, below, res) { res = res || SAVE.res; let s = 0; for (const o of TT_N) if (o.b === b && o.kind !== 'origin' && (below == null || o.t < below)) s += res[o.id] || 0; return s; }
+const ttHasBranch = (o) => o.b >= 0 && o.b < 6;
+const ttGateOk = (o, res) => !ttHasBranch(o) || ttBranchPts(o.b, o.t, res) >= TT_GATE[o.t];
+const ttCapsOwned = (res) => { res = res || SAVE.res; const a = []; for (const o of TT_N) if (o.kind === 'cap' && (res[o.id] || 0) > 0) a.push(o); return a; };
+const ttLinkOk = (o, res) => { res = res || SAVE.res; return o.req.some((p) => p === 'origin' || (res[p] || 0) > 0); };
+const ttOpen = (o) => o.kind === 'origin' || ttRank(o.id) > 0 || (ttLinkOk(o) && ttGateOk(o));
+/* a build that breaks the v146 branch gates (e.g. a v145 1-point line to a capstone) is trimmed from the top down; the points go back to the build's free pool (SAVE.tp and Cores are untouched) */
+function ttPrune(res) {
+  let cut = 0, go = true;
+  const order = TT_N.filter((o) => o.kind !== 'origin').sort((u, v) => v.t - u.t);
+  while (go) {
+    go = false;
+    for (const o of order) { const k = res[o.id] || 0; if (!k) continue; if (!ttLinkOk(o, res) || !ttGateOk(o, res)) { cut += k; delete res[o.id]; go = true; } }
+  }
+  return cut;
+}
 const ttCost = (o) => ttRank(o.id) >= o.r ? 0 : o.c[ttRank(o.id)];
 function ttVal(o, key, rank) { const v = o.fx[key]; if (Array.isArray(v)) return rank ? v[Math.min(rank, v.length) - 1] : 0; return v * rank; }
 function ttSpent() { let s = 0; for (const o of TT_N) { const k = ttRank(o.id); if (o.kind !== 'origin') for (let i = 0; i < k; i++) s += o.c[i]; } return s; }
 /* ---------- v145 (Chase 2026-12-16): a real spec tree. Cores unlock Talent Points (max 60, escalating price), every talent rank costs 1 point,
    Respec and single-rank refunds are free, and up to 10 free named builds share the same unlocked points. SAVE.res always IS the active build's res object. ---------- */
 const TP_MAX = 60, BUILD_MAX = 10;
-const tpCost = (n) => Math.max(5, Math.round((5 + 195 * Math.pow((Math.max(1, Math.min(TP_MAX, n)) - 1) / (TP_MAX - 1), 2.4)) / 5) * 5);   // point 1 = 5 Cores ... point 60 = 200
-const TP_TOTAL = (() => { let s = 0; for (let n = 1; n <= TP_MAX; n++) s += tpCost(n); return s; })();   // 3,770 Cores for all 60
+/* v146 (Chase 2026-12-16): 60/60 takes ~80 hours of real play. Point 1 = 5 Cores, first 5 points ~100 Cores (~25 min), point 15 ~5-6 h, point 35 ~31 h, point 60 = 2,000 Cores (47,885 Cores for all 60) */
+const tpCost = (n) => { n = Math.max(1, Math.min(TP_MAX, Math.floor(n))); return n <= 1 ? 5 : Math.max(5, Math.round((5 + 3.9 * Math.pow(n - 1, 1.53)) / 5) * 5); };
+const TP_TOTAL = (() => { let s = 0; for (let n = 1; n <= TP_MAX; n++) s += tpCost(n); return s; })();   // v146: 47,885 Cores for all 60
 function ttCleanRes(r) { const out = {}; if (r && typeof r === 'object') for (const k of Object.keys(r)) { const o = TT_BY[k], v = Math.floor(+r[k] || 0); if (o && o.kind !== 'origin' && v > 0) out[k] = Math.min(o.r, v); } return out; }
 const ttResUsed = (r) => { let s = 0; for (const k in r) s += r[k] || 0; return s; };
 const ttBuildName = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, 20);
@@ -2363,10 +2384,12 @@ function ttSetup145() {
   SAVE.builds = src.map((b, i) => {
     let id = b && Number.isInteger(b.id) && b.id > 0 ? b.id : i + 1; while (ids.has(id)) id++; ids.add(id);
     let res = ttCleanRes(b && b.res); if (ttResUsed(res) > SAVE.tp) res = {};   // never more ranks than unlocked points
+    const cut = ttPrune(res); if (cut > 0) SAVE.tpFix146 = (SAVE.tpFix146 || 0) + cut;   // v146: trim builds that break the branch gates
     return { id, name: ttBuildName(b && b.name) || 'Build ' + (i + 1), res };
   });
   SAVE.activeBuild = Math.max(0, Math.min(SAVE.builds.length - 1, Math.floor(+SAVE.activeBuild || 0)));
   SAVE.res = SAVE.builds[SAVE.activeBuild].res;
+  if (SAVE.tpFix146 && !SAVE.tpFix146Saved) { SAVE.tpFix146Saved = 1; persist(); }
 }
 ttSetup145();
 const ttUsed = () => ttResUsed(SAVE.res);
@@ -2379,7 +2402,7 @@ const RC_KEYS = ['wDmg', 'wRate', 'crit', 'critD', 'mag', 'rld', 'last', 'surge'
   'hp', 'def', 'spd', 'regen', 'shield', 'thorns', 'fastRe', 'blast', 'srush', 'spike', 'grit', 'over', 'skin', 'regG', 'bash', 'scb', 'ssh', 'iron', 'bg', 'last1', 'unb',
   'stash', 'gold', 'clear', 'pocket', 'veins', 'chestSpd', 'chestSave', 'refund', 'salv', 'purse', 'chestK', 'lab', 'bossB', 'siphon', 'deep', 'blab', 'echest', 'gAge',
   'bossD', 'miniD', 'toughD', 'csense', 'eGuard', 'eFocus', 'after', 'pierce', 'haz', 'sovD', 'elite', 'epay', 'giant', 'bbreak', 'coreB', 'late', 'estreak', 'fade', 'endless', 'emaster',
-  'allDmg', 'fStat', 'statTaken', 'survPay', 'miniB', 'hmark',
+  'allDmg', 'fStat', 'statTaken', 'survPay', 'miniB', 'hmark', 'grandR', 'gAgeD', 'vaultW', 'emasterH',   // v146 capstone pass
   'mSpd', 'mMag', 'mRun', 'mRld', 'mFar', 'mOpen', 'mNear', 'mProj', 'mStreak', 'mBlast', 'mMulti', 'mPace', 'mSurge', 'mSlip', 'mBurst', 'mRange', 'mCrate', 'mPerp', 'mFlow', 'mTrail'];   // v143 Momentum
 const RC = {}; for (const k of RC_KEYS) RC[k] = 0;
 /* live multipliers worked out once per frame by resTick (plain numbers, so hurt() only multiplies) */
@@ -2406,9 +2429,9 @@ const prismSecs = () => RC.pzf ? 16 : PRISM.secs;
 const forgeCount = () => GS && GS.drone ? 1 : 0;
 /* stats from talents, folded in at the end of computeStats() */
 function resStats(s) {
-  s.dmgMul *= 1 + RC.wDmg + RC.allDmg; s.rateMul *= 1 + RC.wRate;
+  s.dmgMul *= 1 + RC.wDmg + RC.allDmg; s.rateMul *= 1 + RC.wRate + RC.grandR;   // v146 Grand Arsenal: +10% weapon fire rate
   s.crit = Math.min(1, s.crit + RC.crit); s.critMul += RC.critD; s.magMul *= 1 + RC.mag;
-  s.maxHp += RC.hp; s.def = Math.min(0.9, s.def + RC.def); s.regen += RC.regen;
+  s.maxHp += RC.hp; if (RC.emasterH && GS) s.maxHp *= 1 + RC.emasterH * Math.min(7, GS._evN || 0);   // v146 Event Master: +3% max health per event wave (up to 7) s.def = Math.min(0.9, s.def + RC.def); s.regen += RC.regen;
   s.shieldMax = s.maxHp * (up('shield') + RC.shield); s.thorns += RC.thorns;
   s.golden *= 1 + RC.gold; s.speed *= 1 + RC.spd + RC.mSpd; s.refund = Math.min(0.75, s.refund + RC.refund);
   s.burnMul *= 1 + RC.burn; s.chillT *= 1 + RC.chillT; s.slots = maxWeapons();
@@ -2454,7 +2477,7 @@ function resHurt(e, src) {
 const resArm = (e) => RT.armK * (RC.melt && e.burnT > 0 ? 1 - RC.melt : 1);
 /* universal weapon statuses (and Status Link for Forge creations). amt = the hit before toughness */
 const BLEEDS = []; const BLEED_SRC = Object.freeze({ dot: true, bleed: true });
-function resBleed(e, dps, t) { if (!(e.bldT > GS.t)) { e.bldDps = 0; if (!e._bl) { e._bl = true; BLEEDS.push(e); } } e.bldT = Math.max(e.bldT || 0, GS.t + t); e.bldDps = Math.max(e.bldDps || 0, dps); }
+function resBleed(e, dps, t) { t *= tempoT(); dps *= tempoD(); if (!(e.bldT > GS.t)) { e.bldDps = 0; if (!e._bl) { e._bl = true; BLEEDS.push(e); } } e.bldT = Math.max(e.bldT || 0, GS.t + t); e.bldDps = Math.max(e.bldDps || 0, dps); }
 function resProc(e, amt) {
   const W = HKW; if (!W) return; const forge = W === GS.drone;
   if (!forge && !WEAPONS[W.id]) return;
@@ -2503,7 +2526,7 @@ function resKill(e, src, noMiniRw) {
   if (RC.coreB && e.boss) rpEarn(RC.coreB);
   if (RC.spread && (e.burnT > 0 || e.bldT > GS.t)) {
     let best = null, bd = 1e9; SH.query(e.x, e.y, 150, (o) => { if (o.dead || o === e) return; const d = (o.x - e.x) ** 2 + (o.y - e.y) ** 2; if (d < bd) { bd = d; best = o; } });
-    if (best) { if (e.burnT > 0) applyBurn(best, e.burnT, e.burnDps); if (e.bldT > GS.t) resBleed(best, e.bldDps, e.bldT - GS.t); FX.push({ type: 'zap', pts: [[e.x, e.y], [best.x, best.y]], col: '#c084fc', t: 0, life: 0.16 }); }
+    if (best) { TEMPO_SKIP = true; if (e.burnT > 0) applyBurn(best, e.burnT, e.burnDps); if (e.bldT > GS.t) resBleed(best, e.bldDps, e.bldT - GS.t); TEMPO_SKIP = false; FX.push({ type: 'zap', pts: [[e.x, e.y], [best.x, best.y]], col: '#c084fc', t: 0, life: 0.16 }); }
   }
 }
 /* damage you take: one multiplier from every defensive talent */
@@ -2524,7 +2547,7 @@ function resShieldBreak() {
   if (RC.srush) GS._srT = GS.t + 2;
   if (RC.bg) GS._bgT = GS.t + 2;
   if (RC.bash) { const dm = S.maxHp * RC.bash; SH.query(P.x, P.y, 150, (o) => { if (!o.dead && !o.veiled && Math.hypot(o.x - P.x, o.y - P.y) <= 150 + o.r) hurt(o, dm, {}); }); FX.push({ type: 'ring', x: P.x, y: P.y, r: 150, col: '#4ade80', t: 0, life: 0.3 }); }
-  if (RC.unb && !GS._unbW && S.shieldMax > 0) { GS._unbW = true; GS.shield = S.shieldMax * 0.3; toast('Unbroken'); }
+  if (RC.unb && !GS._unbW && S.shieldMax > 0) { GS._unbW = true; GS.shield = S.shieldMax * 0.4; toast('Unbroken'); }
 }
 /* regen, Regen Guard, Overheal Trickle */
 function resRegen(S, dt) {
@@ -2541,7 +2564,7 @@ function resWaveStart(w) {
 }
 function resWaveEnd() {
   GS._evWave = !!(EVT.id && (EVT.on || EVT.done));
-  if (GS._evWave) { GS._evN = Math.min(5, (GS._evN || 0) + 1); GS._afterT = GS.t + 8; GS._evNext = true; }
+  if (GS._evWave) { GS._evN = Math.min(7, (GS._evN || 0) + 1); GS._afterT = GS.t + 8; GS._evNext = true; if (RC.emasterH) refreshStats(); }   // v146: Event Master counts up to 7 event waves
   if (!((GS.wHit || 0) > 1e-9)) GS._cleanNext = true;
 }
 /* end-of-wave Shards from talents (called from payWaveEnd, before the wave's Cores are banked) */
@@ -2550,6 +2573,7 @@ function resWavePay(wc0) {
   let x = wc0 * (RC.clear + (GS._evWave ? RC.epay : 0) + ((GS._minHp || 0) >= 0.5 ? RC.survPay : 0));
   if (RC.pocket) x += Math.min(GS.shards * RC.pocket, wc0 * (1 + RC.deep));
   if (RC.purse && GS.wave % 10 === 0) x += wc0 * RC.purse;
+  if (RC.vaultW && GS.wave % 5 === 0) x += wc0;   // v146 Golden Vault: every 5th wave pays its wave-clear Shards again
   if (RC.echest && GS._evWave) GS.rpot = (GS.rpot || 0) + wc0 * RC.echest;
   if (RC.siphon && GS.wave % 10 === 0 && Math.random() < RC.siphon) { rpEarn(1); toast('+1 Core (Core Siphon)'); }
   return Math.round(x);
@@ -2582,12 +2606,13 @@ function momTick(dt) {
 }
 function resTick(dt, force) {
   if (!RES_ON || !GS) { RT.mSpd = RT.mRate = RT.mTrail = 1; RT.mDmg = 0; RT.all = RT.w = RT.f = RT.fRate = RT.boss = RT.mini = RT.tough = 1; return; }
+  if (GS._lsHeal && GS.t >= (GS._lsT || 0)) { GS._lsHeal = false; if (GS.stats && !GS.over) GS.hp = Math.max(GS.hp, GS.stats.maxHp * 0.25); }   // v146 Last Stand: heal up to 25% when the 2.5 s ends
   momTick(dt);
   const t = GS.t, w = GS.wave || 0, hpR = GS.hp / Math.max(1, GS.stats ? GS.stats.maxHp : 1), nW = GS.weapons.length;
   const ks = t - (GS._ksT || -9) <= 2 ? Math.min(5, GS._ksN || 0) : 0;
-  RT.all = 1 + (RT.mDmg || 0) + (RC.mMulti && GS._mbT > t ? RC.mMulti : 0) + (hpR < 0.25 ? RC.iron : 0) + (EVT.on ? RC.eFocus : 0) + (GS._afterT > t ? RC.after : 0) + (GS._evB ? RC.estreak : 0) + RC.emaster * Math.min(5, GS._evN || 0)
-    + RC.endless * Math.min(5, Math.floor(w / 50)) + (GS._cleanB ? RC.clean : 0) + RC.streak * ks;
-  RT.w = 1 + RC.var * nW + (RC.rack && GS.stats && nW >= GS.stats.slots ? RC.rack : 0) + RC.grand * nW + RC.fRes * forgeCount() + (RC.mom && GS.stillT < 0.05 && GS.moved ? RC.mom : 0);
+  RT.all = 1 + (RT.mDmg || 0) + (RC.mMulti && GS._mbT > t ? RC.mMulti : 0) + (hpR < 0.25 ? RC.iron : 0) + (EVT.on ? RC.eFocus : 0) + (GS._afterT > t ? RC.after : 0) + (GS._evB ? RC.estreak : 0) + RC.emaster * Math.min(7, GS._evN || 0)
+    + RC.endless * Math.min(8, Math.floor(w / 25)) + (GS._cleanB ? RC.clean : 0) + RC.streak * ks;
+  RT.w = 1 + RC.var * nW + (RC.rack && GS.stats && nW >= GS.stats.slots ? RC.rack : 0) + RC.grand * nW + (RC.gAgeD && GS.perks ? RC.gAgeD * GS.perks.length : 0) + RC.fRes * forgeCount() + (RC.mom && GS.stillT < 0.05 && GS.moved ? RC.mom : 0);
   RT.f = 1 + RC.fPow + (t - (GS._wsT || -99) < 5 && GS.phase === 'wave' ? RC.fOpen : 0) + (hpR < 0.5 ? RC.fGuard : 0) + RC.fBloom * Math.min(8, Math.floor(w / 25)) + Math.min(0.12, RC.fLive * Math.floor(w / 10))
     + (GS._ceT > t ? RC.fEcho : 0) + (GS._odT > t ? RC.fOd : 0) + RC.fWres * RT.t5;
   RT.fRate = 1 + RC.fRate + (GS._alarmT > t ? RC.fAlarm : 0);
@@ -2924,9 +2949,14 @@ function ttBuy(o) {
   TT.fx.push({ o, t: performance.now() }); sfx('buy'); ttHud(); ttSheet(); return true;
 }
 /* an owned talent that would lose its last unlocked link if this talent dropped to 0 (links always point to an earlier ring, so one level is enough) */
+/* v146: also blocked when taking the rank off would drop this branch below the gate of a higher-tier talent you own. Returns { q, n, why } or null */
 function ttBlocker(o) {
-  if (!o || o.kind === 'origin' || ttRank(o.id) !== 1) return null;
-  for (const q of TT_N) { if (q.kind === 'origin' || !ttRank(q.id) || !q.req.includes(o.id)) continue; if (!q.req.some((p) => p !== o.id && ttRank(p) > 0)) return q; }
+  if (!o || o.kind === 'origin' || !ttRank(o.id)) return null;
+  if (ttRank(o.id) === 1) for (const q of TT_N) { if (q.kind === 'origin' || !ttRank(q.id) || !q.req.includes(o.id)) continue; if (!q.req.some((p) => p !== o.id && ttRank(p) > 0)) return { q, n: q.n, why: 'needed by a later talent (<b>' + esc(q.n) + '</b>)' }; }
+  if (ttHasBranch(o)) {
+    let top = null; for (const q of TT_N) { if (q.b !== o.b || q.t <= o.t || !ttRank(q.id)) continue; if (ttBranchPts(o.b, q.t) - 1 < TT_GATE[q.t] && (!top || q.t > top.t)) top = q; }
+    if (top) return { q: top, n: top.n, why: 'Needed to keep Tier ' + top.t + ' unlocked (' + TT_GATE[top.t] + ' pts in ' + TT_BR[o.b].name + ')' };
+  }
   return null;
 }
 function ttRefund(o) {
@@ -2993,13 +3023,19 @@ function ttSheet() {
   const sh = TT.el.querySelector('#ttSheet'), o = TT.sel;
   if (!o) { sh.classList.remove('on'); return; }
   const k = ttRank(o.id), max = k >= o.r, open = ttOpen(o), col = ttCol(o), free = ttFree(), blk = ttBlocker(o);
-  const br = o.kind === 'origin' ? 'Origin' : o.kind === 'bridge' ? TT_BR[o.br[0]].name + ' \u00d7 ' + TT_BR[o.br[1]].name + ' bridge' : TT_BR[o.b].full;
+  const br = o.kind === 'origin' ? 'Origin' : o.kind === 'bridge' ? TT_BR[o.br[0]].name + ' \u00d7 ' + TT_BR[o.br[1]].name + ' bridge' : TT_BR[o.b].full + ' \u00b7 ' + ttBranchPts(o.b) + ' pts';
   const tag = o.kind === 'cap' ? 'Capstone' : o.kind === 'key' ? 'Gateway' : o.kind === 'bridge' ? 'Bridge' : '';
   let desc = '';
   if (o.kind === 'origin') desc = '<p class="tt-d">' + o.d + '</p>';
   else if (o.d.includes('{v}')) { desc = (k ? '<p class="tt-now"><i>Now</i>' + esc(ttFmt(o, k)) + '</p>' : '') + (!max ? '<p class="tt-next"><i>' + (k ? 'Next' : 'Rank 1') + '</i>' + esc(ttFmt(o, k + 1)) + '</p>' : ''); }
   else desc = '<p class="tt-d">' + esc(o.d) + '</p>';
-  const need = !open && o.kind !== 'origin' ? '<p class="tt-req">Locked. Unlock a connected talent first: <b>' + o.req.map((p) => esc(TT_BY[p].n)).join('</b> or <b>') + '</b></p>' : '';
+  let need = '';
+  if (!open && o.kind !== 'origin') {
+    if (!ttLinkOk(o)) need += '<p class="tt-req">Locked. Unlock a connected talent first: <b>' + o.req.map((p) => esc(TT_BY[p].n)).join('</b> or <b>') + '</b></p>';
+    if (!ttGateOk(o)) { const hv = ttBranchPts(o.b, o.t), nd = TT_GATE[o.t]; need += '<p class="tt-req">Need ' + nd + ' pts in ' + esc(TT_BR[o.b].name) + ' (you have ' + hv + '/' + nd + ')</p>'; }
+  }
+  if (o.kind === 'bridge') need += '<p class="tt-gate">Bridge: unlocks from the Tier 2 talent next to it in either branch. Its point does not count toward either branch.</p>';
+  else if (ttHasBranch(o) && o.t > 0) need += '<p class="tt-gate">Tier ' + o.t + ' \u00b7 needs ' + TT_GATE[o.t] + ' pts in ' + esc(TT_BR[o.b].name) + ' on lower tiers' + '</p>';
   let btn, main, hint = '';
   if (o.kind === 'origin') btn = '<div class="tt-st">Always unlocked</div>';
   else {
@@ -3013,7 +3049,7 @@ function ttSheet() {
     }
     else main = '<button class="tt-buy" data-tt="buy">+1 RANK<span>1 pt</span></button>';
     const sub = k > 0 ? '<button class="tt-sub" data-tt="refund"' + (blk ? ' disabled' : '') + '>\u22121 Rank</button>' : '';
-    if (k > 0 && blk) hint = (hint ? hint + '<br>' : '') + '\u22121 Rank: needed by a later talent (<b>' + esc(blk.n) + '</b>).';
+    if (k > 0 && blk) hint = (hint ? hint + '<br>' : '') + '\u22121 Rank: ' + blk.why + '.';
     btn = '<div class="tt-ft2">' + sub + main + '</div>' + (hint ? '<div class="tt-poor">' + hint + '</div>' : '');
   }
   sh.style.setProperty('--c', col);
@@ -5667,9 +5703,11 @@ function bolt(o) { // x,y,a,spd,dmg,range,r,col,pierce + extras
 }
 const BUL_MAX = 900;   // v67: sane live-bullet ceiling for phones
 /* status helpers: the shop's Burn, Chill and Blast Radius upgrades apply here */
-function applySlow(e, a, t) { const S = GS.stats; e.slowT = Math.max(e.slowT, t * S.chillT); e.slowA = Math.max(e.slowA, Math.min(0.9, a * S.chillMul)); }
+let TEMPO_SKIP = false;   // v146: Status Spread copies an existing status, so Perfect Tempo is not applied twice
+const tempoT = () => RC.tempo && !TEMPO_SKIP ? 1.5 : 1, tempoD = () => RC.tempo && !TEMPO_SKIP ? 1.25 : 1;
+function applySlow(e, a, t) { const S = GS.stats; t *= tempoT(); e.slowT = Math.max(e.slowT, t * S.chillT); e.slowA = Math.max(e.slowA, Math.min(0.9, a * S.chillMul)); }
 function applyFreeze(e, t) { e.freezeT = Math.max(e.freezeT, t * GS.stats.chillT); }
-function applyBurn(e, t, dps, noArmour) { e.burnT = Math.max(e.burnT, t); const v = dps * GS.stats.burnMul; if (v >= e.burnDps || e.burnT <= 0) e.burnNoArmour = !!noArmour; e.burnDps = Math.max(e.burnDps, v); }
+function applyBurn(e, t, dps, noArmour) { t *= tempoT(); dps *= tempoD(); e.burnT = Math.max(e.burnT, t); const v = dps * GS.stats.burnMul; if (v >= e.burnDps || e.burnT <= 0) e.burnNoArmour = !!noArmour; e.burnDps = Math.max(e.burnDps, v); }
 /* v108 (Chase): aimed shots home on the enemy they were fired at.
    A shot steers toward the centre of its target (homeT) until it hits that enemy, then flies straight on in its current
    direction until its range or pierce runs out. If the target dies first, the shot stops steering and flies straight; it
@@ -6092,7 +6130,7 @@ function playerHit(dmg, src, raw, rmpSrc) {
   if (hasPerk('vanish') && GS.hp > 0 && GS.hp < GS.stats.maxHp * 0.25 && GS.vanishCd <= 0) { GS.vanishT = 1; GS.vanishCd = 60; toast('Vanish'); }
   if (GS.hp <= 0) {
     if (hasPerk('second') && !GS.secondUsed) { GS.secondUsed = true; GS.hp = GS.stats.maxHp * (0.5 + RC.scb); if (RC.ssh) GS.shield = GS.stats.shieldMax; toastBig('Second Wind', '#ffffff'); FX.push({ type: 'pulse', x: P.x, y: P.y, r: 160, col: '#ffffff', t: 0, life: 0.6 }); return; }
-    if (RC.last1 && !GS._lsUsed) { GS._lsUsed = true; GS.hp = 1; GS._lsT = GS.t + 1.5; toastBig('Last Stand', '#4ade80'); FX.push({ type: 'pulse', x: P.x, y: P.y, r: 140, col: '#4ade80', t: 0, life: 0.6 }); return; }   // v137 Last Stand
+    if (RC.last1 && !GS._lsUsed) { GS._lsUsed = true; GS.hp = 1; GS._lsT = GS.t + 2.5; GS._lsHeal = true; if (GS.stats) GS.shield = GS.stats.shieldMax; toastBig('Last Stand', '#4ade80'); FX.push({ type: 'pulse', x: P.x, y: P.y, r: 140, col: '#4ade80', t: 0, life: 0.6 }); return; }   // v137 Last Stand
     GS.hp = 0; gameOver();
   }
 }
@@ -10061,7 +10099,7 @@ function init() {
   showMenu('start');
   requestAnimationFrame(loop);
 }
-window.Game = { RC, RT, TT, TT_N, TT_BY, TT_TOTAL, TT_RANKS, refreshResCache, ttBuy, ttRespec, TP_MAX, TP_TOTAL, BUILD_MAX, tpCost, ttBuyTP, ttRefund, ttBlocker, ttUsed, ttFree, ttBuildSwitch, ttBuildNew, ttBuildRename, ttBuildDelete, ttPop, openTree, ttClose, ttSelect, ttOpen, ttRank, ttSpent, maxWeapons, BLEEDS, resStatus, ttDraw, get HKW_() { return HKW; }, get AC_() { return AC; }, get LIMITER_() { return LIMITER; }, EVT, evGeom, evBlackout, speedDR, spinMulOf, buyTower, sellTower, buyTowerTier, twActivate, twDef, twCost, twWhy, twOffer, twState, get TW_BTN() { return TW_BTN; }, TWR, get TWBUS() { return TWBUS; },
+window.Game = { TT_GATE, ttBranchPts, playerHit, resHurt, applyBurn, applySlow, resBleed, resWavePay, resTick, resWaveEnd, resStats, ttCapsOwned, ttPrune, ttGateOk, RC, RT, TT, TT_N, TT_BY, TT_TOTAL, TT_RANKS, refreshResCache, ttBuy, ttRespec, TP_MAX, TP_TOTAL, BUILD_MAX, tpCost, ttBuyTP, ttRefund, ttBlocker, ttUsed, ttFree, ttBuildSwitch, ttBuildNew, ttBuildRename, ttBuildDelete, ttPop, openTree, ttClose, ttSelect, ttOpen, ttRank, ttSpent, maxWeapons, BLEEDS, resStatus, ttDraw, get HKW_() { return HKW; }, get AC_() { return AC; }, get LIMITER_() { return LIMITER; }, EVT, evGeom, evBlackout, speedDR, spinMulOf, buyTower, sellTower, buyTowerTier, twActivate, twDef, twCost, twWhy, twOffer, twState, get TW_BTN() { return TW_BTN; }, TWR, get TWBUS() { return TWBUS; },
   get music() { return MUS; }, musicLevel, sfxLevel, get sfxBus() { return SFXB; },
   get GS() { return GS; }, P, M, V, SAVE, WG, get EN() { return EN; }, get BUL() { return BUL; }, get TOWERS() { return TOWERS; }, get ST() { return GS_ST; }, joy, keysDown,
   startRun, startWave, mkEnemy, prismInsert, prismGrab, buyChestTier, openChest, chestReady, chestAmount, chestEvery, CHEST_PATHS, get LOOT() { return GS.loot; }, lootU, LK, chT, chestLock, upCost, waveClearBonus, evGeom, chestCost, invCap, invShare, invPayout, rushK, prismCost, get DRN() { return GS.drn; }, dropSpot, enemiesInWave, lootValue, launchDrone, dropNote, PRISM, rpTotal, rpBank, haloVolley, HALO, get FX() { return FX; }, closeStation, openStation, boxDist, resolveCollisions, walkable, cellX, cellY, waveArmour, hurt, refreshStats, buyUp, buyWeapon, buyMount, buyDrone, craftItem, buyPerk, buyRes, persist, sprite, shardSprite, artReset, renderGame, sovShape,
