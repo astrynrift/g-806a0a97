@@ -1817,6 +1817,7 @@ const UPG = {
   regammo: { st: 'ammo', name: 'Regenerated Ammo', icon: 'n_refill', desc: 'rounds refilled every 2 s', v: 0.1, mile: 20, fl: 0.1, u: 'frac', c: 80, g: 1.2 },   // v131 (Chase): ammo station nerf, full value through level 20
   // Treasury
   golden: { st: 'treasury', name: 'Golden Touch', icon: 'n_gold', desc: 'Shards from kills', v: 0.05, mile: 10, fl: 0.001, u: 'pct', c: 80, g: 1.15 },
+  wavebounty: { st: 'treasury', name: 'Wave Bounty', icon: 'n_wavebounty', desc: 'Shards from wave clears', v: 0.10, mile: 10, fl: 0.002, u: 'pct', c: 70, g: 1.15 },   // v136 (Chase): % boost to the wave-clear bonus only; chest paths stay on the base wave-clear bonus
 };
 /* v72 (Chase): station upgrades that are more than a number get a milestone bonus (unlocked once at that level) */
 const UPG_PERK = {
@@ -2096,7 +2097,7 @@ function pay(n, key) { GS.shards -= n; if (key) GS.spent[key] = (GS.spent[key] |
 function earn(n) { GS.shards += n; GS.shardsEarned += n; }
 /* end of a cleared wave: the wave-clear bonus (v94: Interest removed), and this wave's Research Points are banked into the save */
 function payWaveEnd() {
-  const wc = waveClearBonus(GS.wave);
+  const wc = Math.round(waveClearBonus(GS.wave) * (1 + up('wavebounty')));   // v136: Wave Bounty boosts only the wave-clear payout
   if (wc > 0) earn(wc);
   rpBank();
   toast('Wave clear +' + fmtN(wc));
@@ -7853,6 +7854,7 @@ const ICONS = {
   n_reload: "<path d=\"M10 17V11C10 9.2 10.9 8 12 8C13.1 8 14 9.2 14 11V17Z\" fill=\"currentColor\" fill-opacity=\"0.2\"/><path d=\"M10 14L14 14\" stroke-width=\"1.3\"/><path d=\"M18.04 4.8A9.4 9.4 0 1 1 6.61 4.3\"/><path d=\"M3.7 9L4.3 13.4L8.7 12.5\"/>",
   n_refill: "<path d=\"M5.2 20.5V10.8C5.2 8.8 6.4 7.3 8.4 7.3C10.4 7.3 11.6 8.8 11.6 10.8V20.5Z\" fill=\"currentColor\" fill-opacity=\"0.2\"/><path d=\"M5.2 20.5V15.8H11.6V20.5Z\" fill=\"currentColor\" fill-opacity=\"0.5\"/><path d=\"M18 4.8V12M14.4 8.4H21.6\"/>",
   n_gold: "<path d=\"M7 6.5H14L18 11L10.5 19.5L3 11Z\" fill=\"currentColor\" fill-opacity=\"0.2\"/><path d=\"M3 11L18 11\" stroke-width=\"1.3\"/><path d=\"M8.4 6.5L6.8 11\" stroke-width=\"1.3\"/><path d=\"M12.6 6.5L14.2 11\" stroke-width=\"1.3\"/><path d=\"M19.2 2.2Q19.8 4.6 22.2 5.2Q19.8 5.8 19.2 8.2Q18.6 5.8 16.2 5.2Q18.6 4.6 19.2 2.2Z\" fill=\"currentColor\" stroke-width=\"1\"/>",
+  n_wavebounty: "<path d=\"M8 3.2H15L18.6 7L11.5 14.4L4.4 7Z\" fill=\"currentColor\" fill-opacity=\"0.2\"/><path d=\"M4.4 7L18.6 7\" stroke-width=\"1.3\"/><path d=\"M9.2 3.2L7.8 7\" stroke-width=\"1.3\"/><path d=\"M12.8 3.2L14.2 7\" stroke-width=\"1.3\"/><path d=\"M3 17.6Q5.25 15.6 7.5 17.6T12 17.6T16.5 17.6T21 17.6\"/><path d=\"M3 21Q5.25 19 7.5 21T12 21T16.5 21T21 21\" stroke-opacity=\"0.6\"/>",
   n_chest: "<path d=\"M3.5 11.2V9.6A5.6 5.6 0 0 1 9.1 4H14.9A5.6 5.6 0 0 1 20.5 9.6V11.2Z\" fill=\"currentColor\" fill-opacity=\"0.2\"/><path d=\"M5.5 11.2H18.5A2 2 0 0 1 20.5 13.2V18.5A2 2 0 0 1 18.5 20.5H5.5A2 2 0 0 1 3.5 18.5V13.2A2 2 0 0 1 5.5 11.2Z\" fill=\"currentColor\" fill-opacity=\"0.2\"/><path d=\"M11.1 9.4H12.9A1.1 1.1 0 0 1 14 10.5V12.5A1.1 1.1 0 0 1 12.9 13.6H11.1A1.1 1.1 0 0 1 10 12.5V10.5A1.1 1.1 0 0 1 11.1 9.4Z\" fill=\"currentColor\" fill-opacity=\"0.6\"/><path d=\"M12 11L12 11.9\" stroke-width=\"1.3\"/>",
   n_chain: "<path d=\"M13.75 9.23L9.37 4.85A3.2 3.2 0 0 0 4.85 9.37L9.23 13.75A3.2 3.2 0 0 0 13.75 9.23Z\"/><path d=\"M19.15 14.63L14.77 10.25A3.2 3.2 0 0 0 10.25 14.77L14.63 19.15A3.2 3.2 0 0 0 19.15 14.63Z\"/><path d=\"M19.4 1.9Q19.94 4.06 22.1 4.6Q19.94 5.14 19.4 7.3Q18.86 5.14 16.7 4.6Q18.86 4.06 19.4 1.9Z\" fill=\"currentColor\" stroke-width=\"1\"/><path d=\"M4.6 17.2Q5.04 18.96 6.8 19.4Q5.04 19.84 4.6 21.6Q4.16 19.84 2.4 19.4Q4.16 18.96 4.6 17.2Z\" fill=\"currentColor\" stroke-width=\"1\"/>",
   n_echo: "<path d=\"M14.8 12a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0z\" fill=\"currentColor\" fill-opacity=\"0.2\"/><path d=\"M3.6 12L13.2 12\" stroke-opacity=\"0\"/><path d=\"M6.4 12a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0z\" fill=\"currentColor\" fill-opacity=\"0.08\" stroke-opacity=\"0.5\"/><path d=\"M4.06 15.2A6.4 6.4 0 0 1 4.06 8.8\" stroke-width=\"1.3\" stroke-opacity=\"0.5\"/><path d=\"M1.08 15.97A9.4 9.4 0 0 1 1.08 8.03\" stroke-width=\"1.3\" stroke-opacity=\"0.3\"/><path d=\"M13.4 12L14.4 12\" stroke-width=\"1.3\"/>",
@@ -8019,6 +8021,7 @@ function bodyHtml(st) {
     }
     h += head('Upgrades', '');
     h += upRow('golden');
+    h += upRow('wavebounty');
     return h;
   }
   if (k === 'portal') { const left = waveCdLeft(GS.warpReady), cd = left > 0; return row({ id: 'warp', icon: 'warp', name: 'Warp', desc: 'Jump to the ' + (st.pad === 0 ? 'East' : 'North') + ' Portal', fx: cd ? 'Cooling down · ' + left + ' wave' + (left > 1 ? 's' : '') : 'Cooldown 2 waves', btns: btn({ cost: portalCost(), act: 'warp', ok: !cd }) }) +
