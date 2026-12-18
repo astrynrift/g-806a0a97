@@ -4469,7 +4469,7 @@ function bossHp(w) { const n = Math.round((w - 5) / 10) + 1; const base = BOSS.h
   if (w < 35) return base;   // v160 (Chase): waves 5, 15, 25 unchanged; from wave 35 (1044) grow +28% per boss appearance
   return Math.round(1044 * Math.pow(1.28, (w - 35) / 10)); }
 function bossDmg(w) { const n = Math.round((w - 5) / 10) + 1; return BOSS.dmg * (1 + BOSS.dmgGrow * (n - 1)); }
-function sovHpBase(k) { const w = k * 20; if (w < 35) return SOV.mult * BOSS.hp * (1 + BOSS.hpGrow * 3);   // wave 20 Sovereign unchanged
+function sovHpBase(k) { const w = k * 20; if (w < 35) return SOV.mult * BOSS.hp * (1 + BOSS.hpGrow * 3) * 0.85;   // v163 (Chase): wave 20 Sovereign health -15%
   // v160 (Chase): from wave 40 onward, Sovereigns follow the same +28%/10-wave boss ramp at 3x nearby boss HP
   return Math.round(3 * 1044 * Math.pow(1.28, (w - 35) / 10)); }
 function sovHp(k) { return sovHpBase(k); }
