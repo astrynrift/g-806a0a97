@@ -4724,7 +4724,7 @@ function updateEnemies(dt) {
     const dx = px - e.x, dy = py - e.y, dist = Math.hypot(dx, dy) || 1;
     let mx = 0, my = 0, spd = e.spd * sm * enemySpeedMul(e) * (1 + spdRampOf(e)) * evSpdMul();
     if (hidden) { mx = Math.cos(e.ang); my = Math.sin(e.ang); spd *= 0.5; }
-    else if (dist < 150 && segWalkable(e.x, e.y, px, py)) { mx = dx / dist; my = dy / dist; }
+    else if (dist < 150 && segWalkable(e.x, e.y, px, py) && !(DECK && segDeckHit(e.x, e.y, px, py, e.r))) { mx = dx / dist; my = dy / dist; } // v166: straight at the player only if that line clears walls, pillars and the Upper Deck; otherwise follow the flow around
     else { flowDir(e.x, e.y, _dir); mx = _dir[0]; my = _dir[1]; if (!mx && !my) { mx = dx / dist; my = dy / dist; }
       else if (!e.boss) { const lx = mx - my * e.lane, ly = my + mx * e.lane, ll = Math.hypot(lx, ly); mx = lx / ll; my = ly / ll; } }
     // type behaviour
@@ -4796,12 +4796,42 @@ function updateEnemies(dt) {
     if (!e.boss) SH.query(e.x, e.y, e.r * 1.1, (o) => { if (o === e || o.boss || o.kind === 'pod' || o.veiled) return; const ox = e.x - o.x, oy = e.y - o.y, d = Math.hypot(ox, oy) || 0.01, want = (e.r + o.r) * 0.92; if (d < want) { const k = (want - d) / want; sx += (ox / d) * k; sy += (oy / d) * k; } });
     let nx = e.x + (mx * spd + sx * 90) * dt, ny = e.y + (my * spd + sy * 90) * dt;
     const ok = (x, y) => walkable(x, y) && !deckBlocks(x, y, e.r); // the Upper Deck edge is solid for enemies too
+    // v165: walls may be touched (body overlap is fine). A body that starts overlapping the Upper Deck can still move as long as it does not sink deeper,
+    // so it can slide along or out instead of being frozen.
+    const dk0 = DECK && deckBlocks(e.x, e.y, e.r) ? deckPen(e.x, e.y, e.r) : 0;
+    const mok = dk0 > 0 ? (x, y) => walkable(x, y) && deckPen(x, y, e.r) <= dk0 + 0.01 : ok;
     const wx = Math.abs(nx - e.x) > Math.abs(ny - e.y) * 0.25, wy = Math.abs(ny - e.y) > Math.abs(nx - e.x) * 0.25; // an axis slide only counts if it really moves
-    if (ok(nx, ny)) { e.x = nx; e.y = ny; } else if (wx && ok(nx, e.y)) e.x = nx; else if (wy && ok(e.x, ny)) e.y = ny;
-    else if (e.st === 'dash') { e.st = 'walk'; e.cd = 2.2; }
-    else if (spd > 0 && (mx || my) && deckSlide(e, mx, my, spd * dt, ok)) { /* slid round the Upper Deck edge */ }
-    else if (spd > 0 && (mx || my)) { // wedged on a corner (big bodies on the Upper Deck edge): try turning off it so nobody sits stuck
-      for (let k = 0; k < 4; k++) { const r = k === 0 ? 0.8 : k === 1 ? -0.8 : k === 2 ? 1.6 : -1.6, c = Math.cos(r), sn = Math.sin(r), tx = e.x + (mx * c - my * sn) * spd * dt, ty = e.y + (mx * sn + my * c) * spd * dt; if (ok(tx, ty)) { e.x = tx; e.y = ty; break; } } }
+    const stepLen = Math.hypot(nx - e.x, ny - e.y);
+    const px0 = e.x, py0 = e.y;
+    // v168: crowd separation can cancel most of the wanted step; a slide along a boundary still moves at the enemy's own walking step so crowds near walls do not crawl
+    let blocked = false;
+    if (!walkable(e.x, e.y)) { // v167: centre inside a wall or pillar (spawned there or pushed in): walk straight out at full speed instead of waiting for the unstick nudge
+      blocked = true; wallExit(e, mx, my, Math.max(stepLen, e.spd * dt));
+    }
+    else if (mok(nx, ny)) {
+      e.x = nx; e.y = ny;
+      // v169: beside a wall or pillar, crowd separation can cancel most of an unblocked step. If the enemy's own wanted step is clear, keep walking it at full speed.
+      if (!e.boss && spd > 0 && (sx || sy) && stepLen < spd * dt * 0.9 && (mx || my)) {
+        const wx0 = px0 + mx * spd * dt, wy0 = py0 + my * spd * dt;
+        if (mok(wx0, wy0) && nearWall(e)) { e.x = wx0; e.y = wy0; }
+      }
+    }
+    else {
+      blocked = true;
+      let slid = false;
+      if (!slid && e.st === 'dash') { e.st = 'walk'; e.cd = 2.2; slid = true; }
+      // v165: blocked by a wall, pillar or the deck: slide along it at the full step length instead of stopping or creeping
+      if (!slid && spd > 0 && (mx || my)) {
+        let axisDone = false;
+        if (!(DECK && deckBlocks(nx, ny, e.r))) { // v168: at walls and pillars keep v163's axis slide, which does not squeeze crowds; the full-step tangent slide is for the Upper Deck
+          if (wx && mok(nx, e.y)) { e.x = nx; axisDone = true; } else if (wy && mok(e.x, ny)) { e.y = ny; axisDone = true; }
+        }
+        if (!axisDone && !tangentSlide(e, mx, my, stepLen, nx, ny, mok) && !wallSlide(e, mx, my, stepLen, mok)) {
+          if (deckSlide(e, mx, my, spd * dt, mok)) { /* slid round the Upper Deck edge */ }
+          else for (let k = 0; k < 4; k++) { const r = k === 0 ? 0.8 : k === 1 ? -0.8 : k === 2 ? 1.6 : -1.6, c = Math.cos(r), sn = Math.sin(r), tx = e.x + (mx * c - my * sn) * spd * dt, ty = e.y + (mx * sn + my * c) * spd * dt; if (mok(tx, ty)) { e.x = tx; e.y = ty; break; } }
+        }
+      }
+    }
     // unstick: if an enemy wanted to move but barely moved for 1.5 s, nudge it to the centre of the next flow cell (or a nearby walkable cell)
     if (spd > 0 && !e.boss) {
       const moved = Math.hypot(e.x - (e.ux === undefined ? e.x : e.ux), e.y - (e.uy === undefined ? e.y : e.uy));
@@ -9061,6 +9091,91 @@ function deckInside(x, y, r) { // keep a circle of radius r on the deck
   if (!DECK) return [x, y];
   const ix = Math.max(0, DECK.hw - r), iy = Math.max(0, DECK.hh - r);
   return [clamp(x, DECK.x - ix, DECK.x + ix), clamp(y, DECK.y - iy, DECK.y + iy)];
+}
+// v167: enemy centre is inside solid geometry. Step toward the nearest walkable spot, leaning toward the player when that still leads out.
+function wallExit(e, mx, my, step) {
+  let bx = 0, by = 0, bd = Infinity;
+  for (let r = 6; r <= 120 && bd === Infinity; r += 6) {
+    for (let k = 0; k < 24; k++) {
+      const a = k * Math.PI / 12, x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r;
+      if (walkable(x, y)) { const dd = r + 0.001 * flowAt(x, y); if (dd < bd) { bd = dd; bx = Math.cos(a); by = Math.sin(a); } }
+    }
+  }
+  if (bd === Infinity) return false;
+  let dx = bx, dy = by;
+  if (mx || my) {
+    const qx = bx + mx * 0.6, qy = by + my * 0.6, ql = Math.hypot(qx, qy) || 1;
+    dx = qx / ql; dy = qy / ql;
+  }
+  e.x += dx * step; e.y += dy * step; return true;
+}
+function nearWall(e) { const R = e.r + 8; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (!walkable(e.x + Math.cos(a) * R, e.y + Math.sin(a) * R)) return true; } return false; }
+function segDeckHit(x0, y0, x1, y1, r) { const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 8); for (let i = 1; i < n; i++) { const t = i / n; if (deckBlocks(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, r)) return true; } return false; }
+const flowAt = (x, y) => { const c = cellOf(x, y); return WG.ok[c] ? WG.dist[c] : (1 << 30); };
+// v166: blocked step -> slide along the boundary tangent at full step length.
+// The tangent comes from the boundary normal at the contact point; the direction along it is the one that lowers the flow distance to the player.
+// If both directions are about equal, keep the side already chosen so nobody jitters.
+function tangentSlide(e, mx, my, step, nx, ny, ok) {
+  if (!(step > 0)) return false;
+  let gx = 0, gy = 0;
+  if (DECK && deckBlocks(nx, ny, e.r) && walkable(nx, ny)) {
+    // Upper Deck edge is solid for the body: normal points out of the deck from the closest point on it
+    const D = DECK, cx = Math.max(D.x - D.hw, Math.min(D.x + D.hw, e.x)), cy = Math.max(D.y - D.hh, Math.min(D.y + D.hh, e.y));
+    gx = cx - e.x; gy = cy - e.y;
+    if (Math.hypot(gx, gy) < 1e-3) { const dl = e.x - (D.x - D.hw), dr = D.x + D.hw - e.x, db = e.y - (D.y - D.hh), dt = D.y + D.hh - e.y, m = Math.min(dl, dr, db, dt); gx = m === dl ? 1 : m === dr ? -1 : 0; gy = m === dl || m === dr ? 0 : m === db ? 1 : -1; }
+  } else {
+    // walls/pillars: probe a ring around the blocked point and around the enemy; blocked probes pull the normal toward the wall
+    const R = Math.max(10, Math.min(28, e.r * 0.6 + 6));
+    for (let k = 0; k < 16; k++) {
+      const a = k * Math.PI / 8, c = Math.cos(a), sn = Math.sin(a);
+      if (!walkable(nx + c * R, ny + sn * R)) { gx += c; gy += sn; }
+      if (!walkable(e.x + c * R, e.y + sn * R)) { gx += 0.5 * c; gy += 0.5 * sn; }
+    }
+  }
+  let gl = Math.hypot(gx, gy), nnx, nny;
+  if (gl < 1e-3) { nnx = -mx; nny = -my; } else { nnx = -gx / gl; nny = -gy / gl; } // outward normal
+  const tx = -nny, ty = nnx;
+  const look = Math.max(step, 6);
+  const cand = [];
+  for (const side of [1, -1]) {
+    let px = e.x + tx * side * step, py = e.y + ty * side * step, good = ok(px, py);
+    if (!good) { // corner: allow a small lean away from the wall, still full step length
+      const qx = tx * side + nnx * 0.35, qy = ty * side + nny * 0.35, ql = Math.hypot(qx, qy);
+      px = e.x + qx / ql * step; py = e.y + qy / ql * step; good = ok(px, py);
+    }
+    cand.push({ side, px, py, good, f: good ? flowAt(e.x + tx * side * look, e.y + ty * side * look) : Infinity });
+  }
+  const A = cand[0], B = cand[1];
+  if (!A.good && !B.good) return false;
+  const keep = e.wsS && GS.t - e.wsT < 0.6 ? e.wsS : 0;
+  let pick;
+  if (A.good && B.good) {
+    if (Math.abs(A.f - B.f) <= 10) { // about equal: keep chosen side, else follow the wanted direction along the tangent
+      if (keep) pick = keep === 1 ? A : B;
+      else { const proj = tx * mx + ty * my; pick = proj >= 0 ? A : B; }
+    } else pick = A.f < B.f ? A : B;
+  } else pick = A.good ? A : B;
+  e.wsS = pick.side; e.wsT = GS.t; e.x = pick.px; e.y = pick.py; return true;
+}
+function deckPen(x, y, r) { const D = DECK; if (!D) return 0; const cx = Math.max(D.x - D.hw, Math.min(D.x + D.hw, x)), cy = Math.max(D.y - D.hh, Math.min(D.y + D.hh, y)); return Math.max(0, r - Math.hypot(x - cx, y - cy)); }
+// v165: slide along a blocking boundary at full step length. Try directions turned away from the wanted heading, nearest first,
+// preferring the side used a moment ago so nobody flips back and forth and jitters in place.
+function wallSlide(e, mx, my, step, ok) {
+  const base = Math.atan2(my, mx);
+  const keep = e.wsS && GS.t - e.wsT < 0.5 ? e.wsS : 0;
+  // remembered side first, all the way round; only then the other side
+  const sides = keep ? [keep, -keep] : [1, -1];
+  for (let si = 0; si < 2; si++) {
+    const side = sides[si];
+    for (let k = 1; k <= 16; k++) {
+      const a = base + side * k * 0.17, x = e.x + Math.cos(a) * step, y = e.y + Math.sin(a) * step;
+      if (ok(x, y)) {
+        // without a remembered side, pick the side whose slide ends closer to the player along the flow, when both work at this angle
+        e.wsS = side; e.wsT = GS.t; e.x = x; e.y = y; return true;
+      }
+    }
+  }
+  return false;
 }
 function deckBlocks(x, y, r) { const q = deckOutside(x, y, r); return Math.abs(q[0] - x) > 1e-6 || Math.abs(q[1] - y) > 1e-6; }
 function updateDeck() {
