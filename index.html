@@ -1835,7 +1835,7 @@ const CRAFTS = {
   twinfan: { from: 'spread', name: 'Twin Fan', price: 400, desc: 'A fan in front and one behind, 7 damage each', dmg: 7, rate: 1.5, back: true },
   sweep: { from: 'rapid', name: 'Needle Stream', price: 350, desc: 'A faster stream; shots pierce 1 enemy, 5 damage at 4.59/s', dmg: 5, rate: 4.59, pierceX: 1 },
   spinup: { from: 'rapid', name: 'Spin-Up', price: 400, desc: 'Fire rate climbs up to double while you keep shooting', dmg: 3, reload: 2, spin: true, spinMax: 1, spinUp: 1, spinHold: 0 },
-  burstfire: { from: 'rapid', name: 'Shell Breaker', price: 380, desc: 'Bursts of 4 that ignore half of enemy toughness', dmg: 5, rate: 0.975, burst: 4, ignoreArmour: true },
+  burstfire: { from: 'rapid', name: 'Shell Breaker', price: 380, desc: 'Bursts of 4 that ignore 75% of enemy toughness', dmg: 1.4, rate: 0.975, burst: 4, ignoreArmour: true },
   finisher: { from: 'sniper', name: 'Finisher', price: 500, desc: 'Hits harder, and takes out a normal enemy under 10% health', dmg: 52, finisher: 0.1 },
   marker: { from: 'sniper', name: 'Marker Shot', price: 450, desc: 'The marked enemy takes 25% more damage from everything for 4 s', dmg: 48, marker: true, markA: 0.25, markT: 4 },
   longsight: { from: 'sniper', name: 'Piercer', price: 450, desc: 'Pierces 4 enemies in its path, 46 damage', dmg: 46, range: RANGE.extreme, pierceX: 4 },
@@ -1846,7 +1846,7 @@ const CRAFTS = {
   focuswave: { from: 'wave', name: 'Focused Wave', price: 450, desc: 'Stays thin, hits harder (24), reaches farther', dmg: 24, rate: 1.2, mag: 12, range: RANGE.long, w0: 24, w1: 24 },
   gatherwave: { from: 'wave', name: 'Gathering Wave', price: 420, desc: '+20% per enemy it passes, up to double, glowing as it grows', dmg: 15, gather: 0.2, gatherMax: 1 },
   wideflame: { from: 'flame', name: 'Wide Flames', price: 400, desc: 'A wider cone that burns longer and hotter', dmg: 5, cone: 0.8, burn: 3 },
-  blueflame: { from: 'flame', name: 'Blue Flame', price: 450, desc: 'A hotter blue flame whose hits and burns ignore half of enemy toughness', dmg: 5, cone: 0.25, range: RANGE.med, col: '#7fb6ff', ignoreArmour: true },
+  blueflame: { from: 'flame', name: 'Blue Flame', price: 450, desc: 'A hotter blue flame whose hits and burns ignore 75% of enemy toughness', dmg: 5.5, cone: 0.25, range: RANGE.med, col: '#7fb6ff', ignoreArmour: true },
   puddles: { from: 'flame', name: 'Fire Trail', price: 420, desc: 'You leave burning ground behind you while firing', dmg: 5, trail: { r: 28, life: 2, dps: 32, slow: 0 } }   /* Chase 2026-12-10: ~4.5x fewer patches (spaced 2.85 r by distance, was 0.8 r), each hits 3.2x harder; stacked burn per enemy ~22/s vs ~25/s before: a small nerf, much lighter */,
   firepulse: { from: 'pellet', name: 'Fire Pulse', price: 500, desc: 'A ring of fire that burns everything it touches', type: 'pulse', dmg: 44, rate: 0.5, mag: 8, burnDps: 8, burn: 2, col: '#ff9a5a' },
   heavypellets: { from: 'pellet', name: 'Heavy Pellets', price: 400, desc: '6 bigger pellets of 10', n: 6, dmg: 10, size: 1.5 },
@@ -2056,7 +2056,7 @@ Object.assign(WEAPONS, {
   orbitalring: { name: 'Orbital Ring', icon: 'w_orbital', price: 260, desc: 'Blades circle you at a steady radius and cut everything they pass', type: 'x_orbit', dmg: 10, rate: 0.8, mag: 8, reload: 2, range: RANGE.med, blades: 3, r0: 46, push: 0.6, col: '#8fd0ff', crafts: ['fiveblades', 'frostring', 'widesweep'] },
   chargerail: { name: 'Charge Rail', icon: 'w_rail', price: 320, desc: 'Charges up, then fires an instant rail through a whole line of enemies', type: 'x_rail', dmg: 48, rate: 0.45, mag: 5, reload: 2.4, range: RANGE.long, len: 2.2, col: '#f4f7ff', crafts: ['splitrail', 'burstrail', 'ionrail'] },
   twinscythe: { name: 'Twin Scythe', icon: 'w_scythe', price: 250, desc: 'Two crescents arc out left and right, then cross back over your aim line', type: 'x_scythe', dmg: 10, rate: 0.9, mag: 8, reload: 2, range: RANGE.medlong, spd: 380, amp: 60, col: '#ff9df0', crafts: ['widereap', 'quadscythe', 'bleedscythe'] },
-  acidlob: { name: 'Acid Lob', icon: 'w_acid', price: 240, desc: 'Lobs an acid orb that bursts into a pool; enemies inside melt and lose half their toughness', type: 'x_acid', dmg: 7, pool: 8, rate: 0.7, mag: 6, reload: 2, range: RANGE.long, spd: 300, pr: 42, plife: 3, lob: true, col: '#b6ff5c', crafts: ['widespill', 'chainacid', 'stickyacid'] },
+  acidlob: { name: 'Acid Lob', icon: 'w_acid', price: 240, desc: 'Lobs an acid orb that bursts into a pool; enemies inside melt and lose 30% of their toughness', type: 'x_acid', dmg: 7, pool: 8, rate: 0.7, mag: 6, reload: 2, range: RANGE.long, spd: 300, pr: 42, plife: 3, lob: true, col: '#b6ff5c', crafts: ['widespill', 'chainacid', 'stickyacid'] },
   needlewhip: { name: 'Needle Whip', icon: 'w_whip', price: 200, desc: 'A snappy lash along your aim; the very tip always crits', type: 'x_whip', dmg: 9, rate: 1.5, mag: 15, reload: 1.6, range: RANGE.shortmed, col: '#ffd36e', crafts: ['twinlash', 'barbedwhip', 'snapcrack'] },
   pulselance: { name: 'Pulse Lance', icon: 'w_pulselance', price: 270, desc: 'A spear that sticks into the first enemy or wall, then pulses shockwaves for 2 s', type: 'x_lance', dmg: 12, pulse: 8, rate: 0.7, mag: 6, reload: 2, range: RANGE.medlong, spd: 640, pr: 42, every: 0.4, stick: 2, col: '#7fe3ff', crafts: ['longburn', 'chainpulse', 'cryolance'] },
   mirrorshot: { name: 'Mirror Shot', icon: 'w_mirror', price: 210, desc: 'Two bolts split outward and meet again ahead; double damage where they cross', type: 'x_mirror', dmg: 9, rate: 1.2, mag: 12, reload: 1.6, range: RANGE.medlong, spd: 560, amp: 34, col: '#a6ffef', crafts: ['triplemirror', 'focalburst', 'longfocus'] },
@@ -2068,7 +2068,7 @@ Object.assign(WEAPONS, {
   surgedet: { name: 'Surge Detonator', icon: 'w_surge', price: 340, desc: 'Charges stick to enemies (or hover at full reach) and all blow up together when you reload', type: 'x_surge', dmg: 5, blastDmg: 24, rate: 2, mag: 6, reload: 1.8, range: RANGE.medlong, spd: 560, blast: 45, col: '#f7a8ff', crafts: ['bigbang', 'chainsurge', 'surgeswarm'] },
 });
 Object.assign(CRAFTS, {
-  lancebeam: { from: 'focusbeam', name: 'Lance Beam', price: 460, desc: '60% longer, thinner beam that ignores half of enemy toughness', lenK: 1.6, bw: 3, ignoreArmour: true },
+  lancebeam: { from: 'focusbeam', name: 'Lance Beam', price: 460, desc: '60% longer, thinner beam that ignores 75% of enemy toughness', dmg: 3.75, lenK: 1.6, bw: 3, ignoreArmour: true },
   twinbeam: { from: 'focusbeam', name: 'Twin Beams', price: 420, desc: 'Two parallel beams side by side, 65% damage each, much wider cut', twinBeam: true },
   heatbeam: { from: 'focusbeam', name: 'Heat Beam', price: 480, desc: 'Ramps up to +150% damage while it stays on the same enemy; resets on a new target', heat: true },
   twindisc: { from: 'returndisc', name: 'Twin Discs', price: 440, desc: 'Throws two discs in a narrow V', twinDisc: true },
@@ -2215,7 +2215,7 @@ const TT_ROWS = [
      ['e_uchill', 'Universal Chill', 3, 'snow', { pChill: [0.04, 0.07, 0.10] }, 'Every weapon hit has a {v}% chance to Chill the enemy, slowing it by 25% for 1.2 s']],
     [['e_melt', 'Thermal Melt', 2, 'melt', { melt: 0.06 }, 'Burning enemies have {v}% less toughness (toughness divides the damage they take)'],
      ['e_ling', 'Lingering Status', 3, 'hourglass', { ling: 0.08 }, 'Talent statuses (Burn, Bleed, Chill, Shred) last +{v}% longer'],
-     ['e_uacid', 'Universal Acid', 3, 'acid', { pAcid: [0.04, 0.07, 0.10] }, 'Every weapon hit has a {v}% chance to Shred the enemy, halving its toughness for 2 s'],
+     ['e_uacid', 'Universal Acid', 3, 'acid', { pAcid: [0.04, 0.07, 0.10] }, 'Every weapon hit has a {v}% chance to Shred the enemy, stripping 30% of its toughness for 2 s'],
      ['e_chill', 'Deeper Chill', 4, 'snowflake2', { chillT: 0.05 }, 'Chill, slow and freeze effects last +{v}% longer']],
     [['e_spread', 'Status Spread', 1, 'spread', { spread: 1 }, 'When a burning or bleeding enemy dies, the nearest enemy within 150 catches the same Burn or Bleed for its remaining time'],
      ['e_corr', 'Corroded', 2, 'drops', { corr: 0.04 }, 'Shredded enemies take +{v}% damage from everything'],
@@ -2227,7 +2227,7 @@ const TT_ROWS = [
      ['e_chain', 'Chain Reaction', 2, 'reaction', { chain: 0.20 }, 'Every 8 kills, your next weapon hit deals +{v}% damage'],
      ['e_meltd', 'Meltdown', 2, 'meltdown', { meltd: 0.08 }, 'Enemies that are both burning and shredded take +{v}% damage'],
      ['e_clean', 'Clean Wave', 2, 'sparkle', { clean: 0.04 }, 'Clear a wave without losing health and deal +{v}% damage all next wave'],
-     ['e_sacid', 'Sharper Acid', 3, 'acid2', { acid: 0.05 }, 'Shred and acid strip an extra {v}% of toughness (a normal Shred halves it; at least 30% of toughness always remains)'],
+     ['e_sacid', 'Sharper Acid', 3, 'acid2', { acid: 0.05 }, 'Shred and acid strip an extra {v}% of toughness (a normal Shred strips 30%; at least 50% of toughness always remains)'],
      ['e_cold', 'Cold Snap', 2, 'coldsnap', { cold: 0.05 }, 'Chilled or frozen enemies deal {v}% less damage to you']],
     [['e_harm', 'Elemental Harmony', 1, 'harmony', { harm: 0.2 }, 'Enemies with 2 or more statuses take +20% damage from everything'],
      ['e_tempo', 'Perfect Tempo', 1, 'metronome', { tempo: 1 }, 'Your kill streak (kills within 2 s of each other) carries over between waves. Every Burn, Bleed and Chill you apply lasts 50% longer, and your Burn and Bleed deal +25% damage per second']],
@@ -2474,7 +2474,7 @@ const RC_KEYS = ['wDmg', 'wRate', 'crit', 'critD', 'mag', 'rld', 'last', 'surge'
   'mSpd', 'mMag', 'mRun', 'mRld', 'mFar', 'mOpen', 'mNear', 'mProj', 'mStreak', 'mBlast', 'mMulti', 'mPace', 'mSurge', 'mSlip', 'mBurst', 'mRange', 'mCrate', 'mPerp', 'mFlow', 'mTrail'];   // v143 Momentum
 const RC = {}; for (const k of RC_KEYS) RC[k] = 0;
 /* live multipliers worked out once per frame by resTick (plain numbers, so hurt() only multiplies) */
-const RT = { mSpd: 1, mRate: 1, mTrail: 1, all: 1, w: 1, f: 1, fRate: 1, boss: 1, mini: 1, tough: 1, giant: null, t5: 0, armK: 1, acidK: 0.5 };
+const RT = { mSpd: 1, mRate: 1, mTrail: 1, all: 1, w: 1, f: 1, fRate: 1, boss: 1, mini: 1, tough: 1, giant: null, t5: 0, armK: 1, acidK: 0.7 };
 let RES_ON = false, RES_PROC = false;
 const RC_BASE = { cr: {}, drone: 0 };
 function refreshResCache() {
@@ -2482,7 +2482,7 @@ function refreshResCache() {
   for (const o of TT_N) { const k = ttRank(o.id); if (!k || o.kind === 'origin') continue; for (const key in o.fx) RC[key] = (RC[key] || 0) + ttVal(o, key, k); }
   RES_ON = Object.keys(SAVE.res).length > 0;
   RES_PROC = RC.pBurn + RC.pBleed + RC.pChill + RC.pAcid + RC.fLink > 0;
-  RT.acidK = Math.max(0.3, 0.5 - RC.acid); RT.armK = Math.max(0.5, 1 - RC.pierce);
+  RT.acidK = Math.max(0.5, 0.7 - RC.acid); RT.armK = Math.max(0.5, 1 - RC.pierce);
   /* Craftsman's Deal (weapon crafts) and Forge Discount (Drone + its crafts): prices are set on the data so every shop row shows the real price */
   if (!RC_BASE.drone) { RC_BASE.drone = DRONE.price; for (const id in CRAFTS) RC_BASE.cr[id] = CRAFTS[id].price; }
   DRONE.price = Math.round(RC_BASE.drone * (1 - RC.fDisc));
@@ -3344,7 +3344,11 @@ function portalCooldown() { return PORTAL.cd + PORTAL.cdAdd * (GS.warpUses || 0)
 
 /* ---------- armour / scaling helpers ---------- */
 /* wave armour (toughness): 0 before wave 20, +10% at wave 20 and +10% more every 10 waves. Damage to an enemy is divided by (1 + armour). */
-function waveArmour(w) { return w < 20 ? 0 : 0.1 * (Math.floor((w - 20) / 10) + 1); }
+/* v159 (Chase): toughness stays +10%/10 waves through wave 159, then ramps +16%/10 waves (160-259) and +30%/10 waves (260+). Per-enemy tiers separate light swarmers from heavies/bosses. */
+function waveArmour(w) { if (w < 20) return 0; const s = Math.floor((w - 20) / 10) + 1; return s <= 14 ? 0.1 * s : s <= 24 ? 1.4 + 0.16 * (s - 14) : 3.0 + 0.30 * (s - 24); }
+const ENEMY_ARMOUR_TIER = { swarm: 0.25, chaser: 0.25, dodger: 0.25, seeker: 0.3, pod: 0.3, acid: 0.3, splitter: 0.75, charger: 0.75, spitter: 0.75, stalker: 0.75, mender: 0.8, fuse: 0.8, sower: 0.9, shardcore: 1.0, bruiser: 1.5, warden: 1.7, titan: 1.7, jugg: 1.9, colossus: 2.0, boss: 1.8, sov: 2.1 };
+function enemyArmourTier(kind, mini) { const b = ENEMY_ARMOUR_TIER[kind] || 1; return mini ? Math.min(2.1, Math.max(1.6, b * 1.1)) : b; }
+function isToughEnemy(e) { return !!(e.boss || e.mini || (e.armTier || 1) >= 1.2); }
 function nextArmourWave(w) { return w < 20 ? 20 : 20 + 10 * (Math.floor((w - 20) / 10) + 1); }
 const isBossWave = (w) => w >= 5 && (w - 5) % 10 === 0;   // v56 (Chase): boss waves 5, 15, 25, 35 ... every 10 waves from wave 5
 const isSovWave = (w) => w % 20 === 0;
@@ -3375,7 +3379,7 @@ function hkAmp(e, h) {
   if (h.vsNear) { const dd = Math.hypot(e.x - P.x, e.y - P.y); if (dd < h.vsNear[0] + e.r) k *= 1 + h.vsNear[1]; }
   if (h.vsFar) { const dd = Math.hypot(e.x - P.x, e.y - P.y); if (dd > h.vsFar[0]) k *= 1 + h.vsFar[1]; }
   if (h.vsShred && e.acidT > GS.t) k *= 1 + h.vsShred;
-  if (h.vsTough && (e.armour > 0 || e.boss || e.mini)) k *= 1 + h.vsTough;
+  if (h.vsTough && isToughEnemy(e)) k *= 1 + h.vsTough;
   if (h.pair) { if (GS.t - (e.pairT || -9) < 0.3) k *= 1 + h.pair; e.pairT = GS.t; }
   if (h.focus) { if (e.fsH === h && GS.t - (e.fsT || -9) < 1) e.fsN = Math.min(h.focus[1] / h.focus[0], (e.fsN || 0) + 1); else e.fsN = 0; e.fsH = h; e.fsT = GS.t; k *= 1 + h.focus[0] * e.fsN; }
   return k;
@@ -3413,7 +3417,7 @@ function procHit(e, amt, h, killed) {
       case 'kill': go = killed; break;
       case 'open': go = e.hp + amt >= e.baseHp * 0.9 && !e._op; e._op = 1; break;
       case 'execute': go = !killed && e.hp < e.baseHp * 0.25 && e.hp + amt >= e.baseHp * 0.25; break;
-      case 'tough': go = e.boss || e.mini || e.armour > 0; break;
+      case 'tough': go = isToughEnemy(e); break;
       case 'far': go = Math.hypot(e.x - P.x, e.y - P.y) > 160; break;
       case 'near': go = Math.hypot(e.x - P.x, e.y - P.y) < 75 + e.r; break;
     }
@@ -3490,7 +3494,7 @@ const SHRED = (t) => tH({ shred: t }), CHILL = (a, t) => tH({ chill: [a, t] }), 
 const V72_TIERS = {
   /* ---- Blaster ---- */
   hammer: [
-    ['Slugs shred toughness for 2 s, and fly 25% faster', tC(SHRED(2), tS('spd', 1.25)), 'Every weapon hits shredded enemies harder (toughness halved), so the slug opens tough waves for the whole loadout'],
+    ['Slugs shred toughness for 2 s, and fly 25% faster', tC(SHRED(2), tS('spd', 1.25)), 'Every weapon hits shredded enemies harder (toughness -30%), so the slug opens tough waves for the whole loadout'],
     ['Pierces 4 enemies, and the slug is 25% wider', (d) => { d.pierceX = 4; d.size *= 1.25; }, 'One more enemy per shot and a wider lane'],
     ['Kills throw 2 fragments forward', tH({ kShard: [2, 0.25] }), 'Standout: each kill keeps punching through the line behind it'],
     ['Pierces 5, +10% damage for each enemy already gone through', (d) => { d.pierceX = 5; d.pierceAmp = 0.1; }, 'Rewards lining up crowds: the back of a line takes the most'],
@@ -4555,7 +4559,7 @@ function fireMul(e) { return waveFireMul() * (1 + rampOf(e)); }
 /* v133 (Chase 2026-12-16): Sovereigns 1-14 move faster, biggest boost on the earliest (+28% at Sovereign 1 down to +4% at 14); wave 300 and later unchanged */
 function sovSpdK(k) { return k >= 1 && k <= 14 ? 1 + 0.28 - 0.24 * (k - 1) / 13 : 1; }
 function mkEnemy(kind, x, y, o) {
-  o = o || {}; const w = GS.wave, arm = waveArmour(w);
+  o = o || {}; const w = GS.wave, armTier = enemyArmourTier(kind, !!o.mini), arm = waveArmour(w) * armTier;
   let e;
   if (kind === 'boss' || kind === 'sov') {
     const sov = kind === 'sov', k = o.sov || 0, hp = sov ? sovHp(k) : bossHp(w);
@@ -4565,7 +4569,7 @@ function mkEnemy(kind, x, y, o) {
     e = { kind, mini, r: T.r * (mini ? (MINI_LATE[kind] ? MINI_LATE[kind].size : MINI.size) : sm ? 0.75 : 1), baseHp: T.hp * (mini ? (MINI_LATE[kind] ? MINI_LATE[kind].hp : MINI.hpMul * (kind === 'bruiser' ? MINI_BRUISER_K : 1)) : sm ? 0.4 : 1), spd: T.spd * ((mini || ESPD.group[kind] === 'heavy') ? SPD_BOOST : 1) * (kind === 'bruiser' ? BRUISER_SPD : 1) * ALL_ENEMY_SPD, dmg: T.dmg * (mini ? 2 : 1), sh: mini ? Math.max(MINI.sh, T.sh) : T.sh * (sm ? 0.3 : 1),   // v142: a mini boss never pays fewer Shards than its normal version (Titan 25, Juggernaut / Colossus 40)
       cores: mini ? MINI.cores + Math.floor(w / 100) : 0, small: sm };
   }
-  Object.assign(e, { id: eid++, x, y, ang: Math.random() * TAU, hp: e.baseHp, armour: arm, hitCd: 0, slowT: 0, slowA: 0, freezeT: 0, burnT: 0, burnDps: 0, markT: 0, flashT: 0, crackT: 0, st: 'walk', stT: 0, cd: rnd(0.5, 2), healT: 0, phase: Math.random() * TAU, lane: (Math.random() - 0.5) * 0.9, dead: false, ttl: 0 });
+  Object.assign(e, { id: eid++, x, y, ang: Math.random() * TAU, hp: e.baseHp, armour: arm, armTier, hitCd: 0, slowT: 0, slowA: 0, freezeT: 0, burnT: 0, burnDps: 0, markT: 0, flashT: 0, crackT: 0, st: 'walk', stT: 0, cd: rnd(0.5, 2), healT: 0, phase: Math.random() * TAU, lane: (Math.random() - 0.5) * 0.9, dead: false, ttl: 0 });
   if (e.boss) { WV.boss = e; e.born = GS.t; e.bornRamp = waveRamp(); e.bornSpdRamp = spdRampOf(null); }
   EN.push(e); if (ETYPES[kind] && ETYPES[kind].late) lateInit(e, o);
   if (e.boss && GS.phase === 'wave' && !o.noCs) csStart(e);
@@ -4807,9 +4811,9 @@ function hurt(e, amt, src) {
   const hk = HKC && !(src && src.nohk) ? HKC : null; if (hk) amt *= hkAmp(e, hk);
   if (e.armour > 0 && src) {
     if (src.armourBonus) amt *= 1 + src.armourBonus;
-    // v114: 'ignoreArmour' sources (Shell Breaker, Blue Flame hit + burn, Lance Beam) now ignore HALF of toughness, not all of it. Acid also halves toughness; the two multiply (x0.25)
-    const ign = (src.ignoreArmour || (src.dot && src.burn && e.burnNoArmour)) ? 0.5 : 1;
-    amt /= 1 + e.armour * ign * (e.acidT > GS.t ? RT.acidK : 1) * (RES_ON ? resArm(e) : 1);   // Acid Lob pools halve toughness
+    // v159: 'ignoreArmour' sources (Shell Breaker, Blue Flame hit + burn, Lance Beam) ignore 75% of toughness; Shred/Acid strips 30% (up to 45% with Sharper Acid)
+    const ign = (src.ignoreArmour || (src.dot && src.burn && e.burnNoArmour)) ? 0.25 : 1;
+    amt /= 1 + e.armour * ign * (e.acidT > GS.t ? RT.acidK : 1) * (RES_ON ? resArm(e) : 1);
   }
   if (window.__dm !== undefined) window.__dm += Math.min(amt, e.hp);   // test-only meter
   e.hp -= amt;
@@ -6773,7 +6777,7 @@ Object.assign(CRAFT_TIERS, {
   interrog: [['The light is 20% wider', (d) => { d.rad *= 1.2; }], ['The mark lingers 2 s after an enemy leaves the light', (d) => { d.linger = 2; }],
     ['Heat Lamp: lit enemies also burn for 20 damage a second', (d) => { d.heat = 20; }],
     ['Lit enemies take 50% more damage', (d) => { d.amp = 0.5; }],
-    ['Exposed: lit enemies lose half their toughness and stay marked for 4 s', (d) => { d.expose = true; d.linger = 4; }]],
+    ['Exposed: lit enemies lose 30% of their toughness and stay marked for 4 s', (d) => { d.expose = true; d.linger = 4; }]],
   blinding: [['Slow is 45%', (d) => { d.slow = 0.45; }], ['The show runs 1 s longer and the light is 15% wider', (d) => { d.dur += 1; d.rad *= 1.15; }],
     ['Flashbang: every 1.5 s the light flashes and freezes lit enemies for 0.5 s', (d) => { d.flash = 0.5; }],
     ['The slow lingers 2.5 s after leaving the light, and frozen enemies take 20% more damage', (d) => { d.slowT = 2.5; d.frzAmp = 0.2; }],
