@@ -4648,7 +4648,7 @@ function mkEnemy(kind, x, y, o) {
     e = { kind, mini, r: T.r * (mini ? (MINI_LATE[kind] ? MINI_LATE[kind].size : MINI.size) : sm ? 0.75 : 1), baseHp: T.hp * (mini ? (MINI_LATE[kind] ? MINI_LATE[kind].hp : MINI.hpMul * (kind === 'bruiser' ? MINI_BRUISER_K : 1)) : sm ? 0.4 : 1), spd: T.spd * ((mini || ESPD.group[kind] === 'heavy') ? SPD_BOOST : 1) * (kind === 'bruiser' ? BRUISER_SPD : 1) * (TANK_SPD_KINDS[kind] ? TANK_SPD : 1) * ALL_ENEMY_SPD, dmg: T.dmg * (mini ? 2 : 1), sh: mini ? Math.max(MINI.sh, T.sh) : T.sh * (sm ? 0.3 : 1),   // v142: a mini boss never pays fewer Shards than its normal version (Titan 25, Juggernaut / Colossus 40)
       cores: mini ? MINI.cores + Math.floor(w / 100) : 0, small: sm };
   }
-  Object.assign(e, { id: eid++, x, y, ang: Math.random() * TAU, hp: e.baseHp, armour: arm, armTier, hitCd: 0, slowT: 0, slowA: 0, freezeT: 0, burnT: 0, burnDps: 0, markT: 0, flashT: 0, crackT: 0, st: 'walk', stT: 0, cd: rnd(0.5, 2), healT: 0, phase: Math.random() * TAU, lane: (Math.random() - 0.5) * 0.9, dead: false, ttl: 0 });
+  Object.assign(e, { _ps: 0, _psL: null, id: eid++, x, y, ang: Math.random() * TAU, hp: e.baseHp, armour: arm, armTier, hitCd: 0, slowT: 0, slowA: 0, freezeT: 0, burnT: 0, burnDps: 0, markT: 0, flashT: 0, crackT: 0, st: 'walk', stT: 0, cd: rnd(0.5, 2), healT: 0, phase: Math.random() * TAU, lane: (Math.random() - 0.5) * 0.9, dead: false, ttl: 0 });
   if (e.boss) { WV.boss = e; e.born = GS.t; e.bornRamp = Math.min(CLIMB_CAP, waveClimb()); e.bornRampDmg = waveClimb(); e.bornSpdRamp = spdRampOf(null); }
   EN.push(e); if (ETYPES[kind] && ETYPES[kind].late) lateInit(e, o);
   if (e.boss && GS.phase === 'wave' && !o.noCs) csStart(e);
@@ -4747,6 +4747,11 @@ function spawnFromQueue() {
 }
 function aliveCount() { let n = 0; for (const e of EN) if (!e.dead) n++; return n; }
 
+// pass-around: free distance (up to max) from enemy e toward (ux, uy) before a wall, pillar or the deck
+function passClear(e, ux, uy, max) {
+  for (let d = 6; d <= max; d += 6) { const x = e.x + ux * d, y = e.y + uy * d; if (!walkable(x, y) || deckBlocks(x, y, e.r)) return d - 6; }
+  return max;
+}
 /* ---------- per-frame enemy update ---------- */
 function updateEnemies(dt) {
   // spawning (capped so the screen stays readable and smooth)
@@ -4851,8 +4856,44 @@ function updateEnemies(dt) {
     if (e.kind !== 'charger' || e.st !== 'wind') if (spd > 0 && (mx || my)) { const ta = Math.atan2(my, mx); let da = ((ta - e.ang + Math.PI * 3) % TAU) - Math.PI; e.ang += da * Math.min(1, dt * 8); }
     // separation: keep a little space so shapes don't sit fully on top of each other
     let sx = 0, sy = 0;
-    if (!e.boss) SH.query(e.x, e.y, e.r * 1.1, (o) => { if (o === e || o.boss || o.kind === 'pod' || o.veiled) return; const ox = e.x - o.x, oy = e.y - o.y, d = Math.hypot(ox, oy) || 0.01, want = (e.r + o.r) * 0.92; if (d < want) { const k = (want - d) / want; sx += (ox / d) * k; sy += (oy / d) * k; } });
-    let nx = e.x + (mx * spd + sx * 90) * dt, ny = e.y + (my * spd + sy * 90) * dt;
+    // pass-around: uses the separation scan's neighbours (no extra neighbour search). A faster enemy with a slower one
+    // touching it from ahead steers to the side and goes around, instead of being held back behind it. A bigger, slower
+    // enemy eases aside a little for a smaller, faster one touching it from behind.
+    const passOn = !e.boss && spd > 0 && (mx || my) && e.st !== 'dash' && dist > e.r + P.r + 30;   // packed against the player: leave the crowd as it was
+    let lead = null, leadD = 1e9, leadLat = 0, yld = 0, backK = 0;
+    if (!e.boss) SH.query(e.x, e.y, e.r * 1.1, (o) => {
+      if (o === e || o.kind === 'pod' || o.veiled) return;
+      const ox = e.x - o.x, oy = e.y - o.y, d = Math.hypot(ox, oy) || 0.01, want = (e.r + o.r) * 0.92;
+      if (!o.boss && d < want) { const k = (want - d) / want; sx += (ox / d) * k; sy += (oy / d) * k; if (passOn && o.spd < e.spd * 0.92 && ox * mx + oy * my < 0) backK += k; }
+      if (passOn && d < want + 6) {
+        const fw = -(ox * mx + oy * my);
+        if (fw > 0) { if (o.spd < e.spd * 0.92 && d < leadD && Math.abs(ox * -my + oy * mx) < (e.r + o.r) * 0.9) { leadD = d; lead = o; leadLat = -(ox * -my + oy * mx); } }
+        else if (!o.boss && e.r > o.r * 1.3 && o.spd > e.spd * 1.08 && Math.abs(ox * -my + oy * mx) < (e.r + o.r) * 0.9) { const lat = -(ox * -my + oy * mx); yld += Math.abs(lat) > 2 ? (lat > 0 ? -1 : 1) : (o._ps === -1 && o._psL === e ? 1 : -1); }
+      }
+    });
+    let pvx = 0, pvy = 0;
+    if (lead || yld) {
+      const plx = -my, ply = mx;
+      let side = 0, amt = 0;
+      if (lead) {
+        if (e._psL === lead && e._ps) side = e._ps;
+        else if (Math.abs(leadLat) > 2) side = leadLat > 0 ? -1 : 1;
+        else side = passClear(e, plx, ply, e.r + lead.r) >= passClear(e, -plx, -ply, e.r + lead.r) ? 1 : -1;
+        e._ps = side; e._psL = lead;
+        amt = 0.5;
+      }
+      if (yld) { const ys = yld > 0 ? 1 : -1; if (!side) { side = ys; amt = 0.3; } else if (ys === side) amt += 0.15; }
+      pvx = plx * side * spd * amt; pvy = ply * side * spd * amt;
+      const qx = e.x + (pvx + mx * spd * 0.5) * 0.2, qy = e.y + (pvy + my * spd * 0.5) * 0.2;
+      if (!walkable(qx, qy) || deckBlocks(qx, qy, e.r)) {
+        const ox2 = e.x + (-pvx + mx * spd * 0.5) * 0.2, oy2 = e.y + (-pvy + my * spd * 0.5) * 0.2;
+        if (lead && walkable(ox2, oy2) && !deckBlocks(ox2, oy2, e.r)) { pvx = -pvx; pvy = -pvy; e._ps = -side; }
+        else { pvx = 0; pvy = 0; }
+      }
+      // separation pushing back from a slower leader would cancel the faster enemy's extra speed: turn that part sideways
+      if (lead && backK > 0 && (pvx || pvy)) { const bk = Math.min(backK, 1.2); sx += mx * bk + plx * e._ps * bk * 0.6; sy += my * bk + ply * e._ps * bk * 0.6; }
+    }
+    let nx = e.x + (mx * spd + pvx + sx * 90) * dt, ny = e.y + (my * spd + pvy + sy * 90) * dt;
     const ok = (x, y) => walkable(x, y) && !deckBlocks(x, y, e.r); // the Upper Deck edge is solid for enemies too
     // v165: walls may be touched (body overlap is fine). A body that starts overlapping the Upper Deck can still move as long as it does not sink deeper,
     // so it can slide along or out instead of being frozen.
