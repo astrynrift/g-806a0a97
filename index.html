@@ -4478,7 +4478,21 @@ function sovDmgBase(k) { return BOSS.dmg * (1 + BOSS.dmgGrow * 3) * 1.5 * (1 + S
 
 const MINI_ROSTER = ['chaser', 'dodger', 'bruiser', 'splitter', 'charger', 'mender', 'spitter', 'warden', 'sower', 'stalker', 'titan', 'jugg', 'colossus', 'fuse', 'acid'];
 function miniBossCount(w) { return 1; }
-function miniBossKind(w) { return MINI_ROSTER[(Math.max(1, w) - 1) % MINI_ROSTER.length]; }
+function miniTypeStart(k) { return k === 'jugg' ? JUGG.from : k === 'colossus' ? COLO.from : k === 'fuse' ? FUSE.from : k === 'acid' ? ACID.from : (ETYPES[k] ? ETYPES[k].from : 1); }
+function miniBossKind(w) {
+  // Advance one eligible type per wave, in roster order, then restart after the last. A type is eligible only once its normal version has started.
+  w = Math.max(1, w | 0);
+  let last = -1, kind = 'chaser';
+  for (let ww = 1; ww <= w; ww++) {
+    let picked = false;
+    for (let step = 1; step <= MINI_ROSTER.length; step++) {
+      const i = (last + step) % MINI_ROSTER.length, k = MINI_ROSTER[i];
+      if (ww >= miniTypeStart(k)) { last = i; kind = k; picked = true; break; }
+    }
+    if (!picked) kind = 'chaser';
+  }
+  return kind;
+}
 function startWave(w) {
   // v155: a wave restarted from its beginning (Continue after Save & Quit mid-wave) gives back the progress its earlier kills added
   if (GS.chestWaveGot > 0) { if (!chestReady()) GS.chestProg = Math.max(0, chestProg() - GS.chestWaveGot); GS.chestWaveGot = 0; }
