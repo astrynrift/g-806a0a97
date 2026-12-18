@@ -2185,7 +2185,7 @@ const TT_ROWS = [
      ['a_cft', "Craftsman's Deal", 3, 'hammer', { cft: 0.02 }, 'Weapon crafts and weapon craft tiers cost {v}% less'],
      ['a_pzf', 'Fast Prism', 1, 'hourglass', { pzf: 1 }, 'The Prism finishes crafting in 16 s instead of 20 s']],
     [['a_grand', 'Grand Arsenal', 1, 'crown', { grand: 0.04, grandR: 0.10 }, 'Every weapon gains +4% weapon damage for each weapon you have equipped (+24% with 6), and +10% weapon fire rate'],
-     ['six7', '6,7', 1, 'six7', { six7: 1 }, 'Unlocks a 7th weapon slot. Carry 7 weapons instead of 6']],
+     ['six7', 'Six Seven', 1, 'six7', { six7: 1 }, 'Unlocks a 7th weapon slot. Carry 7 weapons instead of 6']],
   ],
   [ // 1 Momentum & Flow (v143, replaces Forge & Constructs): movement, kiting, kill streaks
     [['m_spd', 'Light Feet', 5, 'mfeet', { mSpd: 0.015 }, '+{v}% move speed']],
@@ -2838,7 +2838,7 @@ const TTI = (() => {
   }
   function six7(ctx, x, y, s, col) {
     ctx.save(); ctx.translate(x, y); ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = '900 ' + Math.round(s * 1.05) + 'px Inter,system-ui,sans-serif'; ctx.fillText('6,7', 0, s * 0.06); ctx.restore();
+    ctx.font = '900 ' + Math.round(s * 1.05) + 'px Inter,system-ui,sans-serif'; ctx.fillText('6-7', 0, s * 0.06); ctx.restore();   // v157 (Chase): icon reads 6-7
   }
   /* cached bitmap of an icon at a pixel size and colour (drawn once, then drawImage) */
   function bmp(name, px, col) {
