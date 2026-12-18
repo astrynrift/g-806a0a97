@@ -9764,12 +9764,25 @@ const MN152 = (() => {
     c.restore();
   }
   const CARD1 = { x: 118, y: 80, w: 330, h: 272 }, PLAY = { x: 118 + 330 - 18 - 104, y: 352 - 50, w: 104, h: 40 };
+  /* v158 (Chase): on wide screens and iPhones with side safe areas the Maps design rect (844x390) does not reach the screen edges.
+     The old vignette only covered the design rect, so its darkened outer 70% stopped at a hard vertical edge and the plain margins
+     beside it read as black bars. Continue the starfield and motes into the margins and lay the vignette over the whole screen. */
+  function mapsBleed(c) {
+    const L = LAY; if (!L) return;
+    const X0 = -L.ox / L.k, Y0 = -L.oy / L.k, X1 = (L.w - L.ox) / L.k, Y1 = (L.h - L.oy) / L.k;
+    if (X0 > -0.5 && Y0 > -0.5 && X1 < W + 0.5 && Y1 < H + 0.5) return false;   // design rect already covers the screen
+    const strips = [[X0, Y0, Math.min(0, X1), Y1], [Math.max(W, X0), Y0, X1, Y1], [Math.max(X0, 0), Y0, Math.min(X1, W), Math.min(0, Y1)], [Math.max(X0, 0), Math.max(H, Y0), Math.min(X1, W), Y1]];
+    const dens = (n) => { let i = 0; for (const [a, b, d, e] of strips) { const ar = Math.max(0, d - a) * Math.max(0, e - b); const m = Math.round(n * ar / (W * H)); if (m > 0) (n === 120 ? sparks : motes)(c, 15 + (++i) * 31 + n, m, { a: n === 120 ? 0.55 : 0.12, x0: a, y0: b, w: d - a, h: e - b }); } };
+    dens(120); dens(10);
+    c.fillStyle = rad(c, W / 2, H / 2, H * 0.35, W * 0.62, [[0, 'rgba(2,3,8,0)'], [1, 'rgba(2,3,8,0.7)']]); c.fillRect(X0 - 2, Y0 - 2, X1 - X0 + 4, Y1 - Y0 + 4);
+    return true;
+  }
   function maps4(c) {
     baseBg(c, '#05070e', '#020306');
     c.fillStyle = rad(c, 300, 230, 10, 380, [[0, 'rgba(80,115,215,0.20)'], [1, 'rgba(40,60,130,0)']]); c.fillRect(-2000, -2000, 5000, 5000);
     sparks(c, 15, 120, { a: 0.55 });
     motes(c, 7, 10, { a: 0.12 });
-    vignette(c, 0.7);
+    if (!mapsBleed(c)) vignette(c, 0.7);   // v158 (Chase): when the screen is wider than the 844x390 design rect, mapsBleed lays the vignette over the whole screen instead
     backBtn(c, 32, 20);
     txt(c, 'MAPS', 422, 42, { weight: 800, size: 18, align: 'center', color: '#eef3ff', spacing: 6 });
     const top = 80, bot = 352, ch = bot - top;
