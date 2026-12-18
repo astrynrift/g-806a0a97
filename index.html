@@ -1835,7 +1835,7 @@ const CRAFTS = {
   twinfan: { from: 'spread', name: 'Twin Fan', price: 400, desc: 'A fan in front and one behind, 7 damage each', dmg: 7, rate: 1.5, back: true },
   sweep: { from: 'rapid', name: 'Needle Stream', price: 350, desc: 'A faster stream; shots pierce 1 enemy, 5 damage at 4.59/s', dmg: 5, rate: 4.59, pierceX: 1 },
   spinup: { from: 'rapid', name: 'Spin-Up', price: 400, desc: 'Fire rate climbs up to double while you keep shooting', dmg: 3, reload: 2, spin: true, spinMax: 1, spinUp: 1, spinHold: 0 },
-  burstfire: { from: 'rapid', name: 'Shell Breaker', price: 380, desc: 'Bursts of 4 that ignore 75% of enemy toughness', dmg: 1.4, rate: 0.975, burst: 4, ignoreArmour: true },
+  burstfire: { from: 'rapid', name: 'Shell Breaker', price: 380, desc: 'Bursts of 4 that ignore 85% of enemy toughness', dmg: 2.5, rate: 0.52, burst: 4, ignoreArmour: true },
   finisher: { from: 'sniper', name: 'Finisher', price: 500, desc: 'Hits harder, and takes out a normal enemy under 10% health', dmg: 52, finisher: 0.1 },
   marker: { from: 'sniper', name: 'Marker Shot', price: 450, desc: 'The marked enemy takes 25% more damage from everything for 4 s', dmg: 48, marker: true, markA: 0.25, markT: 4 },
   longsight: { from: 'sniper', name: 'Piercer', price: 450, desc: 'Pierces 4 enemies in its path, 46 damage', dmg: 46, range: RANGE.extreme, pierceX: 4 },
@@ -1846,7 +1846,7 @@ const CRAFTS = {
   focuswave: { from: 'wave', name: 'Focused Wave', price: 450, desc: 'Stays thin, hits harder (24), reaches farther', dmg: 24, rate: 1.2, mag: 12, range: RANGE.long, w0: 24, w1: 24 },
   gatherwave: { from: 'wave', name: 'Gathering Wave', price: 420, desc: '+20% per enemy it passes, up to double, glowing as it grows', dmg: 15, gather: 0.2, gatherMax: 1 },
   wideflame: { from: 'flame', name: 'Wide Flames', price: 400, desc: 'A wider cone that burns longer and hotter', dmg: 5, cone: 0.8, burn: 3 },
-  blueflame: { from: 'flame', name: 'Blue Flame', price: 450, desc: 'A hotter blue flame whose hits and burns ignore 75% of enemy toughness', dmg: 5.5, cone: 0.25, range: RANGE.med, col: '#7fb6ff', ignoreArmour: true },
+  blueflame: { from: 'flame', name: 'Blue Flame', price: 450, desc: 'A hotter blue flame whose hits and burns ignore 85% of enemy toughness', dmg: 1.45, cone: 0.25, range: RANGE.med, col: '#7fb6ff', ignoreArmour: true },
   puddles: { from: 'flame', name: 'Fire Trail', price: 420, desc: 'You leave burning ground behind you while firing', dmg: 5, trail: { r: 28, life: 2, dps: 32, slow: 0 } }   /* Chase 2026-12-10: ~4.5x fewer patches (spaced 2.85 r by distance, was 0.8 r), each hits 3.2x harder; stacked burn per enemy ~22/s vs ~25/s before: a small nerf, much lighter */,
   firepulse: { from: 'pellet', name: 'Fire Pulse', price: 500, desc: 'A ring of fire that burns everything it touches', type: 'pulse', dmg: 44, rate: 0.5, mag: 8, burnDps: 8, burn: 2, col: '#ff9a5a' },
   heavypellets: { from: 'pellet', name: 'Heavy Pellets', price: 400, desc: '6 bigger pellets of 10', n: 6, dmg: 10, size: 1.5 },
@@ -1995,14 +1995,14 @@ const ETYPES = {
   bruiser:  { name: 'Bruiser', col: '#ffb23f', hp: 112.5, spd: 46, dmg: 16, sh: 5, r: 20, from: 12, w: 3 },
   splitter: { name: 'Splitter', col: '#4d9dff', hp: 60, spd: 62, dmg: 8, sh: 3, r: 15, from: 18, w: 3 },
   charger:  { name: 'Charger', col: '#fff27a', hp: 45, spd: 70, dmg: 14, sh: 3, r: 13, from: 25, w: 3 },
-  mender:   { name: 'Mender', col: '#3ddc84', hp: 70, spd: 55, dmg: 6, sh: 4, r: 14, from: 35, w: 1.5 },
-  spitter:  { name: 'Spitter', col: '#aab6d6', hp: 50, spd: 60, dmg: 6, sh: 3, r: 13, from: 45, w: 2 },
+  mender:   { name: 'Mender', col: '#3ddc84', hp: 70, spd: 55, dmg: 6, sh: 4, r: 14, from: 21, w: 1.5 },
+  spitter:  { name: 'Spitter', col: '#aab6d6', hp: 50, spd: 60, dmg: 6, sh: 3, r: 13, from: 27, w: 2 },
   /* late-game types (Chase 2026-12-12). slot = how many small-enemy slots of the wave budget each one uses, so they REPLACE smaller enemies
      instead of piling on top; the wave budget (waveCount) keeps the same growth curve. Their spawn share is taken from Chaser/Dodger/Swarmlings. */
   warden:   { name: 'Aegis Warden', col: '#e08a52', hp: 260, spd: 50, dmg: 14, sh: 8, r: 22, from: 30, w: 1.2, slot: 3, late: true },
-  sower:    { name: 'Mine Sower', col: '#9c8cff', hp: 150, spd: 50, dmg: 6, sh: 6, r: 17, from: 60, w: 1.2, slot: 3, late: true },
-  stalker:  { name: 'Veil Stalker', col: '#f2f5ff', hp: 120, spd: 105, dmg: 12, sh: 6, r: 13, from: 75, w: 1.2, slot: 2, late: true },
-  titan:    { name: 'Cradle Titan', col: '#ff2e63', hp: 900, spd: 38, dmg: 20, sh: 25, r: 34, from: 100, w: 0.5, slot: 8, late: true },
+  sower:    { name: 'Mine Sower', col: '#9c8cff', hp: 150, spd: 50, dmg: 6, sh: 6, r: 17, from: 36, w: 1.2, slot: 3, late: true },
+  stalker:  { name: 'Veil Stalker', col: '#f2f5ff', hp: 120, spd: 105, dmg: 12, sh: 6, r: 13, from: 45, w: 1.2, slot: 2, late: true },
+  titan:    { name: 'Cradle Titan', col: '#ff2e63', hp: 900, spd: 38, dmg: 20, sh: 25, r: 34, from: 60, w: 0.5, slot: 8, late: true },
   /* v110 Juggernaut (Chase 2026-12-15): biggest regular enemy, slowest, tankiest. Not picked by weight (from 1e9): startWave adds JUGG.count(w) of them from wave 115 and removes 3 smaller enemies for each. */
   jugg:     { name: 'Juggernaut', col: '#3fc4ff', hp: 6000, spd: 34, dmg: 22, sh: 40, r: 40, from: 1e9, w: 0, slot: 3, late: true },
   /* v112 Colossus (Chase 2026-12-15): wave 150+ mega enemy. Stats per form live in COLO (13c-late.js); hp/spd/dmg/r here are the start form.
@@ -2027,14 +2027,14 @@ const MINI = { hpMul: 6.2, size: 1.6, sh: 15, cores: 1 };
    Normal-sized types keep the standard 1.6x size; the giants grow less so they stay readable and mobile. HP multipliers drop as the type's own HP climbs,
    so each mini is clearly tougher than its normal version but never turns into an unkillable wall next to the bosses / Sovereigns of its waves. */
 const MINI_LATE = {
-  warden:   { size: 1.6,  hp: 3.2 },   // 260 -> 832
-  sower:    { size: 1.6,  hp: 4.0 },   // 150 -> 600
-  stalker:  { size: 1.6,  hp: 4.0 },   // 120 -> 480
-  fuse:     { size: 1.6,  hp: 3.0 },   // 420 -> 1260 (shootable before it reaches you)
-  titan:    { size: 1.25, hp: 2.2 },   // 900 -> 1980 (r 34 -> 42.5)
-  jugg:     { size: 1.2,  hp: 1.8 },   // 6000 -> 10800 (r 40 -> 48)
-  colossus: { size: 1.12, hp: 1.5 },   // 16000 -> 24000 on the first form, every later form x1.5 too (r 90 -> 100.8)
-  acid:     { size: 1.6,  hp: 4.5 },   // 90 -> 405
+  warden:   { size: 1.55, hp: 2.4 },   // v160: leaner HP, threat from abomination bash & arc
+  sower:    { size: 1.55, hp: 3.2 },   // v160: cluster mine layer
+  stalker:  { size: 1.55, hp: 3.2 },   // v160: double-blink assassin
+  fuse:     { size: 1.55, hp: 2.4 },   // v160: volatile cluster bomber
+  titan:    { size: 1.22, hp: 1.7 },   // v160: 5-pod orbital fortress
+  jugg:     { size: 1.18, hp: 1.4 },   // v160: passive-stacking rampager
+  colossus: { size: 1.10, hp: 1.25 },  // v160: cataclysmic debris & seeker splitter
+  acid:     { size: 1.55, hp: 3.4 },   // v160: rapid phase-blight swarmer
 };
 const MINI_NO = { swarm: 1, pod: 1, shardcore: 1, seeker: 1 };   // never mini bosses: Swarmlings and the sub-spawns
 const CROWD_CAP = 200;
@@ -2068,7 +2068,7 @@ Object.assign(WEAPONS, {
   surgedet: { name: 'Surge Detonator', icon: 'w_surge', price: 340, desc: 'Charges stick to enemies (or hover at full reach) and all blow up together when you reload', type: 'x_surge', dmg: 5, blastDmg: 24, rate: 2, mag: 6, reload: 1.8, range: RANGE.medlong, spd: 560, blast: 45, col: '#f7a8ff', crafts: ['bigbang', 'chainsurge', 'surgeswarm'] },
 });
 Object.assign(CRAFTS, {
-  lancebeam: { from: 'focusbeam', name: 'Lance Beam', price: 460, desc: '60% longer, thinner beam that ignores 75% of enemy toughness', dmg: 3.75, lenK: 1.6, bw: 3, ignoreArmour: true },
+  lancebeam: { from: 'focusbeam', name: 'Lance Beam', price: 460, desc: '60% longer, thinner beam that ignores 85% of enemy toughness', dmg: 2.65, lenK: 1.6, bw: 3, ignoreArmour: true },
   twinbeam: { from: 'focusbeam', name: 'Twin Beams', price: 420, desc: 'Two parallel beams side by side, 65% damage each, much wider cut', twinBeam: true },
   heatbeam: { from: 'focusbeam', name: 'Heat Beam', price: 480, desc: 'Ramps up to +150% damage while it stays on the same enemy; resets on a new target', heat: true },
   twindisc: { from: 'returndisc', name: 'Twin Discs', price: 440, desc: 'Throws two discs in a narrow V', twinDisc: true },
@@ -3344,10 +3344,10 @@ function portalCooldown() { return PORTAL.cd + PORTAL.cdAdd * (GS.warpUses || 0)
 
 /* ---------- armour / scaling helpers ---------- */
 /* wave armour (toughness): 0 before wave 20, +10% at wave 20 and +10% more every 10 waves. Damage to an enemy is divided by (1 + armour). */
-/* v159 (Chase): toughness stays +10%/10 waves through wave 159, then ramps +16%/10 waves (160-259) and +30%/10 waves (260+). Per-enemy tiers separate light swarmers from heavies/bosses. */
-function waveArmour(w) { if (w < 20) return 0; const s = Math.floor((w - 20) / 10) + 1; return s <= 14 ? 0.1 * s : s <= 24 ? 1.4 + 0.16 * (s - 14) : 3.0 + 0.30 * (s - 24); }
-const ENEMY_ARMOUR_TIER = { swarm: 0.25, chaser: 0.25, dodger: 0.25, seeker: 0.3, pod: 0.3, acid: 0.3, splitter: 0.75, charger: 0.75, spitter: 0.75, stalker: 0.75, mender: 0.8, fuse: 0.8, sower: 0.9, shardcore: 1.0, bruiser: 1.5, warden: 1.7, titan: 1.7, jugg: 1.9, colossus: 2.0, boss: 1.8, sov: 2.1 };
-function enemyArmourTier(kind, mini) { const b = ENEMY_ARMOUR_TIER[kind] || 1; return mini ? Math.min(2.1, Math.max(1.6, b * 1.1)) : b; }
+/* v160 (Chase): restore linear +10%/10 waves toughness from wave 20; light swarmers have 0 toughness so non-penetration stays best on light hordes, while heavies/minis/bosses/Sovereigns carry high toughness. */
+function waveArmour(w) { return w < 20 ? 0 : 0.1 * (Math.floor((w - 20) / 10) + 1); }
+const ENEMY_ARMOUR_TIER = { swarm: 0, chaser: 0, dodger: 0, seeker: 0, pod: 0, acid: 0, splitter: 0.6, charger: 0.6, spitter: 0.6, stalker: 0.7, mender: 0.75, fuse: 0.75, sower: 0.85, shardcore: 1.0, bruiser: 1.5, warden: 1.75, titan: 1.85, jugg: 2.1, colossus: 2.2, boss: 2.0, sov: 2.3 };
+function enemyArmourTier(kind, mini) { const b = (kind in ENEMY_ARMOUR_TIER) ? ENEMY_ARMOUR_TIER[kind] : 1; return mini ? Math.min(2.3, Math.max(1.7, b * 1.15)) : b; }
 function isToughEnemy(e) { return !!(e.boss || e.mini || (e.armTier || 1) >= 1.2); }
 function nextArmourWave(w) { return w < 20 ? 20 : 20 + 10 * (Math.floor((w - 20) / 10) + 1); }
 const isBossWave = (w) => w >= 5 && (w - 5) % 10 === 0;   // v56 (Chase): boss waves 5, 15, 25, 35 ... every 10 waves from wave 5
@@ -4445,7 +4445,9 @@ function spawnMul(w) {
     if (w <= b) { let t = (w - a) / (b - a); t = t * t * (3 - 2 * t); return x + (y - x) * t; } }
   return SPAWN_MUL[SPAWN_MUL.length - 1][1];
 }
-function waveCount(w) { return Math.round(waveCountBase(w) * spawnMul(w)); }
+const WAVE_CAP_AT = 50, WAVE_TOTAL_CAP = 600;
+const WAVE_TRIM_ORDER = ['chaser', 'dodger', 'swarm', 'charger', 'spitter', 'mender', 'splitter'];
+function waveCount(w) { const bw = w >= WAVE_CAP_AT ? WAVE_CAP_AT : w; return Math.round(waveCountBase(bw) * spawnMul(bw)); }
 /* Flanker (internal kind 'dodger'; Chase 2026-12-15): rush -> 0.18 s tell -> side dart to a 135 px ring ~60 deg round the player -> 0.10 s hitch -> cut-in aimed once (locked, sidesteppable) -> rush; next flank ~1.4 s later from the other side */
 const FLK = { trig: 175, min: 70, ring: 135, arc: 1.05, tell: 0.18, tellSpd: 0.3, dart: 0.34, dartSpd: 3.4, hitch: 0.10, hitchSpd: 0.25, cut: 0.45, cutSpd: 2.6, rush: 1.0, cd: 1.4 };
 const SMALL_FRY = { chaser: 1, dodger: 1, swarm: 1 };
@@ -4462,24 +4464,21 @@ function typeWeights(w) {
 }
 function pickType(ws) { let s = 0; for (const p of ws) s += p[1]; let r = Math.random() * s; for (const p of ws) { r -= p[1]; if (r <= 0) return p[0]; } return ws[0][0]; }
 /* v124 (Chase, idea 3): toughest regular enemy of a wave, base HP: mini Bruiser before 100, Cradle Titan from 100, Juggernaut from 115, Colossus from 150 */
-function toughestRegularHp(w) { return w >= 150 ? ETYPES.colossus.hp : w >= 115 ? ETYPES.jugg.hp : w >= 100 ? ETYPES.titan.hp : ETYPES.bruiser.hp * MINI.hpMul * MINI_BRUISER_K; }
-function bossHp(w) { const n = Math.round((w - 5) / 10) + 1;   const base = /* boss appearance number: wave 5 = 1st, 15 = 2nd ... */ BOSS.hp * (1 + BOSS.hpGrow * (n - 1));
-  if (w < 115) return base;   // before wave 115 unchanged
-  // v124 (Chase, idea 3): wave 115 starts at 7500, each later boss appearance is 8% above the previous boss; wave 155 jumps to at least 20000 (Colossus era); always at least 1.25x the toughest regular
-  let hp = 7500;
-  for (let bw = 125; bw <= w; bw += 10) { hp *= 1.08; if (bw === 155) hp = Math.max(hp, 20000); }
-  return Math.max(hp, 1.25 * toughestRegularHp(w)); }
+function toughestRegularHp(w) { return w >= 90 ? ETYPES.colossus.hp : w >= 69 ? ETYPES.jugg.hp : w >= 60 ? ETYPES.titan.hp : ETYPES.bruiser.hp * MINI.hpMul * MINI_BRUISER_K; }
+function bossHp(w) { const n = Math.round((w - 5) / 10) + 1; const base = BOSS.hp * (1 + BOSS.hpGrow * (n - 1));
+  if (w < 35) return base;   // v160 (Chase): waves 5, 15, 25 unchanged; from wave 35 (1044) grow +28% per boss appearance
+  return Math.round(1044 * Math.pow(1.28, (w - 35) / 10)); }
 function bossDmg(w) { const n = Math.round((w - 5) / 10) + 1; return BOSS.dmg * (1 + BOSS.dmgGrow * (n - 1)); }
-function sovHpBase(k) { const old = SOV.mult * BOSS.hp * (1 + BOSS.hpGrow * 3) * (1 + SOV.hpGrow * (k - 1));
-  const w = k * 20; if (w < 120) return old;   // waves 20 to 100 unchanged
-  // v124 (Chase, idea 3): from wave 120, at least 8% above the previous Sovereign and at least 1.35x the strongest of the bosses on wave-5 / wave+5 and the toughest regular of this wave
-  return Math.max(sovHpBase(k - 1) * 1.08, 1.35 * Math.max(bossHp(w - 5), bossHp(w + 5), toughestRegularHp(w))); }
-/* v132 (Chase): from Sovereign 9 health and damage climb an extra 6% / 10% per Sovereign on top of the old growth */
-function sovHp(k) { return sovHpBase(k) * (k >= 9 ? 1 + 0.06 * (k - 8) : 1); }
+function sovHpBase(k) { const w = k * 20; if (w < 35) return SOV.mult * BOSS.hp * (1 + BOSS.hpGrow * 3);   // wave 20 Sovereign unchanged
+  // v160 (Chase): from wave 40 onward, Sovereigns follow the same +28%/10-wave boss ramp at 3x nearby boss HP
+  return Math.round(3 * 1044 * Math.pow(1.28, (w - 35) / 10)); }
+function sovHp(k) { return sovHpBase(k); }
 function sovDmg(k) { return sovDmgBase(k) * (k >= 9 ? 1 + 0.1 * (k - 8) : 1); }
 function sovDmgBase(k) { return BOSS.dmg * (1 + BOSS.dmgGrow * 3) * 1.5 * (1 + SOV.dmgGrow * (k - 1)); }
 
-function miniBossCount(w) { return w < 20 ? 1 : 2 + Math.floor((w - 20) / 20); }
+const MINI_ROSTER = ['chaser', 'dodger', 'bruiser', 'splitter', 'charger', 'mender', 'spitter', 'warden', 'sower', 'stalker', 'titan', 'jugg', 'colossus', 'fuse', 'acid'];
+function miniBossCount(w) { return 1; }
+function miniBossKind(w) { return MINI_ROSTER[(Math.max(1, w) - 1) % MINI_ROSTER.length]; }
 function startWave(w) {
   // v155: a wave restarted from its beginning (Continue after Save & Quit mid-wave) gives back the progress its earlier kills added
   if (GS.chestWaveGot > 0) { if (!chestReady()) GS.chestProg = Math.max(0, chestProg() - GS.chestWaveGot); GS.chestWaveGot = 0; }
@@ -4495,17 +4494,25 @@ function startWave(w) {
   colossusAddToWave(list, w);   // v112: Colossus from wave 150 (1, rising to 5 by wave 200), 5 smaller enemies out for each
   fuseAddToWave(list, w);   // v127: Fuse Mines from wave 90 (6, 20 by wave 120, 30 from wave 150), 3 smaller-enemy slots out for each
   acidAddToWave(list, w);   // v127: Acid Sparks from wave 220 (4, +1 every 10 waves, up to 8), 2 smaller-enemy slots out for each
-  // v142 (Chase 2026-12-16): every enemy type present in this wave can be a mini boss, including the newer late-game types (Warden, Sower, Stalker, Titan, Juggernaut, Colossus, Fuse Mine, Acid Spark)
-  const regular = [...new Set(list.filter((q) => !q.mini && !MINI_NO[q.kind] && ETYPES[q.kind]).map((q) => q.kind))]; if (!regular.length) regular.push('chaser');
-  const nMini = miniBossCount(w), base = list.length;
-  const spots = []; for (let i = 0; i < nMini; i++) spots.push(Math.min(base, Math.max(0, Math.round(base * ((i + 0.5) / nMini + (Math.random() - 0.5) * 0.5 / nMini)))));
-  spots.sort((a, b) => b - a);
-  spots.forEach((pos, j) => list.splice(pos, 0, { kind: regular[(j + Math.floor(Math.random() * regular.length)) % regular.length], mini: true }));
+  // v160 (Chase): 1 mini boss per wave indefinitely, rotating through every enemy type in MINI_ROSTER
+  const base = list.length, miniPos = Math.min(base, Math.max(0, Math.round(base * (0.5 + (Math.random() - 0.5) * 0.4))));
+  list.splice(miniPos, 0, { kind: miniBossKind(w), mini: true });
   // v58 (Chase): the Boss / Sovereign shows up right at the start of its wave
   if (isSovWave(w)) list.unshift({ kind: 'sov', sov: w / 20 });
   else if (isBossWave(w)) list.unshift({ kind: 'boss' });
-  WV.queue = list; WV.full = rsSlimQ(list); WV.total = list.reduce((s, q) => s + (q.kind === 'swarm' ? ETYPES.swarm.pack : 1), 0);
-  const dur = Math.min(45, 14 + 0.3 * w); WV.gap = dur / list.length; WV.spawnT = (isSovWave(w) || isBossWave(w)) ? 0 : 0.4; WV.groupLeft = 0;   // v58: boss / Sovereign spawns on the first frame of the wave
+  // v160 (Chase): from wave 50 onward, cap total enemies at WAVE_TOTAL_CAP by trimming small fry first (keeping heavy/late enemies, mini bosses, bosses, Sovereigns)
+  let tot = list.reduce((s, q) => s + (q.kind === 'swarm' ? ETYPES.swarm.pack : 1), 0);
+  if (w >= WAVE_CAP_AT && tot > WAVE_TOTAL_CAP) {
+    for (const tk of WAVE_TRIM_ORDER) {
+      for (let i = list.length - 1; i >= 0 && tot > WAVE_TOTAL_CAP; i--) {
+        if (list[i].kind === tk && !list[i].mini) { list.splice(i, 1); tot -= tk === 'swarm' ? ETYPES.swarm.pack : 1; }
+      }
+    }
+  }
+  WV.queue = list; WV.full = rsSlimQ(list); WV.total = tot;
+  // v160 (Chase): late-game spawn window ~30% faster (eases smoothly from 100% at w=100 to 70% = 31.5 s at w=130+)
+  const baseDur = Math.min(45, 14 + 0.3 * w), lateT = w <= 100 ? 0 : Math.min(1, (w - 100) / 30), dur = baseDur * (1 - 0.3 * lateT * lateT * (3 - 2 * lateT));
+  WV.gap = dur / list.length; WV.spawnT = (isSovWave(w) || isBossWave(w)) ? 0 : 0.4; WV.groupLeft = 0;   // v58: boss / Sovereign spawns on the first frame of the wave
   if (isSovWave(w)) { toastBig('Sovereign approaching', SOV.cols[(w / 20 - 1) % SOV.cols.length]); sfx('boss'); }
   else if (isBossWave(w)) { toastBig('Boss wave', BOSS.col); sfx('boss'); }
   rsCapture();   // Save & Quit snapshot: the run as this wave begins
@@ -4543,13 +4550,13 @@ const SPD_BOOST = 1.15;
 const BRUISER_SPD = 1.15;  // extra +15% for the Bruiser kind only (regular and mini boss Bruiser)
 const ALL_ENEMY_SPD = 1.2 * 0.95 * 1.05 * 0.92 * 0.9 * 1.03; // flat +20%, -5%, +5%, -8%, then -10% (2026-12-12), then +3% (Chase 2026-12-15) base move speed for every enemy; fixed charge/lunge/dash speeds are not touched
 /* ramps: late waves keep creeping faster; shooters fire more per wave (+50% by wave 30, towards +100%); and inside each wave everyone speeds up and shoots more the longer it runs (reset every wave) */
-const WAVE_RAMP = { per10: 0.0216, max: 2 }; // +20% faster, 200% safety cap (Chase 2026-12-12)
-const BOSS_RAMP = { per10: 0.0432, max: 2 }; // +20% faster, 200% safety cap (Chase 2026-12-12)
+const WAVE_RAMP = { per10: 0.02808, max: 2 }; // v160: +30% faster (0.0216 x 1.3), 200% safety cap
+const BOSS_RAMP = { per10: 0.04536, max: 2 }; // v160: +5% faster (0.0432 x 1.05), 200% safety cap
 function rampOf(e) { return e && e.boss ? Math.min(BOSS_RAMP.max, (e.bornRamp || 0) + BOSS_RAMP.per10 * Math.max(0, GS.t - (e.born === undefined ? GS.t : e.born)) / 10) : waveRamp(); }
 function waveRamp() { return GS.phase === 'wave' ? Math.min(WAVE_RAMP.max, WAVE_RAMP.per10 * Math.max(0, GS.t - (WV.t0 || 0)) / 10) : 0; }
 /* move-speed share of the within-wave ramp: 5% gentler than the fire-rate / shot-speed ramp above (190% safety cap) */
-const WAVE_SPD_RAMP = { per10: 0.02052, max: 1.9 }; // +20% faster, 190% safety cap
-const BOSS_SPD_RAMP = { per10: 0.04104, max: 1.9 }; // +20% faster, 190% safety cap
+const WAVE_SPD_RAMP = { per10: 0.026676, max: 1.9 }; // v160: +30% faster (0.02052 x 1.3), 190% safety cap
+const BOSS_SPD_RAMP = { per10: 0.043092, max: 1.9 }; // v160: +5% faster (0.04104 x 1.05), 190% safety cap
 function spdRampOf(e) { const el = Math.max(0, GS.t - (e && e.boss ? (e.born === undefined ? GS.t : e.born) : (WV.t0 || 0)));
   if (e && e.boss) return Math.min(BOSS_SPD_RAMP.max, (e.bornSpdRamp || 0) + BOSS_SPD_RAMP.per10 * el / 10);
   return GS.phase === 'wave' ? Math.min(WAVE_SPD_RAMP.max, WAVE_SPD_RAMP.per10 * el / 10) : 0; }
@@ -4722,21 +4729,50 @@ function updateEnemies(dt) {
       }
       if (F.s === 'rush') { spd *= FLK.rush; }
       else if (F.s === 'tell') { mx = F.dx; my = F.dy; spd *= FLK.tellSpd; e.ang = Math.atan2(F.dy, F.dx); if (F.t <= 0) { F.s = 'dart'; F.t = FLK.dart; } }
-      else if (F.s === 'dart') { mx = F.dx; my = F.dy; spd *= FLK.dartSpd; e.ang = Math.atan2(F.dy, F.dx); if (F.t <= 0 || Math.hypot(F.fx - e.x, F.fy - e.y) < 10) { F.s = 'hitch'; F.t = FLK.hitch; } }
+      else if (F.s === 'dart') { mx = F.dx; my = F.dy; spd *= FLK.dartSpd * (e.mini ? 1.25 : 1); e.ang = Math.atan2(F.dy, F.dx); if (F.t <= 0 || Math.hypot(F.fx - e.x, F.fy - e.y) < 10) { F.s = 'hitch'; F.t = FLK.hitch; } }
       else if (F.s === 'hitch') { mx = F.dx; my = F.dy; spd *= FLK.hitchSpd; e.ang = Math.atan2(dy, dx); if (F.t <= 0) { F.s = 'cut'; F.t = FLK.cut; F.dx = ux; F.dy = uy; } }
-      else if (F.s === 'cut') { mx = F.dx; my = F.dy; spd *= FLK.cutSpd; e.ang = Math.atan2(F.dy, F.dx); if (F.t <= 0) { F.s = 'rush'; F.cd = FLK.cd; F.side = -F.side; F.n++; } }
+      else if (F.s === 'cut') { mx = F.dx; my = F.dy; spd *= FLK.cutSpd * (e.mini ? 1.25 : 1); e.ang = Math.atan2(F.dy, F.dx); if (F.t <= 0) { F.side = -F.side; F.n++; if (e.mini && !F.chain && !hidden && !onDeck) { F.chain = 1; F.s = 'rush'; F.cd = 0.05; } else { F.chain = 0; F.s = 'rush'; F.cd = e.mini ? 0.65 : FLK.cd; } } }
       if (F.s === 'dart' || F.s === 'cut') { F.tr.push(e.x, e.y); if (F.tr.length > 22) F.tr.splice(0, 2); } else if (F.tr.length) F.tr.splice(0, 2);
       e.tilt = 0;
     }
-    else if (e.kind === 'charger') {
+    else if (e.kind === 'chaser' && e.mini) {
+      // v160 abomination Chaser: periodic bloodlust lunge (1.65x speed for 0.9 s) + summons 2 Swarmlings every 2nd surge
+      e.cd -= dt;
+      if (e.stT > 0) { e.stT -= dt; spd *= 1.65; }
+      else if (e.cd <= 0 && !hidden && !onDeck) {
+        e.cd = 3.0; e.stT = 0.9; e._sn = (e._sn || 0) + 1;
+        FX.push({ en: 1, type: 'ring', x: e.x, y: e.y, r: e.r * 2.1, col: ETYPES.chaser.col, t: 0, life: 0.3 });
+        if (e._sn % 2 === 0 && EN.length < CROWD_CAP - 2) { for (let k = 0; k < 2; k++) { const a = e.ang + (k ? 1.4 : -1.4), sx = e.x + Math.cos(a) * 18, sy = e.y + Math.sin(a) * 18; if (walkable(sx, sy)) { mkEnemy('swarm', sx, sy); WV.total++; } } }
+      }
+    } else if (e.kind === 'bruiser' && e.mini) {
+      // v160 abomination Bruiser: telegraphed ground slam + 6-shot radial shockwave burst
       e.stT -= dt;
-      if (e.st === 'walk') { e.cd -= dt; if (e.cd <= 0 && dist < 270 && !hidden && !onDeck) { e.st = 'wind'; e.stT = 0.6; e.lockX = dx / dist; e.lockY = dy / dist; } }
-      else if (e.st === 'wind') { spd = 0; e.ang = Math.atan2(e.lockY, e.lockX); if (e.stT <= 0) { e.st = 'dash'; e.stT = 0.45; } }
-      else if (e.st === 'dash') { mx = e.lockX; my = e.lockY; spd = 540 * sm; if (e.stT <= 0) { e.st = 'walk'; e.cd = 2.2; } }
+      if (e.st === 'slam') {
+        spd = 0;
+        if (e.stT <= 0) {
+          e.st = 'walk'; e.cd = 3.8;
+          FX.push({ en: 1, type: 'blast', x: e.x, y: e.y, r: 110, col: ETYPES.bruiser.col, t: 0, life: 0.35 }); sfx('boom');
+          if (!hidden && !onDeck && dist < 110 + P.r) { bmLog('slam', e.dmg * 1.5); playerHit(e.dmg * 1.5, e); }
+          for (let k = 0; k < 6; k++) enemyShot(e.x, e.y, e.ang + k * TAU / 6, 170, e.dmg * 0.55, 7, ETYPES.bruiser.col, 'slam', e);
+        }
+      } else { e.cd -= dt; if (e.cd <= 0 && dist < 170 && !hidden && !onDeck) { e.st = 'slam'; e.stT = 0.55; bmTele({ type: 'ring', x: e.x, y: e.y, r: 110, col: ETYPES.bruiser.col, life: 0.55, own: e, follow: true }); sfx('tele'); } }
+    } else if (e.kind === 'splitter' && e.mini) {
+      // v160 abomination Splitter: sheds a small Chaser every 4.5 s while alive (and splits into 6 on death)
+      e.cd -= dt;
+      if (e.cd <= 0 && !hidden && !onDeck && EN.length < CROWD_CAP - 1) {
+        e.cd = 4.5; const a = e.ang + Math.PI, sx = e.x + Math.cos(a) * (e.r + 8), sy = e.y + Math.sin(a) * (e.r + 8);
+        if (walkable(sx, sy)) { mkEnemy('chaser', sx, sy, { small: true }); WV.total++; FX.push({ en: 1, type: 'ring', x: sx, y: sy, r: 14, col: ETYPES.splitter.col, t: 0, life: 0.28 }); }
+      }
+    } else if (e.kind === 'charger') {
+      e.stT -= dt;
+      if (e.st === 'walk') { e.cd -= dt; if (e.cd <= 0 && dist < (e.mini ? 330 : 270) && !hidden && !onDeck) { e.st = 'wind'; e.stT = e.mini ? 0.42 : 0.6; e.chainN = e.mini ? 2 : 0; e.lockX = dx / dist; e.lockY = dy / dist; } }
+      else if (e.st === 'wind') { spd = 0; e.ang = Math.atan2(e.lockY, e.lockX); if (e.stT <= 0) { e.st = 'dash'; e.stT = e.mini ? 0.55 : 0.45; } }
+      else if (e.st === 'dash') { mx = e.lockX; my = e.lockY; spd = (e.mini ? 680 : 540) * sm; if (e.stT <= 0) { if (e.mini && e.chainN > 0 && !hidden && !onDeck) { e.chainN--; e.st = 'wind'; e.stT = 0.25; e.lockX = dx / dist; e.lockY = dy / dist; FX.push({ en: 1, type: 'ring', x: e.x, y: e.y, r: e.r * 1.6, col: ETYPES.charger.col, t: 0, life: 0.22 }); } else { e.st = 'walk'; e.cd = e.mini ? 1.8 : 2.2; } } }
     } else if (e.kind === 'spitter') {
-      e.cd -= dt * fireMul(e); if (dist < 230 && !hidden) { spd = 0; e.ang = Math.atan2(dy, dx); if (e.cd <= 0 && !onDeck) { e.cd = 2.2; enemyShot(e.x, e.y, Math.atan2(dy, dx), 165, e.dmg, 7, '#cfd8f0', 'spit', e); } }
+      e.cd -= dt * fireMul(e); if (dist < (e.mini ? 310 : 230) && !hidden) { spd = 0; e.ang = Math.atan2(dy, dx); if (e.cd <= 0 && !onDeck) { const a0 = Math.atan2(dy, dx); if (e.mini) { e.cd = 1.45; e._st = (e._st || 0) + 1; const off = (e._st % 2) * 0.12; for (let k = -2; k <= 2; k++) enemyShot(e.x, e.y, a0 + k * 0.22 + off, 210, e.dmg * 0.7, 7, '#cfd8f0', 'spit', e); } else { e.cd = 2.2; enemyShot(e.x, e.y, a0, 165, e.dmg, 7, '#cfd8f0', 'spit', e); } } }
     } else if (e.kind === 'mender') {
-      e.healT -= dt; if (e.healT <= 0) { e.healT = 0.5; SH.query(e.x, e.y, 95, (o) => { if (o !== e && !o.boss && !o.dead && o.hp < o.baseHp) o.hp = Math.min(o.baseHp, o.hp + o.baseHp * 0.02); }); }
+      e.healT -= dt; if (e.healT <= 0) { e.healT = e.mini ? 0.4 : 0.5; const hr = e.mini ? 160 : 95, hk = e.mini ? 0.045 : 0.02; SH.query(e.x, e.y, hr, (o) => { if (o !== e && !o.boss && !o.dead && o.hp < o.baseHp) o.hp = Math.min(o.baseHp, o.hp + o.baseHp * hk); }); if (e.mini) { e._hp = (e._hp || 0) + 1; if (e._hp % 3 === 0) FX.push({ en: 1, type: 'ring', x: e.x, y: e.y, r: hr, col: ETYPES.mender.col, t: 0, life: 0.35 }); } }
+      if (e.mini) { e.cd -= dt * fireMul(e); if (e.cd <= 0 && dist < 320 && !hidden && !onDeck) { e.cd = 3.0; const a0 = Math.atan2(dy, dx); for (let k = -1; k <= 1; k++) enemyShot(e.x, e.y, a0 + k * 0.24, 185, e.dmg * 0.75, 6, ETYPES.mender.col, 'spit', e); } }
     } else if (LATE_KINDS[e.kind]) { spd *= lateBrain(e, dt, dx, dy, dist, hidden || onDeck); if (e.veiled) continue; }
     else if (e.boss) bossBrain(e, dt, dx, dy, dist, hidden || onDeck);
     if ((e.boss || e.mini) && !(e.kind === 'acid' && e.st !== 'walk')) spd *= moveBrain(e, dt, dist, hidden || onDeck); // attack kits (13b-bossmoves.js); v142: a mini Acid Spark holds its kit while teleporting
@@ -4811,8 +4847,8 @@ function hurt(e, amt, src) {
   const hk = HKC && !(src && src.nohk) ? HKC : null; if (hk) amt *= hkAmp(e, hk);
   if (e.armour > 0 && src) {
     if (src.armourBonus) amt *= 1 + src.armourBonus;
-    // v159: 'ignoreArmour' sources (Shell Breaker, Blue Flame hit + burn, Lance Beam) ignore 75% of toughness; Shred/Acid strips 30% (up to 45% with Sharper Acid)
-    const ign = (src.ignoreArmour || (src.dot && src.burn && e.burnNoArmour)) ? 0.25 : 1;
+    // v160: 'ignoreArmour' sources (Shell Breaker, Blue Flame hit + burn, Lance Beam) ignore 85% of toughness; Shred/Acid strips 30% (up to 45% with Sharper Acid)
+    const ign = (src.ignoreArmour || (src.dot && src.burn && e.burnNoArmour)) ? 0.15 : 1;
     amt /= 1 + e.armour * ign * (e.acidT > GS.t ? RT.acidK : 1) * (RES_ON ? resArm(e) : 1);
   }
   if (window.__dm !== undefined) window.__dm += Math.min(amt, e.hp);   // test-only meter
@@ -4836,9 +4872,10 @@ function killEnemy(e, src) {
   FX.push({ en: 1,  type: 'ring', x: e.x, y: e.y, r: e.r, col: e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : e.kind === 'boss' ? BOSS.col : ETYPES[e.kind].col, t: 0, life: e.boss ? 0.8 : 0.32 });
   if (e.boss) { WV.boss = null; sfx('bossdown'); toastBig(e.kind === 'sov' ? 'Sovereign defeated' : 'Boss defeated', e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : BOSS.col); }
   else sfx('pop');
-  if (e.kind === 'splitter' && !e.small) for (let i = 0; i < 3; i++) { const a = e.ang + i * TAU / 3, x = e.x + Math.cos(a) * 10, y = e.y + Math.sin(a) * 10; if (walkable(x, y)) { mkEnemy('chaser', x, y, { small: true }); WV.total++; } }
+  if (e.kind === 'splitter' && !e.small) { const sn = e.mini ? 6 : 3; for (let i = 0; i < sn; i++) { const a = e.ang + i * TAU / sn, x = e.x + Math.cos(a) * 12, y = e.y + Math.sin(a) * 12; if (walkable(x, y)) { mkEnemy('chaser', x, y, { small: true }); WV.total++; } } }
   if (e.kind === 'titan') titanSplit(e);
   if (e.kind === 'colossus') colossusSplit(e);
+  if (e.kind === 'fuse' && e.mini && !e._blasted) { FX.push({ en: 1, type: 'blast', x: e.x, y: e.y, r: 85, col: ETYPES.fuse.col, t: 0, life: 0.35 }); for (let i = 0; i < 8; i++) enemyShot(e.x, e.y, e.ang + i * TAU / 8, 210, Math.max(12, GS.stats.maxHp * 0.08), 6, ETYPES.fuse.col, 'fuse', e); }
   if (hasPerk('chain') && !e.boss && !e.mini && !(src && src.spark)) {
     GS.chainN++; if (GS.chainN >= 5) { GS.chainN = 0; let best = null, bd = 1e9; SH.query(e.x, e.y, 170, (o) => { if (o.dead || o === e) return; const d = Math.hypot(o.x - e.x, o.y - e.y); if (d < bd) { bd = d; best = o; } });
       if (best) { FX.push({ en: 1,  type: 'zap', pts: [[e.x, e.y], [best.x, best.y]], col: '#d8ccff', t: 0, life: 0.18 }); hurt(best, e.baseHp * 0.25, { spark: true }); } }
@@ -5490,39 +5527,26 @@ const LATE_KINDS = { warden: 1, sower: 1, stalker: 1, titan: 1, shardcore: 1, po
 /* v110 Juggernaut: 2 at wave 115, +1 about every 4.4 waves, 10 per wave from wave 150 on. Each one replaces 3 smaller enemies in its wave.
    Every contact hit it lands adds a stack: +25% contact damage and +20% attack speed per stack (stacks last its whole life, no decay).
    Attack speed is capped at 4x (0.2 s between contact hits) for sanity; damage has no cap. The ring around it lights one of 8 segments per stack. */
-const JUGG = { from: 115, full: 150, n0: 2, n1: 10, swap: 3, dmgPer: 0.25, spdPer: 0.2, cd: 0.8, cdMin: 0.2,
+const JUGG = { from: 69, full: 300, n0: 2, n1: 30, swap: 3, dmgPer: 0.25, spdPer: 0.2, cd: 0.8, cdMin: 0.2,
   count(w) { return w < this.from ? 0 : w >= this.full ? this.n1 : Math.round(this.n0 + (this.n1 - this.n0) * (w - this.from) / (this.full - this.from)); },
-  swapOrder: ['chaser', 'dodger', 'charger', 'spitter', 'mender', 'splitter'] };
-function juggAddToWave(list, w) {
-  const n = JUGG.count(w); if (!n) return 0;
-  let need = n * JUGG.swap, removed = 0;
-  for (const k of JUGG.swapOrder) for (let i = list.length - 1; i >= 0 && need > 0; i--) if (list[i].kind === k && !list[i].mini) { list.splice(i, 1); need--; removed++; }
-  const base = list.length;
-  for (let i = n - 1; i >= 0; i--) list.splice(Math.min(list.length, Math.round(base * (i + 0.5) / n)), 0, { kind: 'jugg' });
-  return removed;
-}
+  swapOrder: ['chaser', 'dodger', 'swarm', 'charger', 'spitter', 'mender', 'splitter'] };
+function juggAddToWave(list, w) { return lateSwapIn(list, 'jugg', JUGG.count(w), JUGG.swap, JUGG.swapOrder); }
 function juggTouch(e) {   // called when its contact hit lands
   const k = e.stk || 0; playerHit(e.dmg * (1 + JUGG.dmgPer * k), e);
-  e.stk = k + 1; e.hitCd = Math.max(JUGG.cdMin, JUGG.cd / (1 + JUGG.spdPer * e.stk));
+  e.stk = k + (e.mini ? 2 : 1); e.hitCd = Math.max(JUGG.cdMin, JUGG.cd / (1 + JUGG.spdPer * e.stk));
+  if (e.mini) FX.push({ en: 1, type: 'ring', x: e.x, y: e.y, r: 85, col: ETYPES.jugg.col, t: 0, life: 0.3 });
 }
 /* v112 Colossus (Chase 2026-12-15): 1 at wave 150, +1 every 12.5 waves, 5 per wave from wave 200 on. Each one replaces 5 smaller enemies.
    Killing a form spawns the next, smaller form in its place (5 splits). Each later form has less health, moves much faster and hits much harder.
    The last form (split 5) bursts into 5 Seekers: Dodger base speed (120, the 'fast' speed group). They fly straight out for 0.5 s (unarmed), then dive at you and explode on touch.
    Seeker blast = a share of max health that ignores defence (shields still soak it), so one Seeker is never an instant kill from full health.
    Every split and Seeker bumps WV.total; the wave only ends when the queue and EN are both empty, so the wave cannot clear while any are alive. */
-const COLO = { from: 150, full: 200, n0: 1, n1: 5, swap: 5,
+const COLO = { from: 90, full: 140, n0: 1, n1: 5, swap: 5,
   stages: [ { r: 90, spd: 22, hp: 1, dmg: 1 }, { r: 74, spd: 32, hp: 0.6, dmg: 1.8 }, { r: 60, spd: 46, hp: 0.4, dmg: 3 },
             { r: 48, spd: 64, hp: 0.28, dmg: 4.5 }, { r: 38, spd: 86, hp: 0.19, dmg: 6.5 }, { r: 30, spd: 108, hp: 0.13, dmg: 9 } ],
   seekers: 5, launch: 0.5, launchSpd: 320, blastK: 0.18, blastR: 70,
-  count(w) { return w < this.from ? 0 : w >= this.full ? this.n1 : Math.min(this.n1, this.n0 + Math.floor((this.n1 - this.n0) * (w - this.from) / (this.full - this.from))); } };
-function colossusAddToWave(list, w) {
-  const n = COLO.count(w); if (!n) return 0;
-  let need = n * COLO.swap, removed = 0;
-  for (const k of JUGG.swapOrder) for (let i = list.length - 1; i >= 0 && need > 0; i--) if (list[i].kind === k && !list[i].mini) { list.splice(i, 1); need--; removed++; }
-  const base = list.length;
-  for (let i = n - 1; i >= 0; i--) list.splice(Math.min(list.length, Math.round(base * (i + 0.5) / n)), 0, { kind: 'colossus' });
-  return removed;
-}
+  count(w) { return w < this.from ? 0 : w >= this.full ? this.n1 : Math.round(this.n0 + (this.n1 - this.n0) * (w - this.from) / (this.full - this.from)); } };
+function colossusAddToWave(list, w) { return lateSwapIn(list, 'colossus', COLO.count(w), COLO.swap, JUGG.swapOrder); }
 function colossusStage(e, st) {   // set a form's size, health, speed and contact damage
   const S = COLO.stages[st], T = ETYPES.colossus; e.stage = st;
   const ML = e.mini ? MINI_LATE.colossus : null;   // v142: a mini-boss Colossus keeps its mini size, HP and damage on every form
@@ -5531,8 +5555,14 @@ function colossusStage(e, st) {   // set a form's size, health, speed and contac
 function colossusSplit(e) {
   const st = e.stage || 0;
   FX.push({ en: 1, type: 'blast', x: e.x, y: e.y, r: e.r * 1.25, col: ETYPES.colossus.col, t: 0, life: 0.45 });
-  if (st < COLO.stages.length - 1) { const c = mkEnemy('colossus', e.x, e.y, { stage: st + 1, mini: !!e.mini }); c.ang = e.ang; WV.total++; return; }   // v142: next form stays a mini boss; Seekers are always normal
-  for (let i = 0; i < COLO.seekers; i++) { const a = e.ang + i * TAU / COLO.seekers; mkEnemy('seeker', e.x, e.y, { launch: a }); WV.total++; }
+  if (e.mini) for (let i = 0; i < 8; i++) enemyShot(e.x, e.y, e.ang + i * TAU / 8, 185, e.dmg * 0.35, 7, ETYPES.colossus.col, 'colo', e);
+  if (st < COLO.stages.length - 1) {
+    const c = mkEnemy('colossus', e.x, e.y, { stage: st + 1, mini: !!e.mini }); c.ang = e.ang; WV.total++;
+    if (e.mini && (st === 2 || st === 4)) for (let i = 0; i < 2; i++) { mkEnemy('seeker', e.x, e.y, { launch: e.ang + (i ? 1.5 : -1.5) }); WV.total++; }
+    return;
+  }
+  const ns = e.mini ? 8 : COLO.seekers;
+  for (let i = 0; i < ns; i++) { const a = e.ang + i * TAU / ns; mkEnemy('seeker', e.x, e.y, { launch: a }); WV.total++; }
 }
 function seekerBlast(e) {   // a Seeker that touches you explodes: it is gone (no reward) and you take a big hit
   e.dead = true; e.hp = 0; WV.killed++;
@@ -5541,10 +5571,10 @@ function seekerBlast(e) {   // a Seeker that touches you explodes: it is gone (n
   sfx('boom'); const dmg = GS.stats.maxHp * COLO.blastK; bmLog('seeker', dmg); playerHit(dmg, e, true);
 }
 /* v127 Fuse Mine + Acid Spark (Chase 2026-12-15) */
-const FUSE = { from: 90, mid: 120, full: 150, n0: 6, n1: 20, n2: 30, swap: 3, rampPer: 0.15, rampMax: 1.8, blastK: 0.25, blastR: 64,
+const FUSE = { from: 54, mid: 84, full: 114, n0: 6, n1: 20, n2: 30, swap: 3, rampPer: 0.15, rampMax: 1.8, blastK: 0.25, blastR: 64,
   count(w) { return w < this.from ? 0 : w >= this.full ? this.n2 : w >= this.mid ? Math.round(this.n1 + (this.n2 - this.n1) * (w - this.mid) / (this.full - this.mid)) : Math.round(this.n0 + (this.n1 - this.n0) * (w - this.from) / (this.mid - this.from)); },
   swapOrder: ['chaser', 'dodger', 'swarm', 'charger', 'spitter', 'mender', 'splitter'] };
-const ACID = { from: 220, n0: 4, every: 10, nMax: 8, swap: 2, range: 260, cd: 10, cd0: 2, tell: 0.35, on: 0.45, tpDmg: 15, tpT: 3, touchDmg: 60, touchT: 4, spin: 1.1, col: '#d6ff1f',
+const ACID = { from: 132, n0: 4, every: 10, nMax: 8, swap: 2, range: 260, cd: 10, cd0: 2, tell: 0.35, on: 0.45, tpDmg: 15, tpT: 3, touchDmg: 60, touchT: 4, spin: 1.1, col: '#d6ff1f',
   count(w) { return w < this.from ? 0 : Math.min(this.nMax, this.n0 + Math.floor((w - this.from) / this.every)); },
   swapOrder: ['dodger', 'swarm', 'chaser', 'charger', 'spitter', 'mender', 'splitter'] };
 function lateSwapIn(list, kind, n, swap, order) {   // put n of kind into the wave; each takes out swap small-enemy slots (a Swarmling pack is 5 slots)
@@ -5556,11 +5586,12 @@ function lateSwapIn(list, kind, n, swap, order) {   // put n of kind into the wa
 }
 function fuseAddToWave(list, w) { return lateSwapIn(list, 'fuse', FUSE.count(w), FUSE.swap, FUSE.swapOrder); }
 function acidAddToWave(list, w) { return lateSwapIn(list, 'acid', ACID.count(w), ACID.swap, ACID.swapOrder); }
-function fuseBlast(e) {   // a Fuse Mine that touches you blows up: it is gone (no reward) and you take 25% of max health, ignoring defence (shields soak it)
-  e.dead = true; e.hp = 0; WV.killed++;
-  FX.push({ en: 1, type: 'blast', x: e.x, y: e.y, r: FUSE.blastR, col: ETYPES.fuse.col, t: 0, life: 0.4 });
-  FX.push({ en: 1, type: 'ring', x: e.x, y: e.y, r: FUSE.blastR * 0.6, col: '#ffffff', t: 0, life: 0.25 });
-  sfx('boom'); const dmg = GS.stats.maxHp * FUSE.blastK; bmLog('fuse', dmg); playerHit(dmg, e, true);
+function fuseBlast(e) {   // a Fuse Mine that touches you blows up: it is gone (no reward) and you take 25% of max health (32% for mini), ignoring defence (shields soak it)
+  e._blasted = true; e.dead = true; e.hp = 0; WV.killed++;
+  const br = e.mini ? 105 : FUSE.blastR, bk = e.mini ? 0.32 : FUSE.blastK;
+  FX.push({ en: 1, type: 'blast', x: e.x, y: e.y, r: br, col: ETYPES.fuse.col, t: 0, life: 0.4 });
+  FX.push({ en: 1, type: 'ring', x: e.x, y: e.y, r: br * 0.6, col: '#ffffff', t: 0, life: 0.25 });
+  sfx('boom'); const dmg = GS.stats.maxHp * bk; bmLog('fuse', dmg); playerHit(dmg, e, true);
 }
 /* damage over time on the player (Acid Spark): ticks every 0.5 s through playerHit, so defence, shields and the in-wave ramp apply like any enemy hit */
 const PDOT = [];
@@ -5578,13 +5609,16 @@ function acidBrain(e, dt, dist, blind) {   // chase -> (close enough, cooldown r
     if (blind || GS.over) { e.st = 'walk'; e.tpCd = 1; return 1; }
     e.ox = e.x; e.oy = e.y; acidFx(e.x, e.y, 16);
     const a = Math.atan2(e.y - P.y, e.x - P.x); e.x = P.x + Math.cos(a) * 4; e.y = P.y + Math.sin(a) * 4; acidFx(e.x, e.y, 10);
-    e.st = 'on'; e.stT = ACID.on; e.tpN = (e.tpN || 0) + 1; sfx('tele'); if (GS.csGrace <= 0) pDot(ACID.tpDmg, ACID.tpT, e, false);
+    e.st = 'on'; e.stT = ACID.on; e.tpN = (e.tpN || 0) + 1; sfx('tele');
+    if (GS.csGrace <= 0) pDot(e.mini ? 25 : ACID.tpDmg, e.mini ? 3.5 : ACID.tpT, e, false);
+    if (e.mini) for (let k = 0; k < 3; k++) enemyShot(e.ox, e.oy, (e.spin || 0) + k * TAU / 3, 180, e.dmg * 0.9, 6, ACID.col, 'acid', e);
     return 0;
   }
   if (e.st === 'on') {
     if (e.stT > 0) return 0;
     acidFx(e.x, e.y, 16); e.x = e.ox; e.y = e.oy; acidFx(e.x, e.y, 10); e.ux = e.x; e.uy = e.y; e.stuckT = 0;
-    e.st = 'walk'; e.tpCd = ACID.cd; return 1;
+    if (e.mini) for (let k = 0; k < 3; k++) enemyShot(e.x, e.y, (e.spin || 0) + k * TAU / 3 + 0.5, 180, e.dmg * 0.9, 6, ACID.col, 'acid', e);
+    e.st = 'walk'; e.tpCd = e.mini ? 5.5 : ACID.cd; return 1;
   }
   e.tpCd -= dt;
   if (e.tpCd <= 0 && !blind && dist < ACID.range && GS.csGrace <= 0) { e.st = 'tell'; e.stT = ACID.tell; return 0; }
@@ -5610,51 +5644,69 @@ function lateInit(e, o) {
   else if (e.kind === 'jugg') { e.stk = 0; const q = resolveCollisions(e.x, e.y, e.r * 0.7); if (walkable(q[0], q[1])) { e.x = q[0]; e.y = q[1]; } }
   else if (e.kind === 'titan') {
     { const q = resolveCollisions(e.x, e.y, e.r * 0.7); if (walkable(q[0], q[1])) { e.x = q[0]; e.y = q[1]; } }   // big body: settle into open floor
-    e.pods = [];
-    for (let i = 0; i < TITAN.pods; i++) { const p = mkEnemy('pod', e.x, e.y); p.own = e; p.oa = i * TAU / TITAN.pods; p.cd = 1 + i * 0.8; e.pods.push(p); WV.total++; }
+    e.pods = []; const np = e.mini ? 5 : TITAN.pods;
+    for (let i = 0; i < np; i++) { const p = mkEnemy('pod', e.x, e.y); p.own = e; p.oa = i * TAU / np; p.cd = 0.8 + i * 0.5; e.pods.push(p); WV.total++; }
     podPlace(e, 0);
   }
 }
 function livePods(e) { let n = 0; if (e.pods) for (const p of e.pods) if (!p.dead) n++; return n; }
-function podPlace(t, dt) { t.spin = (t.spin || 0) + dt * TITAN.spin; if (t.pods) for (const p of t.pods) { const a = p.oa + t.spin, R = t.r + TITAN.orbit; p.x = t.x + Math.cos(a) * R; p.y = t.y + Math.sin(a) * R; } }
+function podPlace(t, dt) { t.spin = (t.spin || 0) + dt * TITAN.spin * (t.mini ? 1.4 : 1); if (t.pods) for (const p of t.pods) { const a = p.oa + t.spin, R = t.r + TITAN.orbit; p.x = t.x + Math.cos(a) * R; p.y = t.y + Math.sin(a) * R; } }
 function podUpdate(e, dt, blind) {
   const t = e.own; if (!t || t.dead) { e.dead = true; WV.killed++; return; }   // orphaned pod: silently gone
   if (e.freezeT > 0) return;
   e.cd -= dt * fireMul(t);
-  if (e.cd <= 0 && !blind && Math.hypot(P.x - e.x, P.y - e.y) < 520) { e.cd = TITAN.podCd; enemyShot(e.x, e.y, Math.atan2(P.y - e.y, P.x - e.x), TITAN.podShot, e.dmg, 6, '#ff2e4c', 'pod', t); }
+  if (e.cd <= 0 && !blind && Math.hypot(P.x - e.x, P.y - e.y) < 520) {
+    e.cd = t.mini ? 2.0 : TITAN.podCd; const a = Math.atan2(P.y - e.y, P.x - e.x);
+    if (t.mini) { enemyShot(e.x, e.y, a - 0.1, TITAN.podShot * 1.15, e.dmg, 6, '#ff2e4c', 'pod', t); enemyShot(e.x, e.y, a + 0.1, TITAN.podShot * 1.15, e.dmg, 6, '#ff2e4c', 'pod', t); }
+    else enemyShot(e.x, e.y, a, TITAN.podShot, e.dmg, 6, '#ff2e4c', 'pod', t);
+  }
 }
 function titanSplit(e) {
   if (e.pods) for (const p of e.pods) if (!p.dead) { p.dead = true; p.hp = 0; WV.killed++; FX.push({ en: 1,  type: 'ring', x: p.x, y: p.y, r: p.r, col: ETYPES.pod.col, t: 0, life: 0.3 }); }
-  for (let i = 0; i < 3; i++) { const a = e.ang + i * TAU / 3; let x = e.x + Math.cos(a) * 18, y = e.y + Math.sin(a) * 18; if (!walkable(x, y)) { x = e.x; y = e.y; }
+  const nc = e.mini ? 5 : 3;
+  for (let i = 0; i < nc; i++) { const a = e.ang + i * TAU / nc; let x = e.x + Math.cos(a) * 18, y = e.y + Math.sin(a) * 18; if (!walkable(x, y)) { x = e.x; y = e.y; }
     const c = mkEnemy('shardcore', x, y); c.baseHp = c.hp = (e.mini ? ETYPES.titan.hp : e.baseHp) * TITAN.coreHpK; WV.total++; }   // v142: a mini Titan's Shard Cores are normal (normal HP, not mini)
 }
 /* returns a move-speed multiplier for this frame; may teleport the enemy */
 function lateBrain(e, dt, dx, dy, dist, blind) {
-  if (e.kind === 'fuse') {   // v127: speed ramps 15% of its start speed per second alive, capped at 1.8x (~5.3 s); heat drives the look
-    e.fT += dt; const m = Math.min(FUSE.rampMax, 1 + FUSE.rampPer * e.fT); e.heat = (m - 1) / (FUSE.rampMax - 1); e.heatSt = e.heat >= 0.97 ? 2 : e.heat >= 0.25 ? 1 : 0;
+  if (e.kind === 'fuse') {   // v127/v160: speed ramps per second alive; mini ramps 50% faster up to 2.15x
+    e.fT += dt; const rMax = e.mini ? 2.15 : FUSE.rampMax, rPer = e.mini ? FUSE.rampPer * 1.5 : FUSE.rampPer;
+    const m = Math.min(rMax, 1 + rPer * e.fT); e.heat = (m - 1) / (rMax - 1); e.heatSt = e.heat >= 0.97 ? 2 : e.heat >= 0.25 ? 1 : 0;
     e.pp = (e.pp + dt * (1.1 + 2.6 * e.heat)) % 1; return m;
+  }
+  if (e.kind === 'jugg' && e.mini) {   // v160 abomination Juggernaut: builds +1 passive fury stack every 3.5 s while chasing (up to 8)
+    e._ft = (e._ft || 0) + dt;
+    if (e._ft >= 3.5) { e._ft = 0; if ((e.stk || 0) < 8) { e.stk = (e.stk || 0) + 1; FX.push({ en: 1, type: 'ring', x: e.x, y: e.y, r: e.r * 1.7, col: ETYPES.jugg.col, t: 0, life: 0.35 }); } }
+    return 1 + Math.min(0.4, (e.stk || 0) * 0.04);
   }
   if (e.kind === 'acid') return acidBrain(e, dt, dist, blind);
   if (e.kind === 'warden') {
-    const ta = Math.atan2(dy, dx), d = ((ta - e.face + Math.PI * 3) % TAU) - Math.PI, step = WARDEN.turn * dt * (e.freezeT > 0 || e.st === 'bash' ? 0 : 1);
+    const ta = Math.atan2(dy, dx), d = ((ta - e.face + Math.PI * 3) % TAU) - Math.PI, step = WARDEN.turn * (e.mini ? 1.4 : 1) * dt * (e.freezeT > 0 || e.st === 'bash' ? 0 : 1);
     e.face += clamp(d, -step, step);
-    if (GS.wave < WARDEN.bashWave) return 1;
+    if (!e.mini && GS.wave < WARDEN.bashWave) return 1;
     e.stT -= dt;
-    if (e.st === 'walk') { e.cd -= dt; if (e.cd <= 0 && dist < WARDEN.bashR && !blind) { e.st = 'bash'; e.stT = WARDEN.bashTele; bmTele({ type: 'cone', x: e.x, y: e.y, a: e.face, cone: WARDEN.bashCone, r: WARDEN.bashR + 10, col: ETYPES.warden.col, life: WARDEN.bashTele, own: e, follow: true }); sfx('tele'); } return 1; }
+    const bR = e.mini ? 135 : WARDEN.bashR, bC = e.mini ? 2.1 : WARDEN.bashCone, bT = e.mini ? 0.5 : WARDEN.bashTele;
+    if (e.st === 'walk') { e.cd -= dt; if (e.cd <= 0 && dist < bR && !blind) { e.st = 'bash'; e.stT = bT; bmTele({ type: 'cone', x: e.x, y: e.y, a: e.face, cone: bC, r: bR + 10, col: ETYPES.warden.col, life: bT, own: e, follow: true }); sfx('tele'); } return 1; }
     if (e.st === 'bash') {
       if (e.stT > 0) return 0;
-      e.st = 'walk'; e.cd = rnd(2.5, 3.5);
+      e.st = 'walk'; e.cd = e.mini ? rnd(1.8, 2.5) : rnd(2.5, 3.5);
       const pa = Math.atan2(P.y - e.y, P.x - e.x), pd = Math.hypot(P.x - e.x, P.y - e.y);
-      FX.push({ en: 1,  type: 'blast', x: e.x + Math.cos(e.face) * e.r, y: e.y + Math.sin(e.face) * e.r, r: 40, col: ETYPES.warden.col, t: 0, life: 0.3 });
-      if (!blind && pd < WARDEN.bashR + P.r && angDiff(pa, e.face) < WARDEN.bashCone / 2) { bmLog('bash', e.dmg * WARDEN.bashK); playerHit(e.dmg * WARDEN.bashK, e); }
+      FX.push({ en: 1,  type: 'blast', x: e.x + Math.cos(e.face) * e.r, y: e.y + Math.sin(e.face) * e.r, r: e.mini ? 56 : 40, col: ETYPES.warden.col, t: 0, life: 0.3 });
+      if (!blind && pd < bR + P.r && angDiff(pa, e.face) < bC / 2) { bmLog('bash', e.dmg * WARDEN.bashK); playerHit(e.dmg * WARDEN.bashK, e); }
+      if (e.mini) for (let k = -1; k <= 1; k++) enemyShot(e.x, e.y, e.face + k * 0.35, 195, e.dmg * 0.65, 7, ETYPES.warden.col, 'bash', e);
       return 0;
     }
     return 1;
   }
   if (e.kind === 'sower') {
     e.mineT -= dt;
-    if (e.mineT <= 0) { e.mineT = MINE.every; let n = 0; for (const m of MINES) if (m.own === e.id) n++;
-      if (n < MINE.perOwner && MINES.length < MINE.cap) MINES.push({ x: e.x, y: e.y, t: 0, own: e.id, fuse: -1, dmg: e.dmg * MINE.dmgK }); }
+    if (e.mineT <= 0) { e.mineT = e.mini ? 1.6 : MINE.every; let n = 0; for (const m of MINES) if (m.own === e.id) n++;
+      const capOwn = e.mini ? 18 : MINE.perOwner, cnt = e.mini ? 3 : 1;
+      for (let k = 0; k < cnt && n < capOwn && MINES.length < MINE.cap; k++, n++) {
+        const a = e.ang + k * TAU / 3, mx2 = cnt > 1 ? e.x + Math.cos(a) * 18 : e.x, my2 = cnt > 1 ? e.y + Math.sin(a) * 18 : e.y;
+        MINES.push({ x: walkable(mx2, my2) ? mx2 : e.x, y: walkable(mx2, my2) ? my2 : e.y, t: 0, own: e.id, fuse: -1, dmg: e.dmg * MINE.dmgK });
+      }
+    }
     return 1;
   }
   if (e.kind === 'stalker') {
@@ -5662,23 +5714,27 @@ function lateBrain(e, dt, dx, dy, dist, blind) {
     if (e.st === 'walk') {
       e.cd -= dt;
       if (e.cd <= 0 && dist < 460 && !blind) {
-        const away = Math.atan2(P.y - e.y, P.x - e.x); let spot = null;   // land on the far side of the player
+        const away = Math.atan2(P.y - e.y, P.x - e.x); let spot = null;
         for (const off of [0, 0.6, -0.6, 1.2, -1.2]) { const a = away + off, x = P.x + Math.cos(a) * STALK.behind, y = P.y + Math.sin(a) * STALK.behind; if (walkable(x, y) && !deckBlocks(x, y, e.r)) { spot = [x, y]; break; } }
         if (!spot) { e.cd = 1; return 1; }
-        for (let i = 1; i <= 4; i++) { const k = i / 5; FX.push({ en: 1,  type: 'ring', x: e.x + (spot[0] - e.x) * k, y: e.y + (spot[1] - e.y) * k, r: e.r * 0.7, col: 'rgba(242,245,255,0.45)', t: 0, life: 0.25 + 0.08 * i }); }   // faint ghost trail
-        e.veiled = true; e.st = 'sigil'; e.stT = STALK.sigil; e.x = spot[0]; e.y = spot[1]; e.ang = Math.atan2(P.y - e.y, P.x - e.x);
-        if (SIGILS.length < 40) SIGILS.push({ x: e.x, y: e.y, t: 0, life: STALK.sigil, own: e }); sfx('tele');
+        const sT = e.mini ? 0.52 : STALK.sigil;
+        for (let i = 1; i <= 4; i++) { const k = i / 5; FX.push({ en: 1,  type: 'ring', x: e.x + (spot[0] - e.x) * k, y: e.y + (spot[1] - e.y) * k, r: e.r * 0.7, col: 'rgba(242,245,255,0.45)', t: 0, life: 0.25 + 0.08 * i }); }
+        e.veiled = true; e.st = 'sigil'; e.stT = sT; e.x = spot[0]; e.y = spot[1]; e.ang = Math.atan2(P.y - e.y, P.x - e.x);
+        if (SIGILS.length < 40) SIGILS.push({ x: e.x, y: e.y, t: 0, life: sT, own: e }); sfx('tele');
       }
       return 1;
     }
     if (e.st === 'sigil') {
       if (e.stT > 0) return 0;
-      e.veiled = false; e.st = 'exposed'; e.stT = STALK.exposed; e.ang = Math.atan2(P.y - e.y, P.x - e.x);
-      FX.push({ en: 1,  type: 'ring', x: e.x, y: e.y, r: STALK.strikeR, col: ETYPES.stalker.col, t: 0, life: 0.3 });
-      if (!blind && Math.hypot(P.x - e.x, P.y - e.y) < STALK.strikeR + P.r) { bmLog('stalker', e.dmg * STALK.strikeK); playerHit(e.dmg * STALK.strikeK, e); e.hitCd = 0.8; }
+      e.veiled = false; e.ang = Math.atan2(P.y - e.y, P.x - e.x);
+      const sR = e.mini ? 52 : STALK.strikeR;
+      FX.push({ en: 1,  type: 'ring', x: e.x, y: e.y, r: sR, col: ETYPES.stalker.col, t: 0, life: 0.3 });
+      if (!blind && Math.hypot(P.x - e.x, P.y - e.y) < sR + P.r) { bmLog('stalker', e.dmg * STALK.strikeK); playerHit(e.dmg * STALK.strikeK, e); e.hitCd = 0.8; }
+      if (e.mini && !e._ch && !blind) { e._ch = 1; e.st = 'walk'; e.cd = 0.08; return 1; }
+      e._ch = 0; e.st = 'exposed'; e.stT = STALK.exposed;
       return 0;
     }
-    if (e.st === 'exposed') { if (e.stT <= 0) { e.st = 'walk'; e.cd = rnd(3.5, 5); } return 0.35; }
+    if (e.st === 'exposed') { if (e.stT <= 0) { e.st = 'walk'; e.cd = e.mini ? rnd(1.8, 2.6) : rnd(3.5, 5); } return 0.35; }
     return 1;
   }
   if (e.kind === 'titan') { podPlace(e, dt); return 1; }
