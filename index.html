@@ -5555,7 +5555,7 @@ function juggTouch(e) {   // called when its contact hit lands
    The last form (split 5) bursts into 5 Seekers: Dodger base speed (120, the 'fast' speed group). They fly straight out for 0.5 s (unarmed), then dive at you and explode on touch.
    Seeker blast = a share of max health that ignores defence (shields still soak it), so one Seeker is never an instant kill from full health.
    Every split and Seeker bumps WV.total; the wave only ends when the queue and EN are both empty, so the wave cannot clear while any are alive. */
-const COLO = { from: 90, full: 140, n0: 1, n1: 5, swap: 5,
+const COLO = { from: 90, full: 250, n0: 1, n1: 10, swap: 5,   // v162 (Chase): smooth climb to 10 per wave by wave 250
   stages: [ { r: 90, spd: 22, hp: 1, dmg: 1 }, { r: 74, spd: 32, hp: 0.6, dmg: 1.8 }, { r: 60, spd: 46, hp: 0.4, dmg: 3 },
             { r: 48, spd: 64, hp: 0.28, dmg: 4.5 }, { r: 38, spd: 86, hp: 0.19, dmg: 6.5 }, { r: 30, spd: 108, hp: 0.13, dmg: 9 } ],
   seekers: 5, launch: 0.5, launchSpd: 320, blastK: 0.18, blastR: 70,
