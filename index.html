@@ -4598,7 +4598,9 @@ function sharedWaveSpeedMul(w = GS.wave) {   // the old normal-enemy per-wave cu
 }
 const RAMP_START_CAP_WAVE = 500;
 function rampStart(w = GS.wave) { return Math.max(0, sharedWaveSpeedMul(Math.min(w, RAMP_START_CAP_WAVE)) - 1); }   // later waves start the in-wave Ramp higher; held at the wave-500 start after that
+function rampStartUncapped(w = GS.wave) { return Math.max(0, sharedWaveSpeedMul(w) - 1); }   // Chase 2026-12-18: damage keeps following the shared curve past wave 500
 function rampCombine(climb, w = GS.wave) { return Math.min(WAVE_RAMP.max, (1 + rampStart(w)) * (1 + Math.max(0, climb)) - 1); }
+function rampCombineDamage(climb, w = GS.wave) { return (1 + rampStartUncapped(w)) * (1 + Math.max(0, climb)) - 1; }   // no wave-500 cap
 /* base move speed +15% for the heavy "tank" types (Bruiser, Mender, Spitter), every mini boss, bosses and Sovereigns; wave speed scaling and charge/lunge speeds unchanged */
 const SPD_BOOST = 1.15;
 const TANK_SPD = 1.08;   // Chase 2026-12-18: +8% walking speed for the slow tanky types (Bruiser, Aegis Warden, Mine Sower, Cradle Titan, Juggernaut; Colossus only its first 3 forms, see colossusStage), regular and mini boss; lunge/charge bursts unchanged
@@ -4614,8 +4616,18 @@ function climbRampOf(e) {
   if (e && e.boss) return Math.min(CLIMB_CAP, (e.bornRamp || 0) + BOSS_RAMP.per10 * Math.max(0, GS.t - (e.born === undefined ? GS.t : e.born)) / 10);
   return Math.min(CLIMB_CAP, waveClimb());
 }
+function climbRampDamageOf(e) {   // damage climb is not held at the old +200% climb cap
+  if (e && e.boss) return (e.bornRampDmg || 0) + BOSS_RAMP.per10 * Math.max(0, GS.t - (e.born === undefined ? GS.t : e.born)) / 10;
+  return waveClimb();
+}
 function rampOf(e) { return GS.phase === 'wave' ? rampCombine(climbRampOf(e)) : 0; }
+function dmgRampOf(e) { return GS.phase === 'wave' ? rampCombineDamage(climbRampDamageOf(e)) : 0; }
 function waveRamp() { return GS.phase === 'wave' ? rampCombine(Math.min(CLIMB_CAP, waveClimb())) : 0; }
+function waveDmgRamp() { return GS.phase === 'wave' ? rampCombineDamage(waveClimb()) : 0; }
+function rampHudTxt(spdRamp, dmgRamp) {
+  const spd = Math.round(spdRamp * 100), dmg = Math.round(dmgRamp * 100);
+  return dmg !== spd ? 'Ramp +' + spd + '%  ·  Dmg +' + dmg + '%' : 'Ramp +' + spd + '%';
+}
 /* move-speed share of the within-wave ramp: 5% gentler than the fire-rate / shot-speed ramp above (190% safety cap) */
 const WAVE_SPD_RAMP = { per10: 0.026676, max: 1.9 }; // v160: +30% faster (0.02052 x 1.3), 190% safety cap
 const BOSS_SPD_RAMP = { per10: 0.043092, max: 1.9 }; // v160: +5% faster (0.04104 x 1.05), 190% safety cap
@@ -4637,7 +4649,7 @@ function mkEnemy(kind, x, y, o) {
       cores: mini ? MINI.cores + Math.floor(w / 100) : 0, small: sm };
   }
   Object.assign(e, { id: eid++, x, y, ang: Math.random() * TAU, hp: e.baseHp, armour: arm, armTier, hitCd: 0, slowT: 0, slowA: 0, freezeT: 0, burnT: 0, burnDps: 0, markT: 0, flashT: 0, crackT: 0, st: 'walk', stT: 0, cd: rnd(0.5, 2), healT: 0, phase: Math.random() * TAU, lane: (Math.random() - 0.5) * 0.9, dead: false, ttl: 0 });
-  if (e.boss) { WV.boss = e; e.born = GS.t; e.bornRamp = Math.min(CLIMB_CAP, waveClimb()); e.bornSpdRamp = spdRampOf(null); }
+  if (e.boss) { WV.boss = e; e.born = GS.t; e.bornRamp = Math.min(CLIMB_CAP, waveClimb()); e.bornRampDmg = waveClimb(); e.bornSpdRamp = spdRampOf(null); }
   EN.push(e); if (ETYPES[kind] && ETYPES[kind].late) lateInit(e, o);
   if (e.boss && GS.phase === 'wave' && !o.noCs) csStart(e);
   return e;
@@ -6380,7 +6392,7 @@ function playerHit(dmg, src, raw, rmpSrc) {
   if (RES_ON) dmg *= resTaken(src, raw, rmpSrc);   // v137 talents
   if (RC.spike && !raw && !src && rmpSrc && rmpSrc.hp !== undefined && !rmpSrc.dead && GS.stats.thorns > 0) hurt(rmpSrc, dmg * GS.stats.thorns * RC.spike, {});   // v137 Spike Back
   if (!raw && GS.stats.thorns > 0 && src && !src.dead) { hurt(src, dmg * GS.stats.thorns, {}); FX.push({ type: 'ring', x: P.x, y: P.y, r: P.r + 6, col: '#ffffff', t: 0, life: 0.18 }); }
-  if (!raw) dmg *= 1 + 0.05 * rampOf(rmpSrc || src);   // Chase 2026-12-18: enemy damage rises 0.05% for each 1% of the in-wave Ramp shown on the HUD; storm (raw) is not enemy damage
+  if (!raw) dmg *= 1 + 0.05 * dmgRampOf(rmpSrc || src);   // Chase 2026-12-18: enemy damage rises 0.05% for each 1% of the in-wave Ramp shown on the HUD; storm (raw) is not enemy damage
   GS.shieldT = 5 - RC.fastRe;
   GS.dmgTaken = (GS.dmgTaken || 0) + dmg;   // test meter
   if (GS.shield > 0) { const a = Math.min(GS.shield, dmg); GS.shield -= a; dmg -= a; if (RES_ON && GS.shield <= 1e-6) { GS.shield = 0; resShieldBreak(); } }
@@ -9607,12 +9619,12 @@ function hudUpdate() {
   if (GS.deck) bh += '<div class="chip deck">' + ico('hatch') + '<b>Deck ' + Math.ceil(GS.deck.end - GS.t) + 's</b></div>';
   if (bh !== _t.bh) { _t.bh = bh; H.buffs.innerHTML = bh; }
   // wave
-  if (GS.phase === 'wave') { if (_t.cd) { _t.cd = 0; H.wave.classList.remove('cd', 'a', 'b'); } const pct = WV.total ? Math.ceil(clamp((WV.total - WV.killed) / WV.total, 0, 1) * 100) : 100; setT(H.wave, 'wv', 'Wave ' + GS.wave + '  ·  ' + pct + '%  ·  Ramp +' + Math.round(waveRamp() * 100) + '%' + armourTxt() + evTag()); const wr = Math.round(waveRamp() / WAVE_RAMP.max * 10); if (_t.wr !== wr) { _t.wr = wr; H.wave.style.color = wr ? 'rgb(' + Math.round(255) + ',' + Math.round(255 - wr * 6.5) + ',' + Math.round(255 - wr * 14) + ')' : ''; } }
+  if (GS.phase === 'wave') { if (_t.cd) { _t.cd = 0; H.wave.classList.remove('cd', 'a', 'b'); } const pct = WV.total ? Math.ceil(clamp((WV.total - WV.killed) / WV.total, 0, 1) * 100) : 100; setT(H.wave, 'wv', 'Wave ' + GS.wave + '  ·  ' + pct + '%  ·  ' + rampHudTxt(waveRamp(), waveDmgRamp()) + armourTxt() + evTag()); const wr = Math.round(waveRamp() / WAVE_RAMP.max * 10); if (_t.wr !== wr) { _t.wr = wr; H.wave.style.color = wr ? 'rgb(' + Math.round(255) + ',' + Math.round(255 - wr * 6.5) + ',' + Math.round(255 - wr * 14) + ')' : ''; } }
   else { if (_t.wr) { _t.wr = 0; H.wave.style.color = ''; } const n = Math.max(1, Math.ceil(GS.phaseT)); if (_t.cd !== n) { _t.cd = n; const c3 = n <= 3; H.wave.classList.toggle('cd', c3); H.wave.classList.remove('a', 'b'); if (c3) { _t.cdk = !_t.cdk; H.wave.classList.add(_t.cdk ? 'a' : 'b'); } if (c3 && GS.running !== false) sfx('tick', { go: n === 1 }); } setT(H.wave, 'wv', n <= 3 ? String(n) : 'Wave ' + ((GS.wave || 0) + 1) + ' in ' + n); }   // v74 polish: the long countdown says what it is counting to
   const B = WV.boss && !WV.boss.dead ? WV.boss : null;
   H.bossbar.classList.toggle('on', !!B);
   if (B) {
-    setT(H.bossName, 'bn', (B.kind === 'sov' ? 'Sovereign ' + ROMAN(B.sov) : 'Boss · appearance ' + (Math.round((GS.wave - 5) / 10) + 1)) + '  ·  Ramp +' + Math.round(rampOf(B) * 100) + '%' + armourTxt());
+    setT(H.bossName, 'bn', (B.kind === 'sov' ? 'Sovereign ' + ROMAN(B.sov) : 'Boss · appearance ' + (Math.round((GS.wave - 5) / 10) + 1)) + '  ·  ' + rampHudTxt(rampOf(B), dmgRampOf(B)) + armourTxt());
     setW(H.bossFill, 'bf', clamp(B.hp / B.baseHp, 0, 1)); H.bossbar.style.setProperty('--c', B.kind === 'sov' ? rgbs(colOf('sov', B.sov)) : BOSS.col);
   }
   // ammo chips
