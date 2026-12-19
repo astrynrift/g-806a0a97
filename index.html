@@ -4159,7 +4159,7 @@ function mtTextSprite(txt, px, core) {   // px = font size in screen px; returns
 }
 /* v187 (Chase): enemy Core gains show the same floating payout as the chest (Clean Pop + Smooth Float), 15% smaller, above the enemy's head,
    with the violet Cores diamond (outline + inner dot, #c9a6ff) and near-white violet-tinted +N. Silent. Sprites are baked once, plain drawImage per frame. */
-const MTAG_CORE_K = 0.85;
+const MTAG_CORE_K = 0.7225;   /* v189 (Chase): another 15% smaller (0.85 x 0.85) */
 function mtCoreSprite(sr) {   // sr = half-height of the Cores diamond in screen px
   const q = Math.max(2, Math.round(sr * 2));
   return mtCache('c|' + q, () => {
@@ -4201,7 +4201,7 @@ function drawMoneyTags(ctx) {
     const rise = 14 * (1 - mtEo5(t / 0.26));
     const u = mtClamp(t / MTAG_LIFE, 0, 1), tail = mtClamp((t - MTAG_IN - MTAG_HOLD) / MTAG_FADE, 0, 1);
     const drift = -(56 * mtEo3(u) + 56 * 0.35 * tail);                                  // Smooth Float
-    const core = m.kind === 'core', kz = core ? MTAG_CORE_K : 1, kk = k * kz;   // v187: Core payout is 15% smaller
+    const core = m.kind === 'core', kz = core ? MTAG_CORE_K : 1, kk = k * kz;   // v187/v189: Core payout is 0.7225x the chest payout
     let top;
     if (m.kind === 'chest') { const st = chestSt(); if (!st) continue; top = sy(st.y) - st.h / 2 * s - 62 * s; }
     else if (core) top = sy(m.y - (m.r || 14)) - 10 * s;                                  // just above the enemy's head
