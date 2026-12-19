@@ -4899,7 +4899,7 @@ function bossRampHtml(B) {   // v179: 'Ramp xM.MM' with the same multiplier colo
   const split = Math.round(rampOf(B) * 100) !== Math.round(dmgRampOf(B) * 100);
   const shown = 1 + rageClimb(Math.max(0, split ? climbRampDamageOf(B) : climbRampOf(B)));
   const rp = ragePulseAttr();
-  return 'Ramp <span' + (rp ? rp[0] : '') + ' style="color:' + rampMultColor(shown) + (rp ? rp[1] : '') + '">' + (split ? 'Dmg ' : '') + 'x' + shown.toFixed(2) + '</span>';
+  return '<span' + (rp ? rp[0] : '') + ' style="color:' + rampMultColor(shown) + (rp ? rp[1] : '') + '">' + (split ? 'Dmg ' : '') + 'x' + shown.toFixed(2) + '</span>';
 }
 /* move-speed share of the within-wave ramp: 5% gentler than the fire-rate / shot-speed ramp above (190% safety cap) */
 const WAVE_SPD_RAMP = { per10: 0.026676, max: 1.9 }; // v160: +30% faster (0.02052 x 1.3), 190% safety cap
@@ -10020,7 +10020,7 @@ function hudUpdate() {
   const B = WV.boss && !WV.boss.dead ? WV.boss : null;
   H.bossbar.classList.toggle('on', !!B);
   if (B) {
-    const bn = '<b>' + (B.kind === 'sov' ? 'Sovereign ' + ROMAN(B.sov) : 'Boss ' + ROMAN(Math.max(1, Math.round((GS.wave - 5) / 10) + 1))) + '</b>  ·  ' + bossRampHtml(B);   // v179 (Chase): name + Ramp x multiplier only; Tough stays in its own top HUD box
+    const bn = '<b>' + (B.kind === 'sov' ? 'Sovereign ' + ROMAN(B.sov) : 'Boss ' + ROMAN(Math.max(1, Math.round((GS.wave - 5) / 10) + 1))) + '</b> ' + bossRampHtml(B);   // v181 (Chase): name, then just the multiplier (no dot, no 'Ramp'); Tough stays in its own top HUD box
     if (_t.bn !== bn) { _t.bn = bn; H.bossName.innerHTML = bn; }
     setW(H.bossFill, 'bf', clamp(B.hp / B.baseHp, 0, 1)); H.bossbar.style.setProperty('--c', B.kind === 'sov' ? rgbs(colOf('sov', B.sov)) : BOSS.col);
   }
