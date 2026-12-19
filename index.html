@@ -1986,7 +1986,7 @@ const PORTAL = { cost: 100, growth: 2, cd: 180, cdAdd: 60 }; // v126 (Chase): st
 const CHEST = { waves: 3, base: 50 };   // v155 (Chase): the chest refills by wave progress cleared (3 full waves), not by a 120 s timer, so stalling the last enemy never helps
 const REUP = 40;
 const SELL_BASE = 0.5;
-const PLAYER_BASE = { hp: 100, regen: 0.5, speed: 184.11 }; // was 216.6, -15% (2026-12-12)
+const PLAYER_BASE = { hp: 100, regen: 0.5, speed: 165.7 }; // was 184.11 (-10% Chase 2026-12-18; earlier 216.6 -15% on 2026-12-12)
 
 /* ---------- Enemies (fixed stats per type; waves get harder with heavier types and more of them) ---------- */
 // hp, spd (units/s), dmg (contact hit), shards, r (body radius), from (first wave), w (spawn weight once unlocked)
@@ -1994,7 +1994,7 @@ const ETYPES = {
   chaser:   { name: 'Chaser', col: '#ff6b57', hp: 20, spd: 78, dmg: 6, sh: 1, r: 12, from: 1, w: 10 },
   dodger:   { name: 'Flanker', col: '#2fe0c8', hp: 16, spd: 120, dmg: 5, sh: 1, r: 11, from: 5, w: 6 },
   swarm:    { name: 'Swarmlings', col: '#b8f04a', hp: 4, spd: 100, dmg: 2, sh: 0.25, r: 5, from: 8, w: 3, pack: 10 },
-  bruiser:  { name: 'Bruiser', col: '#ffb23f', hp: 112.5, spd: 46, dmg: 16, sh: 5, r: 20, from: 12, w: 3 },
+  bruiser:  { name: 'Bruiser', col: '#ffb23f', hp: 95.625, spd: 46, dmg: 16, sh: 5, r: 20, from: 12, w: 3 }, // -15% HP (was 112.5, Chase 2026-12-18)
   splitter: { name: 'Splitter', col: '#4d9dff', hp: 60, spd: 62, dmg: 8, sh: 3, r: 15, from: 18, w: 3 },
   charger:  { name: 'Charger', col: '#fff27a', hp: 45, spd: 70, dmg: 14, sh: 3, r: 13, from: 25, w: 3 },
   mender:   { name: 'Mender', col: '#3ddc84', hp: 70, spd: 55, dmg: 6, sh: 4, r: 14, from: 21, w: 1.5 },
@@ -4454,26 +4454,34 @@ function waveCount(w) { const bw = w >= WAVE_CAP_AT ? WAVE_CAP_AT : w; return Ma
 const FLK = { trig: 175, min: 70, ring: 135, arc: 1.05, tell: 0.18, tellSpd: 0.3, dart: 0.34, dartSpd: 3.4, hitch: 0.10, hitchSpd: 0.25, cut: 0.45, cutSpd: 2.6, rush: 1.0, cd: 1.4 };
 const SMALL_FRY = { chaser: 1, dodger: 1, swarm: 1 };
 function typeWeights(w) {
-  const out = []; let late = 0;
+  const out = []; let late = 0, bruiserCut = 0;
   for (const k in ETYPES) {
     const t = ETYPES[k]; if (w < t.from) continue;
-    let wt = k === 'chaser' ? t.w * Math.max(0.22, 1 - w / 90) : t.w * Math.min(3, 1 + (w - t.from) / 35);
+    let wt;
+    if (k === 'chaser') wt = t.w * Math.max(0.22, 1 - w / 90);
+    else if (k === 'bruiser') {
+      const full = t.w * Math.min(3, 1 + (w - t.from) / 35);
+      wt = t.w * Math.min(3, 0.65 + (w - t.from) * (2.35 / 70)); // Chase 2026-12-18: Bruisers start lower at wave 12 and ramp steadily to the same 3x cap by wave 82
+      bruiserCut = Math.max(0, full - wt);
+    } else wt = t.w * Math.min(3, 1 + (w - t.from) / 35);
     out.push([k, wt]); if (t.late) late += wt;
   }
   // late types take their share from the small fry (never more than 65% of it), so waves get punchier, not bigger
   if (late > 0) { let sw = 0; for (const p of out) if (SMALL_FRY[p[0]]) sw += p[1]; const take = Math.min(late, sw * 0.65); if (sw > 0) for (const p of out) if (SMALL_FRY[p[0]]) p[1] -= take * p[1] / sw; }
+  // Chase 2026-12-18: give the early Bruiser cut straight to smaller enemies (Chaser / Flanker / Swarmlings)
+  if (bruiserCut > 0) { let sw = 0; for (const p of out) if (SMALL_FRY[p[0]]) sw += p[1]; if (sw > 0) for (const p of out) if (SMALL_FRY[p[0]]) p[1] += bruiserCut * p[1] / sw; }
   return out;
 }
 function pickType(ws) { let s = 0; for (const p of ws) s += p[1]; let r = Math.random() * s; for (const p of ws) { r -= p[1]; if (r <= 0) return p[0]; } return ws[0][0]; }
 /* v124 (Chase, idea 3): toughest regular enemy of a wave, base HP: mini Bruiser before 100, Cradle Titan from 100, Juggernaut from 115, Colossus from 150 */
 function toughestRegularHp(w) { return w >= 90 ? ETYPES.colossus.hp : w >= 69 ? ETYPES.jugg.hp : w >= 60 ? ETYPES.titan.hp : ETYPES.bruiser.hp * MINI.hpMul * MINI_BRUISER_K; }
 function bossHp(w) { const n = Math.round((w - 5) / 10) + 1; const base = BOSS.hp * (1 + BOSS.hpGrow * (n - 1));
-  if (w < 35) return base;   // v160 (Chase): waves 5, 15, 25 unchanged; from wave 35 (1044) grow +28% per boss appearance
+  if (w < 35) return n <= 2 ? Math.round(base * 0.9) : base;   // Chase 2026-12-18: first 2 bosses (waves 5, 15) -10% HP; wave 25 unchanged; from wave 35 (1044) grow +28% per boss appearance
   return Math.round(1044 * Math.pow(1.28, (w - 35) / 10)); }
 function bossDmg(w) { const n = Math.round((w - 5) / 10) + 1; return BOSS.dmg * (1 + BOSS.dmgGrow * (n - 1)); }
-function sovHpBase(k) { const w = k * 20; if (w < 35) return SOV.mult * BOSS.hp * (1 + BOSS.hpGrow * 3) * 0.85;   // v163 (Chase): wave 20 Sovereign health -15%
-  // v160 (Chase): from wave 40 onward, Sovereigns follow the same +28%/10-wave boss ramp at 3x nearby boss HP
-  return Math.round(3 * 1044 * Math.pow(1.28, (w - 35) / 10)); }
+function sovHpBase(k) { const w = k * 20; if (w < 35) return SOV.mult * BOSS.hp * (1 + BOSS.hpGrow * 3) * 0.85 * 0.9;   // v163 (-15%) + Chase 2026-12-18 (-10% on first 2 Sovereigns)
+  // v160 (Chase): from wave 40 onward, Sovereigns follow the same +28%/10-wave boss ramp at 3x nearby boss HP; Chase 2026-12-18: 2nd Sovereign (wave 40) -10% HP
+  return Math.round(3 * 1044 * Math.pow(1.28, (w - 35) / 10) * (k <= 2 ? 0.9 : 1)); }
 function sovHp(k) { return sovHpBase(k); }
 function sovDmg(k) { return sovDmgBase(k) * (k >= 9 ? 1 + 0.1 * (k - 8) : 1); }
 function sovDmgBase(k) { return BOSS.dmg * (1 + BOSS.dmgGrow * 3) * 1.5 * (1 + SOV.dmgGrow * (k - 1)); }
@@ -4879,7 +4887,7 @@ function updateEnemies(dt) {
       else if (e.st === 'wind') { spd = 0; e.ang = Math.atan2(e.lockY, e.lockX); if (e.stT <= 0) { e.st = 'dash'; e.stT = e.mini ? 0.55 : 0.45; } }
       else if (e.st === 'dash') { mx = e.lockX; my = e.lockY; spd = (e.mini ? 680 : 540) * sm; if (e.stT <= 0) { if (e.mini && e.chainN > 0 && !hidden && !onDeck) { e.chainN--; e.st = 'wind'; e.stT = 0.25; e.lockX = dx / dist; e.lockY = dy / dist; FX.push({ en: 1, type: 'ring', x: e.x, y: e.y, r: e.r * 1.6, col: ETYPES.charger.col, t: 0, life: 0.22 }); } else { e.st = 'walk'; e.cd = e.mini ? 1.8 : 2.2; } } }
     } else if (e.kind === 'spitter') {
-      e.cd -= dt * fireMul(e); if (dist < (e.mini ? 310 : 230) && !hidden) { spd = 0; e.ang = Math.atan2(dy, dx); if (e.cd <= 0 && !onDeck) { const a0 = Math.atan2(dy, dx); if (e.mini) { e.cd = 1.45; e._st = (e._st || 0) + 1; const off = (e._st % 2) * 0.12; for (let k = -2; k <= 2; k++) enemyShot(e.x, e.y, a0 + k * 0.22 + off, 210, e.dmg * 0.7, 7, '#cfd8f0', 'spit', e); } else { e.cd = 2.2; enemyShot(e.x, e.y, a0, 165, e.dmg, 7, '#cfd8f0', 'spit', e); } } }
+      e.cd -= dt * fireMul(e); if (dist < (e.mini ? 310 : 230) && !hidden) { spd = 0; e.ang = Math.atan2(dy, dx); if (e.cd <= 0 && !onDeck) { const a0 = Math.atan2(dy, dx); if (e.mini) { e.cd = 1.45; e._st = (e._st || 0) + 1; const off = (e._st % 2) * 0.12; for (let k = -2; k <= 2; k++) enemyShot(e.x, e.y, a0 + k * 0.22 + off, 210, e.dmg * 0.7, 7, ETYPES.spitter.col, 'spit', e); } else { e.cd = 2.2; enemyShot(e.x, e.y, a0, 165, e.dmg, 7, ETYPES.spitter.col, 'spit', e); } } }
     } else if (e.kind === 'mender') {
       e.healT -= dt; if (e.healT <= 0) { e.healT = e.mini ? 0.4 : 0.5; const hr = e.mini ? 160 : 95, hk = e.mini ? 0.045 : 0.02; SH.query(e.x, e.y, hr, (o) => { if (o !== e && !o.boss && !o.dead && o.hp < o.baseHp) o.hp = Math.min(o.baseHp, o.hp + o.baseHp * hk); }); if (e.mini) { e._hp = (e._hp || 0) + 1; if (e._hp % 3 === 0) FX.push({ en: 1, type: 'ring', x: e.x, y: e.y, r: hr, col: ETYPES.mender.col, t: 0, life: 0.35 }); } }
       if (e.mini) { e.cd -= dt * fireMul(e); if (e.cd <= 0 && dist < 320 && !hidden && !onDeck) { e.cd = 3.0; const a0 = Math.atan2(dy, dx); for (let k = -1; k <= 1; k++) enemyShot(e.x, e.y, a0 + k * 0.24, 185, e.dmg * 0.75, 6, ETYPES.mender.col, 'spit', e); } }
@@ -7764,7 +7772,7 @@ const EB_GLOW_PEAK = 0.5; // v8: 0.75
 function enemyGlowDot(col, r) {
   const k = 'eb|' + col + '|' + r; let c = dotCache.get(k); if (c) return c;
   c = document.createElement('canvas'); const s = Math.ceil(r * 2); c.width = c.height = s; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, s, s);
-  const g = x.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); const rgb = hex2rgb(col.startsWith('#') ? col : '#ffffff');
+  const g = x.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); const m = !col.startsWith('#') && col.match(/\d+/g); const rgb = col.startsWith('#') ? hex2rgb(col) : m && m.length >= 3 ? [+m[0], +m[1], +m[2]] : [255, 255, 255];
   const N = 24; // many stops so the linear segments between them follow the curve with no visible banding
   for (let i = 0; i <= N; i++) { const t = i / N, sm = t * t * (3 - 2 * t), a = EB_GLOW_PEAK * (1 - sm); g.addColorStop(t, i === N ? 'rgba(0,0,0,0)' : rgbs(rgb, a)); }
   x.fillStyle = g; x.fillRect(0, 0, s, s);
@@ -7804,7 +7812,7 @@ function renderGame(t) {
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
   for (const b of BUL) { if (b.crescent || !onScreen(b.x, b.y, 40)) continue; const r = (b.wave ? 10 * (1 + (b.gl || 0) * 0.6) : b.r * 3.2 + 3) * V.s / 2, d = glowDot(b.col, Math.max(4, r * 2)); g.drawImage(d, sx(b.x) / 2 - d.width / 2, sy(b.y) / 2 - d.height / 2); }
-  for (const b of EBUL) { if (!onScreen(b.x, b.y, 40) || (cullR && Math.hypot(b.x - P.x, b.y - P.y) > cullR)) continue; const d = enemyGlowDot(EB_RED, Math.max(4, b.r * 3 * V.s * EB_GLOW_K)), fa = masked ? evFade(b.x, b.y) : 1; if (fa < 1) g.globalAlpha = fa; g.drawImage(d, sx(b.x) / 2 - d.width / 2, sy(b.y) / 2 - d.height / 2); if (fa < 1) g.globalAlpha = 1; }
+  for (const b of EBUL) { if (!onScreen(b.x, b.y, 40) || (cullR && Math.hypot(b.x - P.x, b.y - P.y) > cullR)) continue; const d = enemyGlowDot(b.col || EB_RED, Math.max(4, b.r * 3 * V.s * EB_GLOW_K)), fa = masked ? evFade(b.x, b.y) : 1; if (fa < 1) g.globalAlpha = fa; g.drawImage(d, sx(b.x) / 2 - d.width / 2, sy(b.y) / 2 - d.height / 2); if (fa < 1) g.globalAlpha = 1; }
   ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; ctx.drawImage(glowCv, 0, 0, gw, gh, 0, 0, gw * 2, gh * 2); ctx.globalCompositeOperation = 'source-over';
   // ----- trail, enemy bodies (bosses and mini bosses on top), shards -----
   drawTrail(ctx);
@@ -7929,11 +7937,11 @@ function drawShots(ctx, part) {   // part: undefined = all, 'pl' = player shots 
   }
   if (part !== 'pl') { drawBossFx(ctx); drawLate(ctx); }
   if (part !== 'en') drawExt(ctx);
-  if (part !== 'pl') for (const b of EBUL) {   // every enemy shot is the same danger red (Chase 2026-12-12) so they read instantly in crowds
-    if (!onScreen(b.x, b.y, 40)) continue; const X = sx(b.x), Y = sy(b.y), r = b.r * V.s;
-    if (b.kind === 'spit') { ctx.save(); ctx.translate(X, Y); ctx.rotate(b.t * 4); ctx.strokeStyle = EB_RED; ctx.lineWidth = 2 * V.dpr; ctx.fillStyle = 'rgba(255,220,226,0.55)'; ctx.fillRect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6); ctx.strokeRect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6); ctx.restore(); }
-    else if (b.kind === 'dart') { const s = Math.hypot(b.vx, b.vy) || 1, fx = b.vx / s, fy = b.vy / s, L = 11 * V.s; ctx.lineCap = 'round'; ctx.strokeStyle = EB_RED; ctx.lineWidth = r * 1.7; ctx.beginPath(); ctx.moveTo(X - fx * L, Y - fy * L); ctx.lineTo(X + fx * L * 0.35, Y + fy * L * 0.35); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = r * 0.7; ctx.stroke(); }
-    else { ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.arc(X, Y, r * 0.55, 0, TAU); ctx.fill(); ctx.strokeStyle = EB_RED; ctx.lineWidth = 2.2 * V.dpr; ctx.beginPath(); ctx.arc(X, Y, r, 0, TAU); ctx.stroke(); }
+  if (part !== 'pl') for (const b of EBUL) {   // Chase 2026-12-18: enemy projectiles match the colour of the enemy that fired them
+    if (!onScreen(b.x, b.y, 40)) continue; const X = sx(b.x), Y = sy(b.y), r = b.r * V.s, bc = b.col || EB_RED;
+    if (b.kind === 'spit') { ctx.save(); ctx.translate(X, Y); ctx.rotate(b.t * 4); ctx.strokeStyle = bc; ctx.lineWidth = 2 * V.dpr; ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6); ctx.strokeRect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6); ctx.restore(); }
+    else if (b.kind === 'dart') { const s = Math.hypot(b.vx, b.vy) || 1, fx = b.vx / s, fy = b.vy / s, L = 11 * V.s; ctx.lineCap = 'round'; ctx.strokeStyle = bc; ctx.lineWidth = r * 1.7; ctx.beginPath(); ctx.moveTo(X - fx * L, Y - fy * L); ctx.lineTo(X + fx * L * 0.35, Y + fy * L * 0.35); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = r * 0.7; ctx.stroke(); }
+    else { ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.arc(X, Y, r * 0.55, 0, TAU); ctx.fill(); ctx.strokeStyle = bc; ctx.lineWidth = 2.2 * V.dpr; ctx.beginPath(); ctx.arc(X, Y, r, 0, TAU); ctx.stroke(); }
   }
   ctx.lineCap = 'round';
   if (part !== 'en') for (const m of BEAMS) {
