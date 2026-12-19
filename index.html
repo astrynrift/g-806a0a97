@@ -4767,7 +4767,7 @@ function startWave(w) {
   if (GS.chestWaveGot > 0) { if (!chestReady()) GS.chestProg = Math.max(0, chestProg() - GS.chestWaveGot); GS.chestWaveGot = 0; }
   resWaveStart(w);
   evOnWaveStart(w); chestWaveStart();
-  GS.wave = w; GS.phase = 'wave'; WV.t0 = GS.t; if (w > 1) hideHint(); if (w === 1 && IGN.w1) { IGN.w1 = false; IGN.w1on = true; IGN.w1t = 0; } WV.queue = [];   /* v151: 'WAVE 1' shows when the countdown hits 0 */ WV.killed = 0; WV.boss = null;
+  GS.wave = w; GS.phase = 'wave'; WV.t0 = GS.t; if (w > 1) hideHint(); if (w === 1 && IGN.w1) { IGN.w1 = false; }   /* v178 (Chase): the 'WAVE 1' text header at Wave 1 start is removed */ WV.queue = [];   /* v151: 'WAVE 1' shows when the countdown hits 0 */ WV.killed = 0; WV.boss = null;
   const n = waveCount(w), ws = typeWeights(w);
   let slots = 0; const list = [];
   while (slots < n) { const k = pickType(ws); list.push(k === 'small' ? { kind: 'chaser', small: true } : { kind: k }); slots += k === 'swarm' ? 5 : (ETYPES[k] && ETYPES[k].slot) || 1; }
