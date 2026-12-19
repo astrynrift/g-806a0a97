@@ -10020,7 +10020,7 @@ function hudUpdate() {
   const B = WV.boss && !WV.boss.dead ? WV.boss : null;
   H.bossbar.classList.toggle('on', !!B);
   if (B) {
-    const bn = '<b>' + (B.kind === 'sov' ? 'Sovereign ' + ROMAN(B.sov) : 'Boss · appearance ' + (Math.round((GS.wave - 5) / 10) + 1)) + '</b>  ·  ' + bossRampHtml(B);   // v179 (Chase): name + Ramp x multiplier only; Tough stays in its own top HUD box
+    const bn = '<b>' + (B.kind === 'sov' ? 'Sovereign ' + ROMAN(B.sov) : 'Boss ' + ROMAN(Math.max(1, Math.round((GS.wave - 5) / 10) + 1))) + '</b>  ·  ' + bossRampHtml(B);   // v179 (Chase): name + Ramp x multiplier only; Tough stays in its own top HUD box
     if (_t.bn !== bn) { _t.bn = bn; H.bossName.innerHTML = bn; }
     setW(H.bossFill, 'bf', clamp(B.hp / B.baseHp, 0, 1)); H.bossbar.style.setProperty('--c', B.kind === 'sov' ? rgbs(colOf('sov', B.sov)) : BOSS.col);
   }
@@ -10031,7 +10031,7 @@ function hudUpdate() {
   // menu: live affordability and occasional re-render
   if (UI.st) { liveAfford(); if (performance.now() - UI.lastDown > 350) { const s = sigOf(UI.st); if (s !== UI.sig) renderPop(); } }
 }
-const ROMAN = (n) => { const r = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]; let s = ''; for (const [v, c] of r) while (n >= v) { s += c; n -= v; } return s; };
+const ROMAN = (n) => { const r = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]; let s = ''; for (const [v, c] of r) while (n >= v) { s += c; n -= v; } return s; };
 
 /* ----- settings ----- */
 const setEl = $('#settings');
