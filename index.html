@@ -135,9 +135,9 @@ svg.co{width:.95em;height:.95em;flex:none;color:#c9a6ff;filter:drop-shadow(0 0 5
 .wvchip{border:1.5px solid rgba(150,168,210,.42);background:rgba(14,18,30,.72);border-radius:14px;padding:3px 12px;white-space:nowrap}
 .wbar{width:100%;height:4px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden}
 .wbar i{display:block;height:100%;background:linear-gradient(90deg,#9fd0ff,#e8f2ff);box-shadow:0 0 8px rgba(160,200,255,.8);border-radius:2px}
-#bossbar{--c:#ff4fa3;width:max-content;min-width:min(220px,26vw);max-width:92vw;display:none;flex-direction:column;align-items:stretch;gap:5px;margin-top:0;border:1.5px solid rgba(150,168,210,.42);background:rgba(14,18,30,.72);border-radius:14px;padding:3px 12px 6px}   /* v179 (Chase): boxed like the normal top HUD chips */
+#bossbar{--c:#ff4fa3;width:max-content;min-width:min(220px,26vw);max-width:92vw;display:none;flex-direction:column;align-items:center;gap:4px;margin-top:0}   /* v182 (Chase): wrapper only; the box now sits around the name + multi pill, not the bar area */
 #bossbar.on{display:flex}
-#bossName{white-space:nowrap;text-align:center;font-size:calc(var(--fs)*.88);font-weight:700;letter-spacing:.02em;color:#dfe6ff;text-shadow:0 1px 10px #000;font-variant-numeric:tabular-nums}   /* v179: same text style as the normal HUD chips */
+#bossName{border:1.5px solid rgba(150,168,210,.42);background:rgba(14,18,30,.72);border-radius:14px;padding:3px 12px;white-space:nowrap;text-align:center;font-size:calc(var(--fs)*.88);font-weight:700;letter-spacing:.02em;color:#dfe6ff;text-shadow:0 1px 10px #000;font-variant-numeric:tabular-nums}   /* v179: same text style as the normal HUD chips */
 #bossName b{font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--c);text-shadow:0 0 12px color-mix(in srgb,var(--c) 70%,transparent)}
 .bb{width:100%;display:flex;flex-direction:column;gap:3px}
 #bossPl{display:flex;gap:3px}
@@ -145,7 +145,7 @@ svg.co{width:.95em;height:.95em;flex:none;color:#c9a6ff;filter:drop-shadow(0 0 5
 #bossPl i::after{content:'';position:absolute;left:0;top:0;bottom:0;width:calc(var(--f)*100%);border-radius:2px}
 #bossPl i.t1::after{background:linear-gradient(90deg,#8a9cc4,#e4ecfa)}#bossPl i.t2::after{background:linear-gradient(90deg,#f0a010,#ffeea0)}
 #bossPl i.t3::after{background:linear-gradient(90deg,#15171f,#5d6380)}#bossPl i.t4::after{background:linear-gradient(90deg,#78d2ff,#c08cff,#ff82dc,#ffd28c)}
-.bh{height:8px;border-radius:4px;background:rgba(10,12,22,.8);border:1px solid rgba(255,255,255,.12);overflow:hidden}
+.bh{height:8px;box-sizing:content-box;border-radius:5px;background:rgba(5,7,14,.94);border:2px solid #04060b;box-shadow:0 0 0 1px rgba(96,116,160,.38);overflow:hidden}   /* v182 (Chase): crisp clean dark outline + dark track so the bar reads clearly over bright walls/shots; no blur */
 .bh i{display:block;height:100%;background:var(--c);box-shadow:0 0 12px var(--c);transition:width .15s}
 #ammo{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:6px;pointer-events:none}
 .am{display:flex;align-items:center;gap:6px;height:calc(var(--fs)*1.9);padding:0 9px;border-radius:12px;background:rgba(14,18,30,.72);border:1px solid var(--line);color:#cfe0ff}
