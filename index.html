@@ -135,9 +135,10 @@ svg.co{width:.95em;height:.95em;flex:none;color:#c9a6ff;filter:drop-shadow(0 0 5
 .wvchip{border:1.5px solid rgba(150,168,210,.42);background:rgba(14,18,30,.72);border-radius:14px;padding:3px 12px;white-space:nowrap}
 .wbar{width:100%;height:4px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden}
 .wbar i{display:block;height:100%;background:linear-gradient(90deg,#9fd0ff,#e8f2ff);box-shadow:0 0 8px rgba(160,200,255,.8);border-radius:2px}
-#bossbar{--c:#ff4fa3;width:min(168px,18.4vw);display:none;flex-direction:column;align-items:center;gap:4px;margin-top:2px}
+#bossbar{--c:#ff4fa3;width:max-content;min-width:min(220px,26vw);max-width:92vw;display:none;flex-direction:column;align-items:stretch;gap:5px;margin-top:0;border:1.5px solid rgba(150,168,210,.42);background:rgba(14,18,30,.72);border-radius:14px;padding:3px 12px 6px}   /* v179 (Chase): boxed like the normal top HUD chips */
 #bossbar.on{display:flex}
-#bossName{white-space:nowrap;font-size:calc(var(--fs)*.78);font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--c);text-shadow:0 0 12px color-mix(in srgb,var(--c) 70%,transparent)}
+#bossName{white-space:nowrap;text-align:center;font-size:calc(var(--fs)*.88);font-weight:700;letter-spacing:.02em;color:#dfe6ff;text-shadow:0 1px 10px #000;font-variant-numeric:tabular-nums}   /* v179: same text style as the normal HUD chips */
+#bossName b{font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--c);text-shadow:0 0 12px color-mix(in srgb,var(--c) 70%,transparent)}
 .bb{width:100%;display:flex;flex-direction:column;gap:3px}
 #bossPl{display:flex;gap:3px}
 #bossPl i{flex:1;height:5px;border-radius:2px;background:rgba(255,255,255,.08);position:relative;overflow:hidden}
@@ -4798,8 +4799,8 @@ function startWave(w) {
   // v160 (Chase): late-game spawn window ~30% faster (eases smoothly from 100% at w=100 to 70% = 31.5 s at w=130+)
   const baseDur = Math.min(45, 14 + 0.3 * w), lateT = w <= 100 ? 0 : Math.min(1, (w - 100) / 30), dur = baseDur * (1 - 0.3 * lateT * lateT * (3 - 2 * lateT));
   WV.gap = dur / list.length; WV.spawnT = (isSovWave(w) || isBossWave(w)) ? 0 : 0.4; WV.groupLeft = 0;   // v58: boss / Sovereign spawns on the first frame of the wave
-  if (isSovWave(w)) { toastBig('Sovereign approaching', SOV.cols[(w / 20 - 1) % SOV.cols.length]); sfx('boss'); }
-  else if (isBossWave(w)) { toastBig('Boss wave', BOSS.col); sfx('boss'); }
+  if (isSovWave(w)) { sfx('boss'); }   // v179 (Chase): no separate 'Sovereign approaching' text; the boxed Sovereign bar shows the name
+  else if (isBossWave(w)) { sfx('boss'); }   // v179 (Chase): no separate 'Boss wave' text
   rsCapture();   // Save & Quit snapshot: the run as this wave begins
   if (w >= 20 && (w - 20) % 10 === 0) toast('Enemy toughness +' + Math.round(waveArmour(w) * 100) + '%');
 }
@@ -4893,6 +4894,12 @@ function rampBoxText(spdRamp, dmgRamp, climb, climbDmg) {
   if (startDmg !== startSpd) txt += '  ·  Dmg +' + startDmg + '%';
   txt += '  ·  ' + (split ? 'Dmg ' : '') + 'x' + shown.toFixed(2);
   return txt;
+}
+function bossRampHtml(B) {   // v179: 'Ramp xM.MM' with the same multiplier colour steps (and Rage pulse) as the normal Ramp box
+  const split = Math.round(rampOf(B) * 100) !== Math.round(dmgRampOf(B) * 100);
+  const shown = 1 + rageClimb(Math.max(0, split ? climbRampDamageOf(B) : climbRampOf(B)));
+  const rp = ragePulseAttr();
+  return 'Ramp <span' + (rp ? rp[0] : '') + ' style="color:' + rampMultColor(shown) + (rp ? rp[1] : '') + '">' + (split ? 'Dmg ' : '') + 'x' + shown.toFixed(2) + '</span>';
 }
 /* move-speed share of the within-wave ramp: 5% gentler than the fire-rate / shot-speed ramp above (190% safety cap) */
 const WAVE_SPD_RAMP = { per10: 0.026676, max: 1.9 }; // v160: +30% faster (0.02052 x 1.3), 190% safety cap
@@ -8995,6 +9002,8 @@ function drawCutscene(c) {
   if (barH > 0) { c.fillStyle = '#030409'; c.fillRect(0, 0, W, barH); c.fillRect(0, H - barH, W, barH);
     c.fillStyle = 'rgba(' + rgb + ',' + 0.5 * env + ')'; c.fillRect(0, barH, W, Math.max(1, Math.round(d))); c.fillRect(0, H - barH - Math.max(1, Math.round(d)), W, Math.max(1, Math.round(d))); }
   // title card (lower third, never over the silhouette)
+  // v179 (Chase): the Boss / Sovereign arrival title text is removed; the name shows in the boxed bar above their HP bar
+  if (false) {
   const [ta, tb] = T.title, tk = csSeg(t, ta, ta + 0.38), tout = 1 - csSeg(t, tb - 0.25, tb);
   if (t >= ta && tout > 0) {
     const cssW = W / d, cssH = H / d, port = cssH > cssW;
@@ -9011,6 +9020,7 @@ function drawCutscene(c) {
     csText(c, CS.title, W / 2 - slide, yy, big * d, sov ? 700 : 800, big * d * (sov ? 0.42 : 0.5), al);
     const subS = Math.max(11, big * 0.25) * d;
     csText(c, CS.sub, W / 2 + slide, yy + big * (sov ? 1.0 : 0.98) * d, subS, 600, subS * 0.32, al * csSeg(t, ta + 0.12, ta + 0.5), 'rgba(' + rgb + ',1)');
+  }
   }
   // skip hint in the bottom bar
   if (t > 0.35 && t < T.ret && barH > 14 * d) {
@@ -10010,7 +10020,8 @@ function hudUpdate() {
   const B = WV.boss && !WV.boss.dead ? WV.boss : null;
   H.bossbar.classList.toggle('on', !!B);
   if (B) {
-    setT(H.bossName, 'bn', (B.kind === 'sov' ? 'Sovereign ' + ROMAN(B.sov) : 'Boss · appearance ' + (Math.round((GS.wave - 5) / 10) + 1)) + '  ·  ' + rampBoxText(rampOf(B), dmgRampOf(B), climbRampOf(B), climbRampDamageOf(B)) + armourTxt());
+    const bn = '<b>' + (B.kind === 'sov' ? 'Sovereign ' + ROMAN(B.sov) : 'Boss · appearance ' + (Math.round((GS.wave - 5) / 10) + 1)) + '</b>  ·  ' + bossRampHtml(B);   // v179 (Chase): name + Ramp x multiplier only; Tough stays in its own top HUD box
+    if (_t.bn !== bn) { _t.bn = bn; H.bossName.innerHTML = bn; }
     setW(H.bossFill, 'bf', clamp(B.hp / B.baseHp, 0, 1)); H.bossbar.style.setProperty('--c', B.kind === 'sov' ? rgbs(colOf('sov', B.sov)) : BOSS.col);
   }
   // ammo chips
