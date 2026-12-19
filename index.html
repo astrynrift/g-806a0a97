@@ -319,6 +319,8 @@ body:has(#menu.on) #settings:not(.on){transform:translate(-50%,-48%)}
 .tt-respec{height:44px;padding:0 16px;border-radius:22px;background:rgba(255,77,109,.12);border:1px solid rgba(255,120,140,.45);font-weight:800;color:#ffd0d8}
 .tt-respec.off{opacity:.38;pointer-events:none}
 .tt-respec.arm{background:rgba(255,77,109,.38);border-color:#ff8da0;color:#fff}
+#tt .tt-respec{font-weight:800;color:#ffd0d8;letter-spacing:.02em}   /* v186 (Chase): #tt button{font:inherit;color:inherit} outranked .tt-respec, so the label rendered at regular 400 in the plain text colour; restore the bold weight and warm pink */
+#tt .tt-respec.arm{color:#fff}
 .tt-bld{display:flex;align-items:center;gap:7px;height:44px;max-width:200px;min-width:0;flex:none;padding:0 13px;border-radius:22px;background:rgba(142,166,232,.12);border:1px solid rgba(160,190,255,.34);font-weight:800}
 .tt-bld b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .tt-bld i{font-style:normal;font-size:12px;font-weight:700;color:#9aa6c8;white-space:nowrap}
@@ -2882,7 +2884,7 @@ function ttEnsure() {
   el.innerHTML = '<div class="tt-top"><button class="tt-back" data-tt="back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 L8 12 L15 19"/></svg><span>Back</span></button>' +
     '<div class="tt-title"><b>TALENT TREE</b><span id="ttProg"></span></div>' +
     '<button class="tt-bld" data-tt="bld" aria-label="Builds" aria-haspopup="true"></button>' +
-    '<div class="tt-cores" id="ttCores"></div><button class="tt-respec" data-tt="respec">Respec</button></div>' +
+    '<div class="tt-cores" id="ttCores"></div><button class="tt-respec" data-tt="respec">Reset</button></div>' +
     '<div class="tt-stage"><canvas id="ttCv"></canvas>' +
     '<div class="tt-sheet" id="ttSheet"></div><div class="tt-modal" id="ttModal"></div></div><div class="tt-pop" id="ttPop"></div>';
   document.getElementById('app').appendChild(el);
@@ -2941,7 +2943,7 @@ function ttHud() {
   TT.el.querySelector('#ttProg').textContent = free > 0 ? tp + '/' + TP_MAX + ' \u00b7 ' + free + ' free' : tp >= TP_MAX ? TP_MAX + '/' + TP_MAX + ' max' : tp + '/' + TP_MAX;
   TT.el.querySelector('#ttCores').innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 2 L20 12 L12 22 L4 12 Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/></svg><b>' + fmtN(rp) + '</b><span>Cores</span>';
   const rs = TT.el.querySelector('[data-tt="respec"]'); if (used <= 0) TT.rsArm = 0;
-  rs.classList.toggle('off', used <= 0); rs.classList.toggle('arm', !!TT.rsArm); rs.textContent = TT.rsArm ? 'Confirm Respec?' : 'Respec';
+  rs.classList.toggle('off', used <= 0); rs.classList.toggle('arm', !!TT.rsArm); rs.textContent = TT.rsArm ? 'Confirm Reset?' : 'Reset';
   const bb = TT.el.querySelector('[data-tt="bld"]');
   bb.innerHTML = '<b>' + esc(b.name) + '</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9 L12 15 L18 9"/></svg>';
   bb.classList.toggle('open', !!TT.popOn);
@@ -3011,7 +3013,7 @@ function ttModal(on) {
   if (!TT.el) return;
   const m = TT.el.querySelector('#ttModal'); if (!on) { m.classList.remove('on'); return; }
   const sp = ttUsed();
-  m.innerHTML = '<div class="tt-mcard"><h3>Respec this build?</h3><p>Every talent goes back to 0 and all <b>' + sp + ' Talent Points</b> return to your pool, free.</p><div class="tt-mbtns"><button class="tt-btn" data-tt="respecyes">Respec</button><button class="tt-btn alt" data-tt="respecno">Cancel</button></div></div>';
+  m.innerHTML = '<div class="tt-mcard"><h3>Reset this build?</h3><p>Every talent goes back to 0 and all <b>' + sp + ' Talent Points</b> return to your pool, free.</p><div class="tt-mbtns"><button class="tt-btn" data-tt="respecyes">Reset</button><button class="tt-btn alt" data-tt="respecno">Cancel</button></div></div>';
   m.classList.add('on');
 }
 function ttRespec() {
@@ -3136,7 +3138,7 @@ function ttSheet() {
     else if (max) main = '<div class="tt-st max">OWNED</div>';
     else if (!open) { main = '<button class="tt-buy poor" data-tt="buy" disabled>LOCKED</button>'; }
     else if (q.over) { main = '<button class="tt-buy poor capx" data-tt="buy" disabled>Need ' + pt + (pt === 1 ? ' pt (' : ' pts (') + q.left + ' left)</button>';
-      hint = 'Need ' + pt + (pt === 1 ? ' pt (' : ' pts (') + q.left + ' left in ' + TP_MAX + '-pt cap). Refund a rank (\u22121 Rank) or Respec to free some.'; }
+      hint = 'Need ' + pt + (pt === 1 ? ' pt (' : ' pts (') + q.left + ' left in ' + TP_MAX + '-pt cap). Refund a rank (\u22121 Rank) or Reset to free some.'; }
     else if (q.need === 0) main = '<button class="tt-buy" data-tt="buy">' + lab + '<span class="fr">Free</span></button>';
     else { const ok = q.canPay, have = SAVE.rp || 0;   /* v147/v148: 1 tap unlocks the missing Talent Points with Cores and adds the rank */
       main = '<button class="tt-buy' + (ok ? '' : ' poor') + '" data-tt="buy"' + (ok ? '' : ' disabled') + '>' + lab + '<span>' + TT_GEM + fmtN(q.cores) + '</span></button>';
