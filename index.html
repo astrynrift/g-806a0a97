@@ -123,6 +123,9 @@ svg.co{width:.95em;height:.95em;flex:none;color:#c9a6ff;filter:drop-shadow(0 0 5
 #wavebox{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;padding:4px 10px}
 #waveTxt{font-size:calc(var(--fs)*.88);font-weight:700;letter-spacing:.02em;color:#dfe6ff;text-shadow:0 1px 10px #000;white-space:nowrap;font-variant-numeric:tabular-nums}
 #waveTxt.boxes{display:flex;align-items:center;gap:8px}
+@keyframes rgMultPulse{0%{transform:scale(1);filter:brightness(1);text-shadow:none}38%{transform:scale(1.32);filter:brightness(1.45);text-shadow:0 0 10px rgba(255,120,110,.85)}100%{transform:scale(1);filter:brightness(1);text-shadow:none}}
+.rgMultPulse{display:inline-block;transform-origin:50% 60%;animation:rgMultPulse .42s cubic-bezier(.2,.8,.25,1) both;will-change:transform}
+@media (prefers-reduced-motion:reduce){.rgMultPulse{animation:none}}
 .wvchip{border:1.5px solid rgba(150,168,210,.42);background:rgba(14,18,30,.72);border-radius:14px;padding:3px 12px;white-space:nowrap}
 .wbar{width:100%;height:4px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden}
 .wbar i{display:block;height:100%;background:linear-gradient(90deg,#9fd0ff,#e8f2ff);box-shadow:0 0 8px rgba(160,200,255,.8);border-radius:2px}
@@ -4835,50 +4838,49 @@ const TANK_SPD_KINDS = { bruiser: 1, warden: 1, sower: 1, titan: 1, jugg: 1, col
 const BRUISER_SPD = 1.15;  // extra +15% for the Bruiser kind only (regular and mini boss Bruiser)
 const ALL_ENEMY_SPD = 1.2 * 0.95 * 1.05 * 0.92 * 0.9 * 1.03; // flat +20%, -5%, +5%, -8%, then -10% (2026-12-12), then +3% (Chase 2026-12-15) base move speed for every enemy; fixed charge/lunge/dash speeds are not touched
 /* ramps: late waves keep creeping faster; shooters fire more per wave (+50% by wave 30, towards +100%); and inside each wave everyone speeds up and shoots more the longer it runs (reset every wave) */
-const WAVE_RAMP = { per10: 0.04212, max: 18.151471 }; // Chase 2026-12-18: in-wave ramp 50% faster; cap lifted from +200% to the shared starting Ramp at wave 500
+const WAVE_RAMP = { per10: 0.044226, max: 18.151471 }; // Chase 2026-12-18: in-wave ramp 50% faster; cap lifted from +200% to the shared starting Ramp at wave 500
 const BOSS_RAMP = { per10: 0.06804, max: 18.151471 }; // boss/Sovereign climb stays faster; same wave-500 cap
 const CLIMB_CAP = 2; // fire rate and shot speed still follow only the climb inside the wave, capped at the old +200%
 function waveClimb() { return GS.phase === 'wave' ? WAVE_RAMP.per10 * Math.max(0, GS.t - (WV.t0 || 0)) / 10 : 0; }
 function climbRampOf(e) {
-  if (e && e.boss) return Math.min(CLIMB_CAP, (e.bornRamp || 0) + BOSS_RAMP.per10 * Math.max(0, GS.t - (e.born === undefined ? GS.t : e.born)) / 10);
-  return Math.min(CLIMB_CAP, waveClimb());
+  if (e && e.boss) return rageClimb(Math.min(CLIMB_CAP, (e.bornRamp || 0) + BOSS_RAMP.per10 * Math.max(0, GS.t - (e.born === undefined ? GS.t : e.born)) / 10));
+  return rageClimb(Math.min(CLIMB_CAP, waveClimb()));
 }
 function climbRampDamageOf(e) {   // damage climb is not held at the old +200% climb cap
-  if (e && e.boss) return (e.bornRampDmg || 0) + BOSS_RAMP.per10 * Math.max(0, GS.t - (e.born === undefined ? GS.t : e.born)) / 10;
-  return waveClimb();
+  if (e && e.boss) return rageClimb((e.bornRampDmg || 0) + BOSS_RAMP.per10 * Math.max(0, GS.t - (e.born === undefined ? GS.t : e.born)) / 10);
+  return rageClimb(waveClimb());
 }
 function rampOf(e) { return GS.phase === 'wave' ? rampCombine(climbRampOf(e)) : 0; }
 function dmgRampOf(e) { return GS.phase === 'wave' ? rampCombineDamage(climbRampDamageOf(e)) : 0; }
-function waveRamp() { return GS.phase === 'wave' ? rampCombine(Math.min(CLIMB_CAP, waveClimb())) : 0; }
-function waveDmgRamp() { return GS.phase === 'wave' ? rampCombineDamage(waveClimb()) : 0; }
+function waveRamp() { return GS.phase === 'wave' ? rampCombine(rageClimb(Math.min(CLIMB_CAP, waveClimb()))) : 0; }
+function waveDmgRamp() { return GS.phase === 'wave' ? rampCombineDamage(rageClimb(waveClimb())) : 0; }
 function rampHudTxt(spdRamp, dmgRamp) {
   const spd = Math.round(spdRamp * 100), dmg = Math.round(dmgRamp * 100);
   return dmg !== spd ? 'Ramp +' + spd + '%  ·  Dmg +' + dmg + '%' : 'Ramp +' + spd + '%';
 }
-function rampMultColor(mult) {   // Chase 2026-12-18: in-wave multiplier changes color at x1.25, x1.50, x1.75, and red at x2.00
-  if (mult >= 2) return '#ff4040';
-  if (mult >= 1.75) return '#ff7a3a';
-  if (mult >= 1.5) return '#ffba48';
-  if (mult >= 1.25) return '#ffe28c';
-  return '#dfe6ff';
+const MULT_COLORS = ['#dfe6ff', '#fff6cf', '#ffe9a3', '#ffd978', '#ffc552', '#ffae3b', '#ff9532', '#ff7a30', '#ff5f33', '#ff4b38', '#ff4040'];
+function rampMultColor(mult) {   // Chase 2026-12-19: in-wave multiplier changes color every 0.10 from x1.10 up to red at x2.00+ (was x1.25 / x1.50 / x1.75 / x2.00)
+  const m = Math.round(mult * 100) / 100;   // match the xM.MM readout, so the color steps exactly when the shown value reaches x1.10, x1.20, ...
+  return MULT_COLORS[Math.max(0, Math.min(10, Math.floor((m - 1) * 10 + 1e-6)))];
 }
 function rampBoxParts(spdRamp, dmgRamp, climb, climbDmg) {
   const startSpd = Math.round(rampStart() * 100);
   const startDmg = Math.round(rampStartUncapped() * 100);
-  const spdMult = 1 + Math.max(0, climb);
-  const dmgMult = 1 + Math.max(0, climbDmg);
+  const spdMult = 1 + rageClimb(Math.max(0, climb));
+  const dmgMult = 1 + rageClimb(Math.max(0, climbDmg));
   const split = Math.round(spdRamp * 100) !== Math.round(dmgRamp * 100);
   const shown = split ? dmgMult : spdMult;
+  const rp = ragePulseAttr();
   let html = 'Ramp +' + startSpd + '%';
   if (startDmg !== startSpd) html += '  ·  Dmg +' + startDmg + '%';
-  html += '  ·  <span style="color:' + rampMultColor(shown) + '">' + (split ? 'Dmg ' : '') + 'x' + shown.toFixed(2) + '</span>';
+  html += '  ·  <span' + (rp ? rp[0] : '') + ' style="color:' + rampMultColor(shown) + (rp ? rp[1] : '') + '">' + (split ? 'Dmg ' : '') + 'x' + shown.toFixed(2) + '</span>';
   return html;
 }
 function rampBoxText(spdRamp, dmgRamp, climb, climbDmg) {
   const startSpd = Math.round(rampStart() * 100);
   const startDmg = Math.round(rampStartUncapped() * 100);
-  const spdMult = 1 + Math.max(0, climb);
-  const dmgMult = 1 + Math.max(0, climbDmg);
+  const spdMult = 1 + rageClimb(Math.max(0, climb));
+  const dmgMult = 1 + rageClimb(Math.max(0, climbDmg));
   const split = Math.round(spdRamp * 100) !== Math.round(dmgRamp * 100);
   const shown = split ? dmgMult : spdMult;
   let txt = 'Ramp +' + startSpd + '%';
@@ -5043,7 +5045,7 @@ function updateEnemies(dt) {
     if (e.brkT > 0) e.brkT -= dt;
     if (e.kind === 'pod') { podUpdate(e, dt, hidden || onDeck); continue; }   // pods ride their Titan's orbit; no walking or contact
     const dx = px - e.x, dy = py - e.y, dist = Math.hypot(dx, dy) || 1;
-    let mx = 0, my = 0, spd = e.spd * sm * enemySpeedMul(e) * (1 + spdRampOf(e)) * evSpdMul();
+    let mx = 0, my = 0, spd = e.spd * sm * enemySpeedMul(e) * (1 + spdRampOf(e));
     if (hidden) { mx = Math.cos(e.ang); my = Math.sin(e.ang); spd *= 0.5; }
     else if (dist < 150 && segWalkable(e.x, e.y, px, py) && !(DECK && segDeckHit(e.x, e.y, px, py, e.r))) { mx = dx / dist; my = dy / dist; } // v166: straight at the player only if that line clears walls, pillars and the Upper Deck; otherwise follow the flow around
     else { flowDir(e.x, e.y, _dir); mx = _dir[0]; my = _dir[1]; if (!mx && !my) { mx = dx / dist; my = dy / dist; }
@@ -6720,7 +6722,7 @@ function updateTrail(dt) {
 /* ---------- you get hit ---------- */
 function playerHit(dmg, src, raw, rmpSrc) {
   if (GS.deck || GS.over || GS.vanishT > 0 || GS.csGrace > 0 || GS._lsT > GS.t) return;
-  if (!raw) dmg *= evDmgMul() * (1 - GS.stats.def);
+  if (!raw) dmg *= 1 - GS.stats.def;
   if (RES_ON) dmg *= resTaken(src, raw, rmpSrc);   // v137 talents
   if (RC.spike && !raw && !src && rmpSrc && rmpSrc.hp !== undefined && !rmpSrc.dead && GS.stats.thorns > 0) hurt(rmpSrc, dmg * GS.stats.thorns * RC.spike, {});   // v137 Spike Back
   if (!raw && GS.stats.thorns > 0 && src && !src.dead) { hurt(src, dmg * GS.stats.thorns, {}); FX.push({ type: 'ring', x: P.x, y: P.y, r: P.r + 6, col: '#ffffff', t: 0, life: 0.18 }); }
@@ -7575,22 +7577,37 @@ const EV_STORM_OUT = 3.2;    // v92: calm exit fade length (s)
 const EV_RAGE_OUT = 1.8;     // v91: Rage outro fade length (s)
 const EV_LIGHT_R = 282;   // v83 (Chase): player light radius +20% (was 235)
 /* ---------- v82 (Chase): wave events. One every 15 waves from wave 8, cycling Rage -> Storm -> Blackout.
-   Rage: 15 s, enemies glow harder, +15% speed and damage. Storm: a Fortnite-style circle closes 15 s then holds 5 s, 10% max HP/s outside.
+   Rage: 15 s, enemies glow harder, the in-wave multiplier is bumped up to x1.25 (Chase 2026-12-19; was +15% speed and damage). Storm: a Fortnite-style circle closes 15 s then holds 5 s, 10% max HP/s outside.
    Blackout: stations off for the whole wave, the map goes dark. Each opens with a short cinematic intro (never blocks play). ---------- */
 const EV_NAMES = ['rage', 'storm', 'dark'], EV_FIRST = 8, EV_EVERY = 15;
 const EV_INFO = {
-  rage: { title: 'Rage', sub: 'Enemies are 15% faster and hit 15% harder', col: '#ff3b4e', delay: 2, lead: 2.45, dur: 17.45, tag: 'RAGE' },   // v89: lead = the cinematic build-up; the 15 s effect starts at the reveal
+  rage: { title: 'Rage', sub: 'The multiplier jumps to x1.25 for 15 seconds', col: '#ff3b4e', delay: 2, lead: 2.45, dur: 17.45, tag: 'RAGE' },   // v89: lead = the cinematic build-up; the 15 s effect starts at the reveal
   storm: { title: 'Storm Incoming', sub: 'Stay inside the circle', col: '#a78bff', delay: 2, lead: 2.4, dur: 27.4, tag: 'STORM' },   // v91: +5 s (20 s closing + 5 s hold after the strike)
   dark: { title: 'Power Outage', sub: 'Every station is offline this wave', col: '#7fd6ff', delay: 0.5, dur: 1e9, tag: 'BLACKOUT' },
 };
 const EVT = { id: null, wave: 0, wt: 0, on: false, t: 0, intro: 99, storm: null, tick: 0, out: 0, sout: 0, soutStorm: null, rout: 0, routGlow: 0, offAt: [] };
 function evFor(w) { return w >= EV_FIRST && (w - EV_FIRST) % EV_EVERY === 0 ? EV_NAMES[((w - EV_FIRST) / EV_EVERY) % 3] : null; }
 const evRage = () => EVT.on && EVT.id === 'rage', evStorm = () => EVT.on && EVT.id === 'storm', evBlackout = () => EVT.on && EVT.id === 'dark';
-const evRageLive = () => evRage() && EVT.t >= EV_INFO.rage.lead;   // v89: Rage's +15% starts at the surge, not during the build-up
-const evSpdMul = () => evRageLive() ? 1.15 : 1, evDmgMul = () => evRageLive() ? 1.15 : 1;
+const evRageLive = () => evRage() && EVT.t >= EV_INFO.rage.lead;   // v89: Rage's effect starts at the surge, not during the build-up
+/* Chase 2026-12-19: Rage no longer adds its own +15% speed/damage. For 15 s it bumps the in-wave multiplier up to x1.25
+   (effective = max(natural, 1.25)); the natural climb keeps running, so when Rage ends the multiplier is back where it would be. */
+const RAGE_MULT = 1.25;
+const rageMultOn = () => evRageLive();
+const rageClimb = (c) => rageMultOn() ? Math.max(c, RAGE_MULT - 1) : c;
+let RAGE_PULSE_AT = -1e9;   // GS.t when the current Rage bump began (drives the quick HUD pulse)
+function ragePulseTick() {   // called every event update: fires the pulse once, right when the multiplier jumps to x1.25
+  const live = rageMultOn();
+  if (live && !EVT.ragePulsed) { EVT.ragePulsed = true; RAGE_PULSE_AT = GS.t; }
+  if (!live) EVT.ragePulsed = false;
+}
+const RAGE_PULSE_MS = 420;
+function ragePulseAttr() {   // returns [class part, style part] so the delay shares the colour's style attribute   // the wave chip is rebuilt whenever its text changes, so the pulse resumes from its real age instead of restarting
+  const age = (GS.t - RAGE_PULSE_AT) * 1000; if (!(age >= 0 && age < RAGE_PULSE_MS)) return '';
+  return [' class="rgMultPulse"', ';animation-delay:-' + Math.round(age) + 'ms'];
+}
 function evTag() { if (!EVT.on) return ''; const I = EV_INFO[EVT.id]; return '  ·  ' + I.tag + (EVT.id === 'dark' ? '' : ' ' + Math.max(0, Math.ceil(I.dur - Math.max(EVT.t, I.lead || 0))) + 's'); }
 function evOnWaveStart(w) {
-  EVT.id = evFor(w); EVT.wave = w; EVT.wt = 0; EVT.on = false; EVT.t = 0; EVT.intro = 99; EVT.storm = null; EVT.tick = 0; EVT.out = 0; EVT.sout = 0; EVT.soutStorm = null; EVT.rout = 0; EVT.done = false;
+  EVT.id = evFor(w); EVT.wave = w; EVT.wt = 0; EVT.on = false; EVT.t = 0; EVT.intro = 99; EVT.storm = null; EVT.tick = 0; EVT.out = 0; EVT.sout = 0; EVT.soutStorm = null; EVT.rout = 0; EVT.done = false; EVT.ragePulsed = false;
 }
 function evOnWaveEnd() {
   if (EVT.on && EVT.id === 'storm') evStormLeave();
@@ -7633,6 +7650,7 @@ function evUpdate(dt) {
     if (EVT.tick <= 0) { EVT.tick += 0.5; if (EVT.t >= EV_INFO.storm.lead && !GS.deck && Math.hypot(P.x - g.cx, P.y - g.cy) > EVT.storm.R) playerHit(GS.stats.maxHp * 0.05, null, true); }
   }
   if (EVT.t >= I.dur) { if (EVT.id === 'storm') evStormLeave(); if (EVT.id === 'rage') evRageLeave(); EVT.on = false; EVT.done = true; EVT.storm = null; }
+  ragePulseTick();   // after EVT.t advanced, so the pulse starts on the same frame the multiplier jumps
 }
 function evBanner(I) {
   const el = document.getElementById('evBan'); if (!el) return; el.style.setProperty('--c', I.col);
