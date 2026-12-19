@@ -10009,7 +10009,7 @@ function hpReloadStep() {
 }
 function hudUpdate() {
   const S = GS.stats;
-  setT(H.bal, 'bal', fmtN(GS.shards)); setT(H.core, 'core', fmtN(rpTotal()));
+  setT(H.bal, 'bal', fmtN(GS.shards)); setT(H.core, 'core', fmtN(GS.coresRun || 0));   /* v183 (Chase): in-game Cores pill shows only the Cores earned this run (saved with the run, so Continue restores it); menus / Talent Tree / run summary keep showing the total SAVE.rp */
   setW(H.hp, 'hp', HPR.on ? hpReloadStep() : clamp(GS.hp / S.maxHp, 0, 1)); setW(H.sh, 'sh', S.shieldMax > 0 ? clamp(GS.shield / S.maxHp, 0, 1) : 0); setT(H.hpT, 'hpT', Math.min(Math.ceil(GS.hp), Math.round(S.maxHp)) + ' / ' + Math.round(S.maxHp));
   let bh = ''; for (const b of GS.buffs) bh += '<div class="chip">' + ico(b.icon) + '<b>' + Math.ceil(b.end - GS.t) + 's</b></div>';
   if (GS.deck) bh += '<div class="chip deck">' + ico('hatch') + '<b>Deck ' + Math.ceil(GS.deck.end - GS.t) + 's</b></div>';
