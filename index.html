@@ -9829,11 +9829,12 @@ function bodyHtml(st) {
     let h = head('Upgrades', 'every bench weapon and craft');
     for (const id of ['dmg', 'rate', 'crit', 'critd', 'pierce', 'range']) h += upRow(id);   // v94: Blast Radius and Chill out, Range in. Burn boost removed from the weapon station
     h += head('Equipped', GS.weapons.length + ' / ' + S.slots + ' slots');
+    const NO_TARGET_TYPES = new Set(['ring', 'pulse', 'static', 'x_orbit', 'x_spike']);   // v177 (Chase): area / self-placed weapons ignore the targeting choice, so their cards show no targeting buttons
     for (const w of GS.weapons) {
       const d = weaponDef(w), tg = w.target;
       const TGT_LABEL = { closest: 'Close', strongest: 'Strong', weakest: 'Weak', last: 'Last' };   // Chase 2026-12-19: short labels; internal keys unchanged so saves stay compatible
       const tgBtns = '<div class="seg">' + ['closest', 'strongest', 'weakest', 'last'].map((m) => '<button class="sg' + (tg === m ? ' on' : '') + '" data-act="tgt" data-arg="' + w.id + ':' + m + '">' + TGT_LABEL[m] + '</button>').join('') + '</div>';
-      h += row({ id: 'w' + w.id, icon: WEAPONS[w.id].icon, name: d.name, tag: w.craft ? 'crafted' : '', desc: esc(d.desc), fx: wStats(d), extra: tgBtns, cls: 'running',
+      h += row({ id: 'w' + w.id, icon: WEAPONS[w.id].icon, name: d.name, tag: w.craft ? 'crafted' : '', desc: esc(d.desc), fx: wStats(d), extra: NO_TARGET_TYPES.has(d.type) || d.aura ? '' : tgBtns, cls: 'running',
         btns: w.inPrism ? btn({ status: 'IN PRISM', dim: true }) : GS.weapons.length > 1 ? btn({ act: 'sellw', arg: w.id, label: 'Sell ' + fmtN((GS.spent['w_' + w.id] || 0) * S.refund), alt: true }) : btn({ status: 'STARTER', dim: true }) });
     }
     h += head('Weapon rack', 'fires on its own when an enemy is in range');
