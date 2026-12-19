@@ -2609,8 +2609,8 @@ function resKill(e, src, noMiniRw) {
   if (e.mini && !noMiniRw) x += wc * (RC.salv + RC.miniB + RC.elite);
   if (e.boss) x += wc * (RC.bossB + RC.elite);
   if (x > 0) earn(x);
-  if (RC.csense && e.mini && !noMiniRw && Math.random() < RC.csense) { rpEarn(1); toast('+1 Core (Core Sense)'); }
-  if (RC.coreB && e.boss) rpEarn(RC.coreB);
+  if (RC.csense && e.mini && !noMiniRw && Math.random() < RC.csense) { rpEarn(1); toast('+1 Core (Core Sense)'); e._corePop = (e._corePop || 0) + 1; }
+  if (RC.coreB && e.boss) { rpEarn(RC.coreB); e._corePop = (e._corePop || 0) + RC.coreB; }
   if (RC.spread && (e.burnT > 0 || e.bldT > GS.t)) {
     let best = null, bd = 1e9; SH.query(e.x, e.y, 150, (o) => { if (o.dead || o === e) return; const d = (o.x - e.x) ** 2 + (o.y - e.y) ** 2; if (d < bd) { bd = d; best = o; } });
     if (best) { TEMPO_SKIP = true; if (e.burnT > 0) applyBurn(best, e.burnT, e.burnDps / Math.max(1e-6, GS.stats.burnMul), e.burnNoArmour);   /* v150 fix: the copied Burn already carries Hotter Burns, so it is not multiplied again */ if (e.bldT > GS.t) resBleed(best, e.bldDps, e.bldT - GS.t); TEMPO_SKIP = false; FX.push({ type: 'zap', pts: [[e.x, e.y], [best.x, best.y]], col: '#c084fc', t: 0, life: 0.16 }); }
@@ -4131,15 +4131,15 @@ function mtShardSprite(sr) {   // sr = Shard radius in screen px
     return { c, h: S / 2 };
   });
 }
-function mtTextSprite(txt, px) {   // px = font size in screen px; returns sprite with the text's visual centre at (cx, cy)
+function mtTextSprite(txt, px, core) {   // px = font size in screen px; returns sprite with the text's visual centre at (cx, cy); core = v187 violet Core payout palette
   const q = Math.max(4, Math.round(px * 2));
-  return mtCache('t|' + txt + '|' + q, () => {
+  return mtCache((core ? 'tc|' : 't|') + txt + '|' + q, () => {
     const p = q / 2, f = '750 ' + p.toFixed(2) + 'px Inter,system-ui,sans-serif';
     const m = document.createElement('canvas'); let g = m.getContext('2d'); g.font = f;
     const w = g.measureText(txt).width, asc = p * 1.0, desc = p * 0.35, pad = Math.ceil(p * 1.2) + 6;
     m.width = Math.ceil(w) + pad * 2; m.height = Math.ceil(asc + desc) + pad * 2;
     // tight mask of the glyphs, used to find the visual centre (mock centres on the glyph bbox)
-    g = m.getContext('2d'); g.font = f; g.textBaseline = 'alphabetic'; g.fillStyle = '#f4f9ff'; g.fillText(txt, pad, pad + asc);
+    g = m.getContext('2d'); g.font = f; g.textBaseline = 'alphabetic'; g.fillStyle = core ? '#f4eeff' : '#f4f9ff'; g.fillText(txt, pad, pad + asc);
     const md = g.getImageData(0, 0, m.width, m.height).data; let y0 = m.height, y1 = -1;
     for (let y = 0; y < m.height; y++) for (let x = 0; x < m.width; x++) if (md[(y * m.width + x) * 4 + 3] > 20) { if (y < y0) y0 = y; if (y > y1) y1 = y; break; }
     if (y1 < 0) { y0 = pad; y1 = pad + asc; }
@@ -4150,11 +4150,33 @@ function mtTextSprite(txt, px) {   // px = font size in screen px; returns sprit
       o.globalAlpha = alpha; if (blur > 0) o.filter = 'blur(' + blur.toFixed(2) + 'px)'; o.drawImage(t, 0, dy); o.filter = 'none'; o.globalAlpha = 1;
     };
     layer('#02050c', 0.45, p * 0.10, p * 0.04);          // soft dark contrast shadow, 2 mock px down
-    layer('#78b4ff', 0.38 * 0.35, p * 0.42, 0);           // wide faint blue glow
-    layer('#c8e4ff', 0.38, p * 0.16, 0);                  // slight ice glow
+    layer(core ? '#aa78ff' : '#78b4ff', 0.38 * 0.35, p * 0.42, 0);           // wide faint blue glow (violet for Cores)
+    layer(core ? '#dcc8ff' : '#c8e4ff', 0.38, p * 0.16, 0);                  // slight ice glow (soft violet for Cores)
     o.drawImage(m, 0, 0);                                                   // crisp cool-white glyphs on top
     return { c, w, pad, cy: (y0 + y1 + 1) / 2 };
   });
+}
+/* v187 (Chase): enemy Core gains show the same floating payout as the chest (Clean Pop + Smooth Float), 15% smaller, above the enemy's head,
+   with the violet Cores diamond (outline + inner dot, #c9a6ff) and near-white violet-tinted +N. Silent. Sprites are baked once, plain drawImage per frame. */
+const MTAG_CORE_K = 0.85;
+function mtCoreSprite(sr) {   // sr = half-height of the Cores diamond in screen px
+  const q = Math.max(2, Math.round(sr * 2));
+  return mtCache('c|' + q, () => {
+    const r = q / 2, pad = Math.ceil(r * 3.2) + 4, S = Math.ceil((r + pad) * 2), c = document.createElement('canvas'); c.width = c.height = S;
+    const g = c.getContext('2d'), k = r / 10, d = new Path2D(); d.moveTo(12, 2); d.lineTo(20, 12); d.lineTo(12, 22); d.lineTo(4, 12); d.closePath();
+    g.translate(S / 2, S / 2); g.scale(k, k); g.translate(-12, -12);
+    g.strokeStyle = '#c9a6ff'; g.lineWidth = 2.2; g.lineJoin = 'round'; g.fillStyle = '#c9a6ff';
+    g.shadowColor = 'rgba(170,120,255,.7)'; g.shadowBlur = r * 1.1 / k;   // baked once at sprite build time only
+    g.stroke(d); g.beginPath(); g.arc(12, 12, 2.6, 0, TAU); g.fill();
+    g.stroke(d); g.fill();
+    g.shadowBlur = 0;
+    return { c, h: S / 2 };
+  });
+}
+function coreTagAdd(e, n) {   // above the enemy's head
+  if (!(n > 0)) return;
+  if (MTAG.length >= MTAG_MAX) MTAG.shift();
+  MTAG.push({ x: e.x, y: e.y, s: '+' + fmtN(Math.round(n)), kind: 'core', r: e.r || 14, t: -MTAG_DELAY });
 }
 function moneyTagAdd(x, y, v, kind, r) {
   if (MTAG.length >= MTAG_MAX) MTAG.shift();
@@ -4178,12 +4200,14 @@ function drawMoneyTags(ctx) {
     const rise = 14 * (1 - mtEo5(t / 0.26));
     const u = mtClamp(t / MTAG_LIFE, 0, 1), tail = mtClamp((t - MTAG_IN - MTAG_HOLD) / MTAG_FADE, 0, 1);
     const drift = -(56 * mtEo3(u) + 56 * 0.35 * tail);                                  // Smooth Float
+    const core = m.kind === 'core', kz = core ? MTAG_CORE_K : 1, kk = k * kz;   // v187: Core payout is 15% smaller
     let top;
     if (m.kind === 'chest') { const st = chestSt(); if (!st) continue; top = sy(st.y) - st.h / 2 * s - 62 * s; }
+    else if (core) top = sy(m.y - (m.r || 14)) - 10 * s;                                  // just above the enemy's head
     else top = sy(m.y) - 40 * s;
-    const X = sx(m.x), cy = top - 26 * k + (rise + drift) * k;
-    const px = MTAG_FS * k * sc, sr = MTAG_SR * k * sc, gap = MTAG_GAP * k * sc;
-    const ts = mtTextSprite(m.s, MTAG_FS * k), ss = mtShardSprite(MTAG_SR * k), rs = sc * (MTAG_FS * k) / Math.max(2, Math.round(MTAG_FS * k * 2)) * 2, rr = sc * (MTAG_SR * k) / (Math.max(2, Math.round(MTAG_SR * k * 2)) / 2);
+    const X = sx(m.x), cy = top - 26 * kk + (rise + drift) * kk;
+    const px = MTAG_FS * kk * sc, sr = MTAG_SR * kk * sc, gap = MTAG_GAP * kk * sc;
+    const ts = mtTextSprite(m.s, MTAG_FS * kk, core), ss = core ? mtCoreSprite(MTAG_SR * kk) : mtShardSprite(MTAG_SR * kk), rs = sc * (MTAG_FS * kk) / Math.max(2, Math.round(MTAG_FS * kk * 2)) * 2, rr = sc * (MTAG_SR * kk) / (Math.max(2, Math.round(MTAG_SR * kk * 2)) / 2);
     const tw = ts.w * rs, total = sr * 2 + gap + tw, left = X - total / 2;
     ctx.globalAlpha = Math.min(1, a);
     const sh = ss.h * rr; ctx.drawImage(ss.c, left + sr - sh, cy - sh, sh * 2, sh * 2);
@@ -5298,6 +5322,7 @@ function killEnemy(e, src) {
   earn((coloMid ? ETYPES.colossus.sh : e.sh) * KILL_SH_MUL * GS.stats.golden);
   resKill(e, src, coloMid);   // v137 talents
   if (e.cores && !coloMid) { rpEarn(e.cores); toast('+' + e.cores + (e.cores > 1 ? ' Cores' : ' Core')); }
+  { const cn = ((e.cores && !coloMid) ? e.cores : 0) + (e._corePop || 0); if (cn > 0) coreTagAdd(e, cn); }   // v187: one combined +N Core payout above the enemy's head
   if (HKW && HKW.prism) prismKillFx(e);
   FX.push({ en: 1,  type: 'ring', x: e.x, y: e.y, r: e.r, col: e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : e.kind === 'boss' ? BOSS.col : ETYPES[e.kind].col, t: 0, life: e.boss ? 0.8 : 0.32 });
   if (e.boss) { WV.boss = null; sfx('bossdown'); toastBig(e.kind === 'sov' ? 'Sovereign defeated' : 'Boss defeated', e.kind === 'sov' ? rgbs(colOf('sov', e.sov)) : BOSS.col); }
