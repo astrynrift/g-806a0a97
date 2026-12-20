@@ -9310,6 +9310,214 @@ function flLevel(w) {   // 1 while firing, smooth fade after the last tick / dur
   if (age <= FL_HOLD) return 1;
   const u = Math.max(0, 1 - (age - FL_HOLD) / FL_FADE); return u * u * (3 - 2 * u);
 }
+/* ---------- v203 (Chase): Flamethrower v4 look, exactly as in the approved v4 mockup (visual only; damage, cones, ranges, burns and trails unchanged) ----------
+   Clean vector flame ribbons drawn live each frame with layered translucent fills + cached linear gradients: no baked sprite sheets, no drawImage stamps,
+   no shadowBlur, no knockback. T5 Prismatic cycles the mockup's pastel prism palette across ribbons, petals and sparks.
+   Fire Trail ground visuals are unchanged (existing ember ribbon). */
+const f4_hsh = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+const f4_smooth = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+const f4_rgb = (c) => { if (Array.isArray(c)) return c; const n = parseInt(c.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const f4_rgba = (c, a) => { const q = f4_rgb(c); return 'rgba(' + (q[0] | 0) + ',' + (q[1] | 0) + ',' + (q[2] | 0) + ',' + clamp(a, 0, 1).toFixed(3) + ')'; };
+const f4_mix = (a, b, t) => { const A = f4_rgb(a), B = f4_rgb(b); return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t]; };
+const f4_light = (c, t) => f4_mix(c, '#ffffff', t);
+const f4_mod = (a, b) => ((a % b) + b) % b;
+function f4_prismAt(t, k) {
+  const f = t * 2.5 + (k || 0), i = Math.floor(f), u = f4_smooth(f - i);
+  return f4_mix(PRISM_PAL[f4_mod(i, 6)], PRISM_PAL[f4_mod(i + 1, 6)], u);
+}
+const f4_PAL = {
+  fire: { out: '#ff4a1c', mid: '#ff7a22', mid2: '#ffb23a', core: '#fff4c8', spark: '#ffd27a' },
+  blue: { out: '#1f5cff', mid: '#2f8cff', mid2: '#6fdcff', core: '#f2fdff', spark: '#a8ecff' },
+};
+function f4_prismPal(t, k) {
+  const c = f4_prismAt(t, k);
+  return { out: f4_mix(c, '#6a4cff', 0.22), mid: c, mid2: f4_light(c, 0.38), core: '#ffffff', spark: f4_light(c, 0.4), key: 'p' + c.map(v => v | 0).join(',') };
+}
+const f4_pkey = (P) => P.key || P.mid;
+
+const f4_GC = new Map();
+function f4_grad(ctx, key, L, stops) {
+  const hit = f4_GC.get(key); if (hit) return hit;   // v203: reuse cached gradient (invisible; same colours)
+  let g = ctx.createLinearGradient(0, 0, L, 0);
+  for (const s of stops) g.addColorStop(s[0], s[1]);
+  if (f4_GC.size > 600) f4_GC.clear(); f4_GC.set(key, g); return g;
+}
+const f4_aq = (a) => (Math.round(a * 20) / 20).toFixed(2);
+function f4_gradBody(ctx, P, L, a) {
+  a = +f4_aq(a);
+  return f4_grad(ctx, 'b' + f4_pkey(P) + '|' + Math.round(L) + '|' + a, L, [
+    [0.00, f4_rgba(f4_light(P.mid2, 0.5), 0.95 * a)], [0.25, f4_rgba(P.mid2, 0.92 * a)], [0.60, f4_rgba(P.mid, 0.80 * a)],
+    [0.88, f4_rgba(P.out, 0.40 * a)], [1.00, f4_rgba(P.out, 0)]]);
+}
+function f4_gradAura(ctx, P, L, a) {
+  a = +f4_aq(a);
+  return f4_grad(ctx, 'a' + f4_pkey(P) + '|' + Math.round(L) + '|' + a, L, [
+    [0.00, f4_rgba(P.mid, 0.26 * a)], [0.40, f4_rgba(P.out, 0.17 * a)], [0.80, f4_rgba(P.out, 0.06 * a)], [1.00, f4_rgba(P.out, 0)]]);
+}
+function f4_gradCore(ctx, P, L, a) {
+  a = +f4_aq(a);
+  return f4_grad(ctx, 'c' + f4_pkey(P) + '|' + Math.round(L) + '|' + a, L, [
+    [0.00, f4_rgba('#ffffff', 0.98 * a)], [0.35, f4_rgba(P.core, 0.92 * a)], [0.75, f4_rgba(f4_light(P.mid2, 0.45), 0.5 * a)], [1.00, f4_rgba(P.mid2, 0)]]);
+}
+const f4_TOP = [], f4_BOT = [];
+const f4_NP = 20;
+function f4_ribbon(ctx, len, lat0, lat1, wid, prof, ph, t, sway, curl) {
+  const top = f4_TOP, bot = f4_BOT; top.length = 0; bot.length = 0;
+  for (let i = 0; i <= f4_NP; i++) {
+    const u = i / f4_NP;
+    const x = len * u;
+    const base = lat0 + (lat1 - lat0) * Math.pow(u, 1.15);
+    const s = sway * Math.sin(u * 5.0 - t * 7.0 + ph) * u * u + curl * Math.pow(u, 3) * wid * 1.6;
+    const c = base + s;
+    // slope for normal
+    const w = wid * prof(u);
+    top.push([x, c - w]); bot.push([x, c + w]);
+  }
+  ctx.beginPath();
+  ctx.moveTo(top[0][0], top[0][1]);
+  for (let i = 1; i <= f4_NP; i++) ctx.lineTo(top[i][0], top[i][1]);
+  for (let i = f4_NP; i >= 0; i--) ctx.lineTo(bot[i][0], bot[i][1]);
+  ctx.closePath();
+}
+const f4_profTongue = (u) => {          // slim at nozzle, full around 0.3, tapers to a point
+  const a = 0.45 + 0.55 * f4_smooth(u / 0.28);
+  const b = Math.pow(Math.max(0, 1 - Math.pow(Math.max(0, (u - 0.22) / 0.78), 1.35)), 0.9);
+  return a * b;
+};
+const f4_profCore = (u) => (0.55 + 0.45 * f4_smooth(u / 0.18)) * Math.pow(Math.max(0, 1 - u), 1.2);
+const f4_profAura = (u) => {            // f4_smooth cone, rounded tip
+  const a = 0.22 + 0.78 * f4_smooth(u / 0.55);
+  const b = Math.sqrt(Math.max(0, 1 - Math.pow(u, 3.2)));
+  return a * b;
+};
+
+function f4_tonguePath(ctx, len, wid, curl) {
+  ctx.beginPath();
+  ctx.moveTo(-len * 0.5, 0);
+  ctx.quadraticCurveTo(-len * 0.05, -wid, len * 0.5, curl * wid);
+  ctx.quadraticCurveTo(-len * 0.02, wid * 0.95, -len * 0.5, 0);
+  ctx.closePath();
+}
+function f4_diamond(ctx, x, y, r, rot) {
+  const c = Math.cos(rot), s = Math.sin(rot);
+  const P = [[r * 1.4, 0], [0, r * 0.8], [-r * 1.4, 0], [0, -r * 0.8]];
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) { const X = x + P[i][0] * c - P[i][1] * s, Y = y + P[i][0] * s + P[i][1] * c; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }
+  ctx.closePath();
+}
+
+let f4_DRAWS = 0;
+/* o: { kind:'base'|'wide'|'blue', L, cone, P, prism, lvl, sparks } */
+function f4_drawJet(ctx, t, o) {
+  const L = o.L, lvl = o.lvl == null ? 1 : o.lvl;
+  if (lvl <= 0.01) return;
+  const wide = o.kind === 'wide', blue = o.kind === 'blue';
+  const hwEnd = Math.tan(o.cone / 2) * L * (blue ? 0.7 : 0.95);
+  const Pc = (k) => o.prism ? f4_prismPal(t, k) : o.P;
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+
+  // 1) outer aura: one f4_smooth translucent flame-cone silhouette (same family of shape as the ribbons)
+  {
+    const P = Pc(0);
+    f4_ribbon(ctx, L * 1.0, 0, 0, hwEnd + (blue ? 7 : 12), f4_profAura, 0.3, t, hwEnd * 0.04, 0);
+    ctx.fillStyle = f4_gradAura(ctx, P, L, lvl); ctx.fill(); f4_DRAWS++;
+  }
+
+  // 2) flame ribbons: centre tongue + symmetric pairs of licking side tongues
+  const R = [];   // [f (-1..1), lenK, wid, curl]
+  if (blue) { R.push([0, 1.0, 7.5, 0], [-1, 0.80, 4.6, -1], [1, 0.80, 4.6, 1]); }
+  else if (wide) { R.push([0, 1.0, 12, 0], [-0.42, 0.95, 11, -0.6], [0.42, 0.95, 11, 0.6], [-0.8, 0.86, 10, -1], [0.8, 0.86, 10, 1], [-1.05, 0.70, 8, -1.3], [1.05, 0.70, 8, 1.3]); }
+  else { R.push([0, 1.0, 12, 0], [-0.46, 0.93, 11, -0.55], [0.46, 0.93, 11, 0.55], [-0.86, 0.74, 8.5, -1.0], [0.86, 0.74, 8.5, 1.0]); }
+  // draw order: outer side tongues first, centre last (centre on top)
+  const order = R.map((r, i) => i).sort((a, b) => Math.abs(R[b][0]) - Math.abs(R[a][0]));
+  for (let pass = 0; pass < 3; pass++) {
+    for (const i of order) {
+      const [f, lenK, w0, curl] = R[i];
+      const edge = Math.abs(f);
+      const P = Pc(i * 0.7);
+      const flick = 0.95 + 0.05 * Math.sin(t * 6.5 + i * 2.3);
+      const len = L * lenK * flick;
+      const lat1 = f * hwEnd * 0.92;
+      const sway = w0 * 0.35;
+      if (pass === 0) {          // f4_ribbon outer glow
+        f4_ribbon(ctx, len, 0, lat1, w0 * 1.7, f4_profTongue, i * 1.7, t, sway, curl * 0.6);
+        ctx.fillStyle = f4_rgba(P.out, (blue ? 0.22 : 0.24) * lvl); ctx.fill(); f4_DRAWS++;
+      } else if (pass === 1) {   // f4_ribbon body
+        f4_ribbon(ctx, len * 0.98, 0, lat1, w0, f4_profTongue, i * 1.7, t, sway, curl * 0.6);
+        ctx.fillStyle = f4_gradBody(ctx, P, len, lvl * (1 - 0.12 * edge)); ctx.fill(); f4_DRAWS++;
+      } else {                   // bright inner core of the f4_ribbon
+        f4_ribbon(ctx, len * (blue ? 0.82 : 0.70), 0, lat1 * 0.8, w0 * 0.36, f4_profCore, i * 1.7, t, sway * 0.8, curl * 0.4);
+        ctx.fillStyle = f4_gradCore(ctx, P, len * 0.72, lvl * (edge > 0.9 ? 0.6 : 0.92)); ctx.fill(); f4_DRAWS++;
+      }
+    }
+  }
+
+  // 3) traveling flame petals flowing outward (continuous motion)
+  {
+    const NP2 = wide ? 8 : blue ? 5 : 6;
+    const speed = blue ? 1.6 : 1.05;
+    for (let i = 0; i < NP2; i++) {
+      const u = f4_mod(t * speed + i / NP2, 1);
+      const lane = (f4_hsh(i * 3.3 + 7) - 0.5) * 2;
+      const P = Pc(i * 0.8 + u * 2);
+      const d = L * (0.18 + 0.86 * u);
+      const lat = lane * hwEnd * Math.pow(u, 0.9) * 0.62;
+      const a = lvl * f4_smooth(u / 0.14) * Math.pow(1 - u, 1.0) * 0.9;
+      if (a <= 0.02) continue;
+      const len = (blue ? 18 : 20) * (0.7 + 0.6 * u), wid = (blue ? 3.0 : 4.2) * (0.75 + 0.5 * u);
+      ctx.save(); ctx.translate(d, lat); ctx.rotate(Math.atan2(lat, d) * 0.8);
+      f4_tonguePath(ctx, len * 1.3, wid * 1.6, lane * 0.5); ctx.fillStyle = f4_rgba(P.out, 0.20 * a); ctx.fill(); f4_DRAWS++;
+      f4_tonguePath(ctx, len, wid, lane * 0.5); ctx.fillStyle = f4_rgba(u < 0.45 ? P.mid2 : P.mid, 0.8 * a); ctx.fill(); f4_DRAWS++;
+      f4_tonguePath(ctx, len * 0.55, wid * 0.42, lane * 0.5); ctx.fillStyle = f4_rgba(P.core, 0.85 * a * (1 - 0.6 * u)); ctx.fill(); f4_DRAWS++;
+      ctx.restore();
+    }
+  }
+
+  // 4) wide flame: clean thin heat-arc edges along the fan boundary
+  if (wide) {
+    const P = Pc(1.2);
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      for (let i = 0; i <= 18; i++) {
+        const u = 0.22 + 0.74 * i / 18, r = L * 0.98 * u;
+        const aa = s * o.cone / 2 * (1.0 + 0.03 * Math.sin(t * 5 + u * 6 + s));
+        const x = Math.cos(aa) * r, y = Math.sin(aa) * r;
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      ctx.strokeStyle = f4_rgba(P.mid, 0.20 * lvl); ctx.lineWidth = 5; ctx.stroke(); f4_DRAWS++;
+      ctx.strokeStyle = f4_rgba(P.mid2, 0.72 * lvl); ctx.lineWidth = 1.6; ctx.stroke(); f4_DRAWS++;
+    }
+  }
+
+  // 5) sparse crisp f4_diamond ember sparks
+  {
+    const NS = o.sparks == null ? (wide ? 8 : 6) : o.sparks;
+    for (let i = 0; i < NS; i++) {
+      const life = blue ? 0.5 : 0.85;
+      const u = f4_mod(t / life + f4_hsh(i * 5.1 + 3), 1);
+      const lane = (f4_hsh(i * 7.7 + 1) - 0.5) * 2;
+      const P = Pc(i * 1.1);
+      const d = L * (0.5 + 0.62 * u);
+      const lat = lane * hwEnd * (0.55 + 0.6 * u) + Math.sin(u * 5 + i * 2) * 2;
+      const a = lvl * f4_smooth(u / 0.1) * Math.pow(1 - u, 1.1);
+      if (a <= 0.02) continue;
+      const r = (blue ? 1.5 : 1.8) * (1 - 0.4 * u) * (0.8 + 0.4 * f4_hsh(i * 2.2));
+      const rot = Math.atan2(lat, d);
+      f4_diamond(ctx, d, lat, r * 1.9, rot); ctx.fillStyle = f4_rgba(P.mid, 0.28 * a); ctx.fill(); f4_DRAWS++;
+      f4_diamond(ctx, d, lat, r, rot); ctx.fillStyle = f4_rgba(u < 0.5 ? P.core : P.spark, 0.95 * a); ctx.fill(); f4_DRAWS++;
+    }
+  }
+
+  // 6) nozzle: small bright teardrop at the muzzle
+  {
+    const P = Pc(0);
+    ctx.beginPath(); ctx.ellipse(1, 0, blue ? 10 : 12, blue ? 5.5 : 7.5, 0, 0, TAU); ctx.fillStyle = f4_rgba(P.mid, 0.32 * lvl); ctx.fill(); f4_DRAWS++;
+    ctx.beginPath(); ctx.ellipse(1, 0, blue ? 6 : 7.5, blue ? 3.2 : 4.3, 0, 0, TAU); ctx.fillStyle = f4_rgba(P.mid2, 0.88 * lvl); ctx.fill(); f4_DRAWS++;
+    ctx.beginPath(); ctx.ellipse(0.5, 0, blue ? 3.4 : 4.2, blue ? 1.9 : 2.5, 0, 0, TAU); ctx.fillStyle = f4_rgba('#ffffff', 0.98 * lvl); ctx.fill(); f4_DRAWS++;
+  }
+  ctx.restore();
+}
+
 function drawFlames(ctx) {
   if (!GS || !GS.weapons) return;
   const t = GS.t, pos = shooterPos(), px = sx(pos.x), py = sy(pos.y);
@@ -9319,14 +9527,12 @@ function drawFlames(ctx) {
     const lvl = flLevel(w); if (lvl <= 0.01) continue;
     const d = weaponDef(w), kind = w.craft === 'wideflame' || w.craft === 'blueflame' ? w.craft : 'base', ref = FL_REF[kind];
     const R = d.range * GS.stats.rangeMul, k = R / ref.R;   // mockup units -> game units for this weapon's range
-    const wk = kind === 'blueflame' ? 1 : d.cone / ref.cone;
-    const sh = flSheet(kind, wk, !!w.prism), yk = wk / sh.wk;
+    const cone = kind === 'blueflame' ? ref.cone : d.cone;
     const a = w.flA != null ? w.flA : (w.aim || 0);
-    const fi = Math.floor(flMod(t, FL_LOOP) / FL_LOOP * FL_NF) % FL_NF;
-    const S = V.s * FL_VS * k, wdt = (sh.fw / FL_BS) * S, hgt = (sh.fh / FL_BS) * S * yk;
+    const S = V.s * FL_VS * k, wk = kind === 'blueflame' ? 1 : cone / ref.cone;
     ctx.save(); ctx.translate(px, py); ctx.rotate(a); ctx.translate((P.r - 1) * V.s * FL_VS, 0);   // nozzle just past the orb edge, as in the mockup
-    ctx.globalAlpha = lvl;
-    ctx.drawImage(sh.c, fi * sh.fw, 0, sh.fw, sh.fh, -sh.back * S, -sh.half * S * yk, wdt, hgt); FL_N++;
+    ctx.scale(S, S * wk);   // cone upgrades widen the flame sideways, as before
+    f4_drawJet(ctx, t, { kind: kind === 'wideflame' ? 'wide' : kind === 'blueflame' ? 'blue' : 'base', L: ref.R, cone: ref.cone, P: kind === 'blueflame' ? f4_PAL.blue : f4_PAL.fire, lvl, prism: !!w.prism }); FL_N++;
     ctx.restore();
   }
   ctx.globalAlpha = 1;
