@@ -10623,7 +10623,7 @@ function rsConfirm(b) {
 }
 
 /* ---------- sound: tiny synthesized effects (noise and sweeps, nothing musical), kept quiet ---------- */
-let AC = null, MASTER = null, NOISE = null, SFXB = null, LIMITER = null; const SFX_LAST = {};
+let AC = null, MASTER = null, NOISE = null, SFXB = null, LIMITER = null, WFIRE = null; const SFX_LAST = {};   // v192: WFIRE = weapon firing bus
 function audioInit() {
   try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {} // iOS: play even with the silent switch on
   if (AC) { if (AC.state !== 'running' && !document.hidden) { try { AC.resume(); } catch (e) {} } sfxSampleWarm(); return; }
@@ -10635,6 +10635,7 @@ function audioInit() {
   LIMITER.threshold.value = -6; LIMITER.knee.value = 4; LIMITER.ratio.value = 12; LIMITER.attack.value = 0.003; LIMITER.release.value = 0.18;
   MASTER.connect(LIMITER); LIMITER.connect(AC.destination);
   SFXB = AC.createGain(); SFXB.gain.value = sfxLevel(); SFXB.connect(MASTER); // all effects, own volume
+  WFIRE = AC.createGain(); WFIRE.gain.value = WFIRE_MUL; WFIRE.connect(SFXB);   // v192 (Chase): weapon firing sounds +10%, nothing else
   NOISE = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const d = NOISE.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   if (typeof musicInit === 'function') musicInit();
   sfxSampleWarm();   // decode the chest / crate samples ahead of time on the first unlock
@@ -10690,16 +10691,19 @@ function sfxSample(k) {   // returns true if the sample played; false = not deco
   return true;
 }
 // effects volume: slider 0..1 -> 0..4x the old level; default slider 0.6 = 2.4x
+const WFIRE_MUL = 1.10;   // v192 (Chase): weapon firing sound effects +10%
 const SFX_MAX_MUL = 4, SFX_VOL_DEFAULT = 0.6;
 function sfxLevel() { return (SAVE.sound ? Math.max(0, Math.min(1, SAVE.sfxVol == null ? SFX_VOL_DEFAULT : SAVE.sfxVol)) : 0) * SFX_MAX_MUL; }
 function sfxApply() { if (SFXB && AC) SFXB.gain.setTargetAtTime(sfxLevel(), AC.currentTime, 0.05); }
-function nz(t0, dur, f, q, g, type) { const s = AC.createBufferSource(); s.buffer = NOISE; s.playbackRate.value = 0.7 + Math.random() * 0.6; const fl = AC.createBiquadFilter(); fl.type = type || 'bandpass'; fl.frequency.value = f; fl.Q.value = q; const a = AC.createGain(); a.gain.setValueAtTime(0.0001, t0); a.gain.exponentialRampToValueAtTime(g, t0 + 0.004); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); s.connect(fl); fl.connect(a); a.connect(SFXB || MASTER); s.start(t0, Math.random() * 0.5); s.stop(t0 + dur + 0.02); return fl; }
-function sweep(t0, dur, f0, f1, g, type) { const o = AC.createOscillator(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur); const a = AC.createGain(); a.gain.setValueAtTime(0.0001, t0); a.gain.exponentialRampToValueAtTime(g, t0 + 0.006); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(a); a.connect(SFXB || MASTER); o.start(t0); o.stop(t0 + dur + 0.02); }
+function nz(t0, dur, f, q, g, type) { const s = AC.createBufferSource(); s.buffer = NOISE; s.playbackRate.value = 0.7 + Math.random() * 0.6; const fl = AC.createBiquadFilter(); fl.type = type || 'bandpass'; fl.frequency.value = f; fl.Q.value = q; const a = AC.createGain(); a.gain.setValueAtTime(0.0001, t0); a.gain.exponentialRampToValueAtTime(g, t0 + 0.004); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); s.connect(fl); fl.connect(a); a.connect(WF_OUT || SFXB || MASTER); s.start(t0, Math.random() * 0.5); s.stop(t0 + dur + 0.02); return fl; }
+function sweep(t0, dur, f0, f1, g, type) { const o = AC.createOscillator(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur); const a = AC.createGain(); a.gain.setValueAtTime(0.0001, t0); a.gain.exponentialRampToValueAtTime(g, t0 + 0.006); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(a); a.connect(WF_OUT || SFXB || MASTER); o.start(t0); o.stop(t0 + dur + 0.02); }
 const SFX_GAP = { shot: 0.05, pop: 0.04, crack: 0.06, hurt: 0.12, boom: 0.07, zap: 0.08, flame: 0.12, pulse: 0.1, mount: 0.09, volley: 0.2 };
 Object.assign(SFX_GAP, { lget: 0.04, lcrate: 0.08, ldrop: 0.15, pzshot: 0.09, chest: 0.3, pzin: 0.3, pzpop: 0.3, pzgrab: 0.3, tele: 0.15, dart: 0.07, lunge: 0.2, charge: 0.3, slam: 0.3, enrage: 1 });
 function sfx(k, d) { if (window.__sfxLog) window.__sfxLog.push([k, GS && +GS.phaseT.toFixed(2), k === 'shot' ? (d && d.dmg >= 25 ? 'heavy' : 'light') : '']);
   if (!AC || !SAVE.sound || AC.state !== 'running') return;
   const t = AC.currentTime; if (SFX_GAP[k] && t - (SFX_LAST[k] || 0) < SFX_GAP[k]) return; SFX_LAST[k] = t;
+  const wfPrev = WF_OUT; WF_OUT = (k === 'shot' || k === 'flame' || k === 'zap' || k === 'pulse') ? WFIRE : null;   // v192: only player weapon firing sounds go through the +10% bus
+  try {
   switch (k) {
     case 'shot': { const heavy = d && d.dmg >= 25; nz(t, heavy ? 0.09 : 0.035, heavy ? 1400 : 3200, 1.2, heavy ? 0.22 : 0.07); if (heavy) sweep(t, 0.08, 220, 70, 0.12); break; }
     case 'flame': nz(t, 0.16, 900, 0.6, 0.06, 'lowpass'); break;
@@ -10762,6 +10766,7 @@ function sfx(k, d) { if (window.__sfxLog) window.__sfxLog.push([k, GS && +GS.pha
       nz(t, 0.05, 2600, 1.4, 0.07); { const f = nz(t + 0.02, 0.14, 1400, 1, 0.05); f.frequency.exponentialRampToValueAtTime(3800, t + 0.15); } sweep(t, 0.09, 200, 90, 0.06); break;   // crate / orb / runner caught: soft thump and a short rising whoosh
     case 'ldrop': { const f = nz(t, 0.3, 3200, 0.8, 0.045); f.frequency.exponentialRampToValueAtTime(500, t + 0.3); } nz(t + 0.26, 0.06, 700, 1, 0.07, 'lowpass'); break;   // a crate falls in: falling whoosh, dull thud
   }
+  } finally { WF_OUT = wfPrev; }
 }
 
 /* ---------- v57 (Chase): every weapon, craft and drone gets the same subtle, clean firing sound as the first weapons ----------
@@ -10776,7 +10781,8 @@ const WSFX_FAM = {
 const WSFX_GAP = { bolt: 0.05, pulse: 0.1, zap: 0.08, beam: 0.11, rapid: 0.07, scatter: 0.08, shell: 0.09, lob: 0.09, disc: 0.08, slash: 0.09, wire: 0.08, orbit: 0.09,
   rail: 0.1, scythe: 0.08, acid: 0.09, whip: 0.08, lance: 0.09, prismx: 0.09, mirror: 0.06, mine: 0.09, halo: 0.1, flare: 0.09, siphon: 0.08, spike: 0.08, surge: 0.08, drone: 0.09, aura: 0.9 };
 const WSFX_LAST = {};
-function wsfxSweep(t0, dur, f0, f1, g, type, atk) { const o = AC.createOscillator(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur); const a = AC.createGain(); a.gain.setValueAtTime(0.0001, t0); a.gain.exponentialRampToValueAtTime(g, t0 + (atk || 0.006)); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(a); a.connect(SFXB || MASTER); o.start(t0); o.stop(t0 + dur + 0.02); }
+let WF_OUT = null;   // v192: while a weapon firing sound is being built, nz / sweep / wsfxSweep connect here (the +10% WFIRE bus) instead of SFXB
+function wsfxSweep(t0, dur, f0, f1, g, type, atk) { const o = AC.createOscillator(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur); const a = AC.createGain(); a.gain.setValueAtTime(0.0001, t0); a.gain.exponentialRampToValueAtTime(g, t0 + (atk || 0.006)); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(a); a.connect(WF_OUT || SFXB || MASTER); o.start(t0); o.stop(t0 + dur + 0.02); }
 function wsfxNoise(t0, dur, f0, f1, q, g, type) { const fl = nz(t0, dur, f0, q, g, type); if (f1) fl.frequency.exponentialRampToValueAtTime(f1, t0 + dur); }
 function wsfxPlay(fam, t) {
   switch (fam) {
@@ -10815,7 +10821,9 @@ function weaponSfx(id, craft) {
   if (window.__wf) window.__wf.push([id, craft || null, fam]);
   if (!AC || !SAVE.sound || AC.state !== 'running') return fam;
   const t = AC.currentTime; if (t - (WSFX_LAST[fam] || -9) < WSFX_GAP[fam]) return fam; WSFX_LAST[fam] = t;
-  wsfxPlay(fam, t); return fam;
+  const wfPrev = WF_OUT; WF_OUT = WFIRE;   // v192: weapon firing +10%
+  try { wsfxPlay(fam, t); } finally { WF_OUT = wfPrev; }
+  return fam;
 }
 
 /* Neon Pulse audio (base64 MP3), injected by build.py from src/assets/neon-pulse.mp3 */
