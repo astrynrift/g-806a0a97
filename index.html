@@ -6179,7 +6179,8 @@ function rollDmg(base, scale) { let d = base * scale, crit = false; if (Math.ran
 
 /* ---------- projectiles ---------- */
 function bolt(o) { // x,y,a,spd,dmg,range,r,col,pierce + extras
-  const b = Object.assign({ t: 0, trav: 0, hit: null, pierce: 0, r: 4 }, o); b.vx = Math.cos(o.a) * o.spd; b.vy = Math.sin(o.a) * o.spd; b.x0 = o.x; b.y0 = o.y; b.dmg0 = b.dmg; b.range0 = b.range; if (!b.pz && o.w && o.w.prism) b.pz = 1;   if (o.w) { rfTag(b, o.w); rsTag(b, o.w); }   // v196: Rocket / Sniper / Pellet Burst looks if (b.pz) b.pzi = Math.max(0, PRISM_PAL.indexOf(b.col)); if (BUL.length >= BUL_MAX) { const cut = BUL.length - BUL_MAX + 100; for (let i = 0; i < cut; i++) BUL[i].dead = true; BUL = BUL.slice(cut); }
+  const b = Object.assign({ t: 0, trav: 0, hit: null, pierce: 0, r: 4 }, o); b.vx = Math.cos(o.a) * o.spd; b.vy = Math.sin(o.a) * o.spd; b.x0 = o.x; b.y0 = o.y; b.dmg0 = b.dmg; b.range0 = b.range; if (!b.pz && o.w && o.w.prism) b.pz = 1;   if (o.w) { rfTag(b, o.w); rsTag(b, o.w); spTag(b, o.w); }   // v196: Rocket / Sniper / Pellet Burst looks; v199: Spread Shot looks
+  if (b.pz) b.pzi = Math.max(0, PRISM_PAL.indexOf(b.col)); if (BUL.length >= BUL_MAX) { const cut = BUL.length - BUL_MAX + 100; for (let i = 0; i < cut; i++) BUL[i].dead = true; BUL = BUL.slice(cut); }
   if (b.rf === 'spin') b.rfPh = Math.random() * TAU;   // v195: per-shot arc phase, like the mockup
   BUL.push(b); return b;
 }
@@ -6271,16 +6272,21 @@ function onBoltHit(b, e) {
   if (b.rf) rfHitFx(b, e);   // v195: Rapid Fire hit ring / shell crack
   if (b.sn) snHitFx(b, e, took);   // v196: Sniper hit / takeout / pierce effects
   if (b.pb) pbHitFx(b, e);   // v196: Pellet Burst hit ping
+  if (b.sp) spHitFx(b, e);   // v199: Spread Shot crisp hit ring
   if (b.burn) applyBurn(e, b.burn, b.burnDps || 4);
   if (b.cloud) addZone(e.x, e.y, 46, 2, 0, 0.2, 'rgba(160,150,150,0.22)');
   if (b.split && !b.child) {
     const a0 = Math.atan2(b.vy, b.vx), n = b.split;
-    for (let i = 0; i < n; i++) { const da = n > 1 ? (i / (n - 1) - 0.5) * 1.0 : 0; const c = bolt({ x: e.x, y: e.y, a: a0 + da, spd: Math.hypot(b.vx, b.vy) * 0.9, dmg: (b.shardDmg || 4) * (b.scale || GS.stats.dmgMul), range: b.range * (b.shardRange || 0.5), r: 3, col: b.col, child: true, pierce: GS.stats.pierce + (b.shardPierce || 0), split2: b.split2, scale: b.scale }); c.hit = new Set(b.hit); }
+    for (let i = 0; i < n; i++) { const da = n > 1 ? (i / (n - 1) - 0.5) * 1.0 : 0; const c = bolt({ x: e.x, y: e.y, a: a0 + da, spd: Math.hypot(b.vx, b.vy) * 0.9, dmg: (b.shardDmg || 4) * (b.scale || GS.stats.dmgMul), range: b.range * (b.shardRange || 0.5), r: 3, col: b.col, child: true, pierce: GS.stats.pierce + (b.shardPierce || 0), split2: b.split2, scale: b.scale }); if (b.sp === 'prism') { c.sp = 'shard'; if (b.pz) { c.pz = b.pz; c.pzi = b.pzi; } }   // v199: Prism Splitter shards draw as crystal shards
+    c.hit = new Set(b.hit); }
+    if (b.sp === 'prism') spSplitFx(b, e.x, e.y);   // v199: split flash ring where the prism splits
     b.split = 0; return;   // Prism: main shot passes through this first enemy and keeps flying; splits only once
   }
   if (b.split2 && b.child && !b.gchild) {
     b.dead = true; const a0 = Math.atan2(b.vy, b.vx);
-    for (const da of [-0.35, 0.35]) { const c = bolt({ x: e.x, y: e.y, a: a0 + da, spd: Math.hypot(b.vx, b.vy) * 0.9, dmg: b.dmg0 * 0.6, range: b.range0 * 0.5, r: 2.5, col: b.col, child: true, gchild: true, pierce: 0, scale: b.scale }); c.hit = new Set([e]); }
+    for (const da of [-0.35, 0.35]) { const c = bolt({ x: e.x, y: e.y, a: a0 + da, spd: Math.hypot(b.vx, b.vy) * 0.9, dmg: b.dmg0 * 0.6, range: b.range0 * 0.5, r: 2.5, col: b.col, child: true, gchild: true, pierce: 0, scale: b.scale }); if (b.sp === 'shard') { c.sp = 'shard'; if (b.pz) { c.pz = b.pz; c.pzi = b.pzi; } }   // v199
+    c.hit = new Set([e]); }
+    if (b.sp === 'shard') spSplitFx(b, e.x, e.y);   // v199: T5 shard split flash
     return;
   }
   if (!b.wave) { if (b.pierce > 0) b.pierce--; else b.dead = true; }
@@ -7985,7 +7991,7 @@ function renderGame(t) {
     g.setTransform(ca, sa, -sa, ca, sx(e.x) / 2, sy(e.y) / 2); if (fa < 1) g.globalAlpha = fa; g.drawImage(sp.g, -sp.gh, -sp.gh); if (fa < 1) g.globalAlpha = 1;
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
-  for (const b of BUL) { if (b.crescent || b.wv || b.rf || b.rk || b.sn || b.pb || !onScreen(b.x, b.y, 40)) continue;   // v196: Rocket / Sniper / Pellet draw their own halo   // v194: Wave Shot draws its own soft crescent halo; v195: Rapid Fire draws its own halo
+  for (const b of BUL) { if (b.crescent || b.wv || b.rf || b.rk || b.sn || b.pb || b.sp || !onScreen(b.x, b.y, 40)) continue;   // v199: Spread Shot draws its own halo   // v196: Rocket / Sniper / Pellet draw their own halo   // v194: Wave Shot draws its own soft crescent halo; v195: Rapid Fire draws its own halo
   const r = (b.wave ? 10 * (1 + (b.gl || 0) * 0.6) : b.r * 3.2 + 3) * V.s / 2, d = glowDot(b.col, Math.max(4, r * 2)); g.drawImage(d, sx(b.x) / 2 - d.width / 2, sy(b.y) / 2 - d.height / 2); }
   for (const b of EBUL) { if (!onScreen(b.x, b.y, 40) || (cullR && Math.hypot(b.x - P.x, b.y - P.y) > cullR)) continue; const d = enemyGlowDot(b.col || EB_RED, Math.max(4, b.r * 3 * V.s * EB_GLOW_K)), fa = masked ? evFade(b.x, b.y) : 1; if (fa < 1) g.globalAlpha = fa; g.drawImage(d, sx(b.x) / 2 - d.width / 2, sy(b.y) / 2 - d.height / 2); if (fa < 1) g.globalAlpha = 1; }
   ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; ctx.drawImage(glowCv, 0, 0, gw, gh, 0, 0, gw * 2, gh * 2); ctx.globalCompositeOperation = 'source-over';
@@ -9024,6 +9030,94 @@ function drawFlameBurns(ctx) {
   ctx.globalAlpha = 1;
 }
 function flBlueGlow() { if (!FL_BG) { const S = 64, c = flCv(S, S), x = c.getContext('2d'); flSoftGlow(x, S / 2, S / 2, S / 2, '#5fb8ff', 0.16); FL_BG = c; } return FL_BG; }
+/* ---------- v199 (Chase): Spread Shot + crafts look, exactly as in the approved mockup (visual only; damage, pellet counts, spread angles, ranges and hit rules unchanged) ----------
+   Base / Wide Fan / Twin Fan: small warm-amber kite shots with a white spine and a short tapered wake, crisp hit rings.
+   Prism Splitter: an elongated faceted crystal prism that splits into small triangular crystal shards, with a split flash ring.
+   T5 Prismatic keeps the same shapes in the cycling prism colours plus the tight chromatic split trailing behind (same as v195-v198).
+   Plain fills and strokes only, no shadowBlur. Hit rings live in their own short, capped list. */
+const SPFX = [], SPFX_MAX = 64;
+const SP_VS = { fan: 1.5, prism: 1.3, shard: 1.55 };
+const SP_WAKE = { fan: [22, 4.2], prism: [40, 7], shard: [18, 3.2] };
+const SP_COL = { base: '#ffd9a0', prism: '#ffe7bf', widefan: '#ffc67a', twinfan: '#ffd0b8' };
+const SP_R0 = 4;   // Spread Shot's normal shot radius; bigger-shot upgrades scale the drawing with it
+function spTag(b, w) {
+  if (!w || w.id !== 'spread' || b.pzc || b.child) return;
+  if (w.craft === 'prism') { b.sp = 'prism'; b.spC = 'prism'; }
+  else { b.sp = 'fan'; b.spC = w.craft === 'widefan' ? 'widefan' : w.craft === 'twinfan' ? 'twinfan' : 'base'; }
+}
+function spColOf(b) { return b.pz ? b.col : (SP_COL[b.spC] || b.col); }
+function drawSpreadV2(ctx, b, X, Y, fx, fy) {
+  const kind = b.sp, vsk = SP_VS[kind], K = V.s * vsk * Math.max(0.6, Math.min(2, (kind === 'shard' ? b.r / 3 : b.r / SP_R0))), col = spColOf(b);
+  const a = Math.min(1, b.t / 0.05), d = b.trav;
+  ctx.save(); ctx.translate(X, Y); ctx.rotate(Math.atan2(fy, fx)); ctx.scale(K, K); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // tapered wake
+  const wl = SP_WAKE[kind][0], ww = SP_WAKE[kind][1];
+  if (d > 0.5) {
+    const back = Math.min(d, wl) / vsk, tailK = kind === 'shard' ? 1 : Math.min(1, (d + 18) / (wl + 18)), hw = ww * tailK / 2;
+    const g = ctx.createLinearGradient(-back, 0, -2 / vsk, 0);
+    g.addColorStop(0, rfRgba(col, 0)); g.addColorStop(0.55, rfRgba(col, 0.28 * a)); g.addColorStop(1, rfRgba(rfLight(col, 0.35), 0.62 * a));
+    ctx.beginPath(); ctx.moveTo(-back, 0); ctx.lineTo(-2 / vsk, hw); ctx.lineTo(-2 / vsk, -hw); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
+    const g2 = ctx.createLinearGradient(-back, 0, -2 / vsk, 0);
+    g2.addColorStop(0, 'rgba(255,255,255,0)'); g2.addColorStop(1, 'rgba(255,255,255,' + 0.25 * a + ')');
+    ctx.beginPath(); ctx.moveTo(-back, 0); ctx.lineTo(-2 / vsk, hw * 0.32); ctx.lineTo(-2 / vsk, -hw * 0.32); ctx.closePath(); ctx.fillStyle = g2; ctx.fill();
+  }
+  if (kind === 'prism') {
+    rfHalo(ctx, 0, 8, col, 0.85 * a);
+    rfPoly(ctx, [[15, 0], [6, -6], [-9, -6], [-13, 0], [-9, 6], [6, 6]]);
+    const g = ctx.createLinearGradient(0, -6, 0, 6); g.addColorStop(0, rfRgba(rfLight(col, 0.35), 0.98 * a)); g.addColorStop(0.5, rfRgba(col, 0.98 * a)); g.addColorStop(1, rfRgba(rfMix(col, '#e8a35a', 0.35), 0.98 * a));
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,' + 0.6 * a + ')'; ctx.lineWidth = 1.0; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-13, 0); ctx.lineTo(15, 0); ctx.strokeStyle = 'rgba(255,255,255,' + 0.9 * a + ')'; ctx.lineWidth = 1.3; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6, -6); ctx.lineTo(6, 6); ctx.strokeStyle = 'rgba(255,255,255,' + 0.45 * a + ')'; ctx.lineWidth = 1.0; ctx.stroke();
+  } else if (kind === 'shard') {
+    rfHalo(ctx, 0, 4.5, col, 0.75 * a);
+    rfPoly(ctx, [[8, 0], [-5, -3.6], [-3, 0], [-5, 3.6]]); ctx.fillStyle = rfRgba(rfLight(col, 0.15), 0.96 * a); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-3, 0); ctx.lineTo(6, 0); ctx.strokeStyle = 'rgba(255,255,255,' + 0.95 * a + ')'; ctx.lineWidth = 1.1; ctx.stroke();
+  } else {
+    rfHalo(ctx, 0, 5.5, col, 0.8 * a);
+    rfPoly(ctx, [[9.5, 0], [0, -4.6], [-7, 0], [0, 4.6]]); ctx.fillStyle = rfRgba(col, 0.96 * a); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-4.5, 0); ctx.lineTo(6.5, 0); ctx.strokeStyle = 'rgba(255,255,255,' + 0.95 * a + ')'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  if (b.pz) {   // Prismatic: the same tight chromatic split trailing just behind the shot
+    const bk = 5 / vsk, off = kind === 'prism' ? 2.4 : 1.6, L = kind === 'prism' ? 12 : 9;
+    ctx.globalAlpha = 0.5 * a; ctx.lineWidth = 1.4 * V.dpr / K;
+    ctx.strokeStyle = PRISM_PAL[(b.pzi + 2) % 6]; ctx.beginPath(); ctx.moveTo(-bk - L, -off); ctx.lineTo(-bk - 1, -off); ctx.stroke();
+    ctx.strokeStyle = PRISM_PAL[(b.pzi + 4) % 6]; ctx.beginPath(); ctx.moveTo(-bk * 2 - L, off); ctx.lineTo(-bk * 2 - 1, off); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+function spHitFx(b, e) {
+  const pr = b.sp === 'prism';
+  SPFX.push({ k: 'hit', big: pr ? 18 : 14, strong: pr, x: e.x, y: e.y, e, r: e.r, col: spColOf(b), t: 0, life: 0.3 });
+  if (SPFX.length > SPFX_MAX) SPFX.splice(0, SPFX.length - SPFX_MAX);
+}
+function spSplitFx(b, x, y) {
+  SPFX.push({ k: 'split', x, y, col: spColOf(b), t: 0, life: 0.3 });
+  if (SPFX.length > SPFX_MAX) SPFX.splice(0, SPFX.length - SPFX_MAX);
+}
+function drawSpFx(ctx) {
+  if (!SPFX.length) return;
+  const S = V.s;
+  for (const f of SPFX) {
+    const k = f.t / f.life; if (k >= 1) continue;
+    if (f.k === 'split') {
+      if (!onScreen(f.x, f.y, 60)) continue;
+      ctx.beginPath(); ctx.arc(sx(f.x), sy(f.y), (10 + 22 * k) * S, 0, TAU); ctx.strokeStyle = 'rgba(255,246,224,' + 0.75 * (1 - k) + ')'; ctx.lineWidth = 1.6 * S; ctx.stroke();
+      continue;
+    }
+    const live = f.e && !f.e.dead, ex = live ? f.e.x : f.x, ey = live ? f.e.y : f.y;
+    if (!onScreen(ex, ey, 40)) continue;
+    const X = sx(ex), Y = sy(ey), r = (live ? f.e.r : f.r) * S, a = 1 - k, ee = 1 - (1 - k) * (1 - k);
+    const rr = r + 2 * S + f.big * S * ee;
+    ctx.beginPath(); ctx.arc(X, Y, rr, 0, TAU);
+    ctx.strokeStyle = rfRgba(rfLight(f.col, 0.4), (f.strong ? 0.95 : 0.75) * a); ctx.lineWidth = (f.strong ? 2.2 : 1.5) * S; ctx.stroke();
+    const g = ctx.createRadialGradient(X, Y, 0, X, Y, r * 0.85);
+    g.addColorStop(0, 'rgba(255,255,255,' + 0.5 * a + ')'); g.addColorStop(1, rfRgba(f.col, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, Y, r * 0.85, 0, TAU); ctx.fill();
+  }
+}
+
 /* ---------- v197 (Chase): Arc Coil visual rework, exactly as in the approved mockup (visual only; damage, jumps, ranges, rates unchanged) ----------
    Base Arc Coil: soft-glow lavender bolt (layered strokes, white core) that thins a little per jump, white diamond node + coloured ring on each hit.
    Storm Coil: even periwinkle bolt over 5 jumps with small side branches. Overload Coil: bolt thickens and shifts lavender -> pink on each jump, nodes grow.
@@ -9161,6 +9255,7 @@ function drawShots(ctx, part) {   // part: undefined = all, 'pl' = player shots 
     if (b.rk) { drawRocketV2(ctx, b, X, Y, fx, fy); continue; }   // v196 (Chase): Rocket v2
     if (b.sn) { drawSniperV2(ctx, b, X, Y, fx, fy); continue; }   // v196 (Chase): Sniper v2
     if (b.pb) { drawPelletV3(ctx, b, X, Y, fx, fy); continue; }   // v196 (Chase): Pellet Burst v3
+    if (b.sp) { drawSpreadV2(ctx, b, X, Y, fx, fy); continue; }   // v199 (Chase): Spread Shot + crafts
     if (b.wave) { const w = b.w * V.s / 2; ctx.strokeStyle = b.col; ctx.lineWidth = 3.2 * V.dpr * (1 + (b.gl || 0) * 0.5); ctx.beginPath(); ctx.moveTo(X - fy * w, Y + fx * w); ctx.lineTo(X + fy * w, Y - fx * w); ctx.stroke();
       if (b.pz) { const bk = 5 * V.s; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.6 * V.dpr; ctx.strokeStyle = PRISM_PAL[(b.pzi + 2) % 6]; ctx.beginPath(); ctx.moveTo(X - fy * w - fx * bk, Y + fx * w - fy * bk); ctx.lineTo(X + fy * w - fx * bk, Y - fx * w - fy * bk); ctx.stroke(); ctx.strokeStyle = PRISM_PAL[(b.pzi + 4) % 6]; ctx.beginPath(); ctx.moveTo(X - fy * w - fx * bk * 2, Y + fx * w - fy * bk * 2); ctx.lineTo(X + fy * w - fx * bk * 2, Y - fx * w - fy * bk * 2); ctx.stroke(); ctx.globalAlpha = 1; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2 * V.dpr; ctx.beginPath(); ctx.moveTo(X - fy * w * 0.8, Y + fx * w * 0.8); ctx.lineTo(X + fy * w * 0.8, Y - fx * w * 0.8); ctx.stroke(); }
       continue; }
@@ -9181,6 +9276,7 @@ function drawShots(ctx, part) {   // part: undefined = all, 'pl' = player shots 
   if (part !== 'en') { drawRsFx(ctx, true); drawSnMarks(ctx); }   // v196: Rocket / Sniper / Pellet effects + Marker Shot reticle
   if (part !== 'en') drawArcFront(ctx);   // v197: Arc Coil node pings over enemies
   if (part !== 'en') drawFlames(ctx);   // v198: Flamethrower v3 plumes
+  if (part !== 'en') drawSpFx(ctx);   // v199: Spread Shot hit rings + prism split flash
   if (part !== 'pl') { drawBossFx(ctx); drawLate(ctx); }
   if (part !== 'en') drawExt(ctx);
   if (part !== 'pl') for (const b of EBUL) {   // Chase 2026-12-18: enemy projectiles match the colour of the enemy that fired them
@@ -12293,7 +12389,7 @@ function tick(dt) {
   { const [ix, iy] = inputVec(); if ((ix || iy) && !GS.moved) { GS.moved = true; hideHint(); } const spk = (GS._srT > GS.t ? 1 + RC.srush : 1) * RT.mSpd; movePlayer(ix * S.speed * spk * dt, iy * S.speed * spk * dt); }
   deckBarrier();
   guard('enemies', updateEnemies, dt); guard('portals', updatePortals, dt); guard('weapons', updateWeapons, dt); guard('mounts', updateMounts, dt); guard('drone', updateDrone, dt); guard('towers', twUpdate, dt); guard('events', evUpdate, dt); guard('bullets', updateBullets, dt); guard('ext', updateExt, dt); guard('lobs', updateLobs, dt); guard('zones', updateZones, dt); guard('loot', updateLoot, dt); guard('timers', updateTimers, dt); guard('trail', updateTrail, dt); guard('save', rsTick, dt);
-  for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); for (const f of WSFX) f.t += dt; for (let i = WSFX.length - 1; i >= 0; i--) if (WSFX[i].t >= WSFX[i].life) WSFX.splice(i, 1); for (const f of RFFX) f.t += dt; for (let i = RFFX.length - 1; i >= 0; i--) if (RFFX[i].t >= RFFX[i].life) RFFX.splice(i, 1); for (const f of RSFX) f.t += dt; for (let i = RSFX.length - 1; i >= 0; i--) if (RSFX[i].t >= RSFX[i].life) RSFX.splice(i, 1); for (const f of ARCFX) f.t += dt; for (let i = ARCFX.length - 1; i >= 0; i--) if (ARCFX[i].t >= ARCFX[i].life) ARCFX.splice(i, 1); if (FX.length > 420) FX = FX.slice(FX.length - 420);
+  for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); for (const f of WSFX) f.t += dt; for (let i = WSFX.length - 1; i >= 0; i--) if (WSFX[i].t >= WSFX[i].life) WSFX.splice(i, 1); for (const f of RFFX) f.t += dt; for (let i = RFFX.length - 1; i >= 0; i--) if (RFFX[i].t >= RFFX[i].life) RFFX.splice(i, 1); for (const f of SPFX) f.t += dt; for (let i = SPFX.length - 1; i >= 0; i--) if (SPFX[i].t >= SPFX[i].life) SPFX.splice(i, 1);   /* v199 */ for (const f of RSFX) f.t += dt; for (let i = RSFX.length - 1; i >= 0; i--) if (RSFX[i].t >= RSFX[i].life) RSFX.splice(i, 1); for (const f of ARCFX) f.t += dt; for (let i = ARCFX.length - 1; i >= 0; i--) if (ARCFX[i].t >= ARCFX[i].life) ARCFX.splice(i, 1); if (FX.length > 420) FX = FX.slice(FX.length - 420);
   for (const s of SHARDS_FX) s.t += dt; SHARDS_FX = SHARDS_FX.filter((s) => s.t < s.life);
 }
 function frame(dt) {
@@ -12306,7 +12402,7 @@ function frame(dt) {
   if (!UI.menuOn && !GS.over) {
     if (!paused()) for (let i = 0; i < SPEED && !GS.over; i++) tick(dt);
     if (!GS.active) updateStations(); else { GS.active.d = boxDist(GS.active, P.x, P.y); if (!SAVE.pauseShop) updateStations(); }
-  } else if (GS.over) { for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); for (const f of WSFX) f.t += dt; for (let i = WSFX.length - 1; i >= 0; i--) if (WSFX[i].t >= WSFX[i].life) WSFX.splice(i, 1); for (const f of RFFX) f.t += dt; for (let i = RFFX.length - 1; i >= 0; i--) if (RFFX[i].t >= RFFX[i].life) RFFX.splice(i, 1); for (const f of RSFX) f.t += dt; for (let i = RSFX.length - 1; i >= 0; i--) if (RSFX[i].t >= RSFX[i].life) RSFX.splice(i, 1); for (const f of ARCFX) f.t += dt; for (let i = ARCFX.length - 1; i >= 0; i--) if (ARCFX[i].t >= ARCFX[i].life) ARCFX.splice(i, 1); }
+  } else if (GS.over) { for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); for (const f of WSFX) f.t += dt; for (let i = WSFX.length - 1; i >= 0; i--) if (WSFX[i].t >= WSFX[i].life) WSFX.splice(i, 1); for (const f of RFFX) f.t += dt; for (let i = RFFX.length - 1; i >= 0; i--) if (RFFX[i].t >= RFFX[i].life) RFFX.splice(i, 1); for (const f of SPFX) f.t += dt; for (let i = SPFX.length - 1; i >= 0; i--) if (SPFX[i].t >= SPFX[i].life) SPFX.splice(i, 1);   /* v199 */ for (const f of RSFX) f.t += dt; for (let i = RSFX.length - 1; i >= 0; i--) if (RSFX[i].t >= RSFX[i].life) RSFX.splice(i, 1); for (const f of ARCFX) f.t += dt; for (let i = ARCFX.length - 1; i >= 0; i--) if (ARCFX[i].t >= ARCFX[i].life) ARCFX.splice(i, 1); }
   const pos = shooterPos(), k = 1 - Math.exp(-dt * 9); let lx = 0, ly = 0; const bo = WV.boss;
   if (bo && !bo.dead && !GS.over) { const bx = bo.x - pos.x, by = bo.y - pos.y, bd = Math.hypot(bx, by); if (bd < 700 && bd > 1) { const m = Math.min(bd * 0.35, 120) * (by < 0 ? 1.25 : 1); lx = bx / bd * m; ly = by / bd * m; } }
   GS.leadX = (GS.leadX || 0) + (lx - (GS.leadX || 0)) * (1 - Math.exp(-dt * 2.5)); GS.leadY = (GS.leadY || 0) + (ly - (GS.leadY || 0)) * (1 - Math.exp(-dt * 2.5));
