@@ -6452,18 +6452,21 @@ function fireWeapon0(w, d, a, tgt, echo) {
       break;
     }
     case 'arc': {
-      const hit = new Set(); let cur = tgt, k = 1, lastDm = 0; const pts = [[o.x, o.y]], jumps = d.jumps + S.pierce;
-      for (let i = 0; i < jumps && cur; i++) { hit.add(cur); pts.push([cur.x, cur.y]); const [dm] = rollDmg(d.dmg * k, scale); hurt(cur, dm, {}); lastDm = dm; k *= 1 + (d.jumpAmp || 0); cur = findTarget(cur.x, cur.y, d.jumpR, 'closest', false, hit); }
+      const hit = new Set(); let cur = tgt, k = 1, lastDm = 0; const pts = [[o.x, o.y]], jumps = d.jumps + S.pierce, arcRefs = [];
+      for (let i = 0; i < jumps && cur; i++) { hit.add(cur); pts.push([cur.x, cur.y]); arcRefs.push({ e: cur, p: [cur.x, cur.y] }); const [dm] = rollDmg(d.dmg * k, scale); hurt(cur, dm, {}); lastDm = dm; k *= 1 + (d.jumpAmp || 0); cur = findTarget(cur.x, cur.y, d.jumpR, 'closest', false, hit); }
       const last = hit.size ? [...hit].pop() : null;
       if (d.endZap && last) { let n = 0; SH.query(last.x, last.y, 90, (e) => { if (n >= 2 || hit.has(e)) return; n++; hurt(e, d.endZap * scale, {}); FX.push({ type: 'zap', pts: [[last.x, last.y], [e.x, e.y]], col, t: 0, life: 0.16 }); }); }
-      if (d.fork && last) { const ex = new Set(hit); for (let f = 0; f < d.fork; f++) { const e = findTarget(last.x, last.y, d.jumpR, 'closest', false, ex); if (!e) break; ex.add(e); const [dm] = rollDmg(d.dmg, scale); hurt(e, dm, {}); FX.push({ type: 'zap', pts: [[last.x, last.y], [e.x, e.y]], col, t: 0, life: 0.16 }); } }
+      if (d.fork && last) { const ex = new Set(hit); for (let f = 0; f < d.fork; f++) { const e = findTarget(last.x, last.y, d.jumpR, 'closest', false, ex); if (!e) break; ex.add(e); const [dm] = rollDmg(d.dmg, scale); hurt(e, dm, {}); if (w.id === 'arc') arPush({ kind: arKind(w) || 'base', src: [last.x, last.y], srcE: last, tg: [{ e, p: [e.x, e.y] }], j0: 1, pz: !!w.prism, col, seed: AR_SEQ++, t: 0, life: 0.36 }); else FX.push({ type: 'zap', pts: [[last.x, last.y], [e.x, e.y]], col, t: 0, life: 0.16 }); } }   // v197
       if (d.endBlast && last) { const r = d.endBlast * S.blastMul; areaHit(last.x, last.y, r, lastDm, null); FX.push({ type: 'blast', x: last.x, y: last.y, r, col, t: 0, life: 0.3 }); }
-      FX.push({ type: 'zap', pts, col, t: 0, life: 0.16 });
+      if (w.id === 'arc') arPush({ kind: arKind(w), src: pts[0], srcE: null, tg: arcRefs, j0: 0, pz: !!w.prism, col, seed: AR_SEQ++, t: 0, life: 0.36 });   // v197: Arc Coil rework look
+      else FX.push({ type: 'zap', pts, col, t: 0, life: 0.16 });
       break;
     }
     case 'static': {
       const list = []; SH.query(o.x, o.y, range, (e) => { list.push(e); }); list.sort((p, q) => Math.hypot(p.x - o.x, p.y - o.y) - Math.hypot(q.x - o.x, q.y - o.y));
-      for (const e of list.slice(0, d.zaps || 3)) { const [dm] = rollDmg(d.dmg, scale); hurt(e, dm, {}); if (d.zapSlow) applySlow(e, d.zapSlow, 1); FX.push({ type: 'zap', pts: [[o.x, o.y], [e.x, e.y]], col, t: 0, life: 0.14 }); }
+      const stRefs = [];   // v197: Static Field rework look
+      for (const e of list.slice(0, d.zaps || 3)) { const [dm] = rollDmg(d.dmg, scale); hurt(e, dm, {}); if (d.zapSlow) applySlow(e, d.zapSlow, 1); if (w.id === 'arc') stRefs.push({ e, p: [e.x, e.y] }); else FX.push({ type: 'zap', pts: [[o.x, o.y], [e.x, e.y]], col, t: 0, life: 0.14 }); }
+      if (stRefs.length) arPush({ kind: 'static', tg: stRefs, j0: 0, pz: !!w.prism, col, R: range, seed: AR_SEQ++, t: 0, life: 0.5 });
       break;
     }
   }
@@ -7989,6 +7992,7 @@ function renderGame(t) {
   // ----- trail, enemy bodies (bosses and mini bosses on top), shards -----
   drawTrail(ctx);
   drawFireRingsBack(ctx);   // v196: Fire Pulse v3 outer wavy glow, under enemies
+  drawArcBack(ctx);   // v197: Arc Coil bolts + Static Field, under enemies
   drawEnemyBodies(ctx);
   drawFpBurn(ctx);   // v196: thin ember ring on enemies burned by Fire Pulse
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -8666,6 +8670,127 @@ function drawRsFx(ctx, front) {
     }
   }
 }
+
+/* ---------- v197 (Chase): Arc Coil visual rework, exactly as in the approved mockup (visual only; damage, jumps, ranges, rates unchanged) ----------
+   Base Arc Coil: soft-glow lavender bolt (layered strokes, white core) that thins a little per jump, white diamond node + coloured ring on each hit.
+   Storm Coil: even periwinkle bolt over 5 jumps with small side branches. Overload Coil: bolt thickens and shifts lavender -> pink on each jump, nodes grow.
+   Static Field: dotted pale-blue field rim with 8 drifting node dots, soft field tint, faint discharge ring after each zap, bolts to the zapped enemies.
+   Plain strokes and fills only: no blur, no per-frame gradients. Own short, capped effect list. */
+const ARCFX = [], ARCFX_MAX = 40;
+const AR_VS = 0.72;          // mockup world units -> game world units (same as v196)
+const AR_MOCK_S = 1.21266;   // mockup sheet pixels per mockup world unit
+const AR_LIFE = 0.34, AR_PING = 0.36, AR_STATIC_LIFE = 0.26;
+const ACX_PAL = { base: '#c7b8ff', storm: '#a9a0ff', overload: '#d9b8ff', static: '#bfe0ff' };
+const AR_OVL = ['#c7b8ff', '#e0b0ff', '#ffd6f2'];
+let AR_SEQ = 0;
+const arEase = (u) => 1 - Math.pow(1 - u, 3);
+const arHsh = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+function arPush(f) { ARCFX.push(f); if (ARCFX.length > ARCFX_MAX) ARCFX.splice(0, ARCFX.length - ARCFX_MAX); }
+const arKind = (w) => w && w.id === 'arc' ? (w.craft === 'storm' || w.craft === 'overload' || w.craft === 'static' ? w.craft : 'base') : null;
+function arBoltPts(a, b, seed, jag, seg) {   // deterministic angular lightning polyline (mockup boltPts)
+  const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1;
+  const nx = -dy / d, ny = dx / d;
+  const n = Math.max(3, Math.round(d / seg));
+  const pts = [a];
+  for (let i = 1; i < n; i++) {
+    const u = i / n;
+    const off = ((i % 2) ? 1 : -1) * jag * (0.7 + 0.3 * arHsh(seed * 13 + i)) * Math.sqrt(Math.sin(u * Math.PI));
+    pts.push([a[0] + dx * u + nx * off, a[1] + dy * u + ny * off]);
+  }
+  pts.push(b);
+  return pts;
+}
+function arStroke(ctx, pts, col, a, w) {
+  if (a <= 0.005) return;
+  ctx.beginPath(); for (let i = 0; i < pts.length; i++) { const p = pts[i]; i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); }
+  ctx.strokeStyle = rfRgba(col, a); ctx.lineWidth = w; ctx.lineJoin = 'miter'; ctx.miterLimit = 3; ctx.lineCap = 'round'; ctx.stroke();
+}
+function arBolt(ctx, pts, col, a, w) {   // soft glow via layered strokes, coloured body, white core
+  arStroke(ctx, pts, col, 0.10 * a, w * 4.2);
+  arStroke(ctx, pts, col, 0.22 * a, w * 2.4);
+  arStroke(ctx, pts, col, 0.95 * a, w);
+  arStroke(ctx, pts, '#ffffff', 0.9 * a, w * 0.42);
+}
+function arRing(ctx, x, y, r, col, a, w) { if (r <= 0 || a <= 0.005) return; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.strokeStyle = rfRgba(col, a); ctx.lineWidth = w; ctx.stroke(); }
+const arPos = (p, e) => e && !e.dead ? [e.x, e.y] : p;
+function arJumpCol(f, j) {
+  if (f.pz) return f.kind === 'overload' ? PRISM_PAL[(prismIdx() + j) % 6] : prismCol();
+  if (f.kind === 'overload') return AR_OVL[Math.min(j, 2)];
+  return ACX_PAL[f.kind] || f.col;
+}
+function drawArcBack(ctx) {   // bolts + Static Field, under the enemy bodies (mockup order)
+  const S = V.s * AR_VS, seg = 34 / AR_MOCK_S * S, pos = shooterPos();
+  // Static Field: always-on field while a Static Field is equipped
+  if (GS && GS.weapons && GS.phase !== 'menu') for (const w of GS.weapons) {
+    if (!w || w.craft !== 'static' || w.inPrism) continue;
+    const d = weaponDef(w), R = d.range * GS.stats.rangeMul * V.s, px = sx(pos.x), py = sy(pos.y), t = GS.t;
+    const col = w.prism ? prismCol() : ACX_PAL.static;
+    ctx.fillStyle = rfRgba(col, 0.04); ctx.beginPath(); ctx.arc(px, py, R, 0, TAU); ctx.fill();
+    ctx.save(); ctx.setLineDash([3 * S, 9 * S]); ctx.lineDashOffset = -t * 12 * S;
+    arRing(ctx, px, py, R, col, 0.55, 1.6 * S); ctx.restore();
+    for (let i = 0; i < 8; i++) { const an = i * TAU / 8 + t * TAU / 6; ctx.beginPath(); ctx.arc(px + Math.cos(an) * R, py + Math.sin(an) * R, 2.4 * S, 0, TAU); ctx.fillStyle = w.prism ? rfRgba(rfLight(col, 0.6), 0.8) : 'rgba(232,246,255,0.8)'; ctx.fill(); }
+    break;
+  }
+  if (!ARCFX.length) return;
+  ctx.save();
+  for (const f of ARCFX) {
+    const age = f.t;
+    if (f.kind === 'static') {
+      const col = f.pz ? prismCol() : ACX_PAL.static, px = sx(pos.x), py = sy(pos.y);
+      if (age < 0.5) { const k = age / 0.5; arRing(ctx, px, py, f.R * V.s * (0.25 + 0.75 * arEase(k)), col, 0.35 * (1 - k), 1.4 * S); }
+      const a0 = age < AR_STATIC_LIFE ? 1 - age / AR_STATIC_LIFE : 0; if (a0 <= 0) continue;
+      const a = a0 * (0.85 + 0.15 * Math.sin(age * 90));
+      for (let j = 0; j < f.tg.length; j++) {
+        const q = arPos(f.tg[j].p, f.tg[j].e);
+        arBolt(ctx, arBoltPts([px, py], [sx(q[0]), sy(q[1])], f.seed * 5 + j + Math.floor(age * 30), 7 * S, seg), f.pz ? PRISM_PAL[(prismIdx() + j) % 6] : col, a, 2.4 * S);
+      }
+      continue;
+    }
+    if (age >= AR_LIFE) continue;
+    const flick = 0.85 + 0.15 * Math.sin(age * 90 + f.seed);
+    const a = (1 - age / AR_LIFE) * flick;
+    const src = f.srcE ? arPos(f.src, f.srcE) : f.kind === 'fork' ? f.src : pos;
+    let prev = [sx(src[0]), sy(src[1])];
+    for (let j = 0; j < f.tg.length; j++) {
+      const q = arPos(f.tg[j].p, f.tg[j].e), cur = [sx(q[0]), sy(q[1])];
+      const jj = f.j0 + j;
+      const pts = arBoltPts(prev, cur, f.seed * 7 + jj + Math.floor(age * 30), (f.kind === 'storm' ? 9 : 8) * S, seg);
+      let w = 2.6 * S;
+      if (f.kind === 'base') w = Math.max(1.2, 2.8 - 0.45 * jj) * S;
+      else if (f.kind === 'overload') w = (2.2 + 1.1 * Math.min(jj, 3)) * S;
+      else if (f.kind === 'fork') w = 2.2 * S;
+      const col = arJumpCol(f, jj);
+      arBolt(ctx, pts, col, a, w);
+      if (f.kind === 'storm' && jj > 0) {   // small side branch off a middle kink
+        const m = pts[Math.floor(pts.length / 2)], q2 = pts[Math.min(pts.length - 1, Math.floor(pts.length / 2) + 1)];
+        const an = Math.atan2(q2[1] - m[1], q2[0] - m[0]) + (arHsh(m[0]) > 0.5 ? 1 : -1) * 1.1;
+        const e2 = [m[0] + Math.cos(an) * 16 * S, m[1] + Math.sin(an) * 16 * S];
+        arStroke(ctx, [m, [(m[0] + e2[0]) / 2 + 2 * S, (m[1] + e2[1]) / 2 - 2 * S], e2], col, 0.7 * a, w * 0.55);
+      }
+      prev = cur;
+    }
+  }
+  ctx.restore();
+}
+function drawArcFront(ctx) {   // white diamond node + coloured ring on each struck enemy, over the bodies
+  if (!ARCFX.length) return;
+  const S = V.s * AR_VS;
+  for (const f of ARCFX) {
+    for (let j = 0; j < f.tg.length; j++) {
+      const ha = f.t - (f.kind === 'static' ? 0 : j * 0.035);
+      if (ha < 0 || ha >= AR_PING) continue;
+      const k = ha / AR_PING, a = 1 - k, eo = arEase(k), jj = f.j0 + j;
+      const size = f.kind === 'overload' ? 0.85 + 0.3 * Math.min(jj, 3) : 1;
+      const col = f.kind === 'static' ? (f.pz ? PRISM_PAL[(prismIdx() + j) % 6] : ACX_PAL.static) : (f.kind === 'overload' && !f.pz && jj >= 2 ? '#ffd6f2' : arJumpCol(f, jj));
+      const q = arPos(f.tg[j].p, f.tg[j].e), x = sx(q[0]), y = sy(q[1]);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4);
+      const s = (5 + 3 * (1 - k)) * S * size;
+      ctx.strokeStyle = 'rgba(255,255,255,' + 0.9 * a + ')'; ctx.lineWidth = 1.6 * S; ctx.strokeRect(-s, -s, 2 * s, 2 * s);
+      ctx.restore();
+      arRing(ctx, x, y, (8 + 16 * eo) * S * size, col, 0.75 * a, 1.6 * S);
+    }
+  }
+}
 function drawShots(ctx, part) {   // part: undefined = all, 'pl' = player shots only, 'en' = enemy shots/effects only (v83 blackout)
   ctx.lineCap = 'round';
   if (part !== 'en') for (const b of BUL) {
@@ -8701,6 +8826,7 @@ function drawShots(ctx, part) {   // part: undefined = all, 'pl' = player shots 
   if (part !== 'en') drawWsFx(ctx);   // v194: Wave Shot hit flashes / grind rings
   if (part !== 'en') drawRfFx(ctx);   // v195: Rapid Fire hit rings / shell cracks
   if (part !== 'en') { drawRsFx(ctx, true); drawSnMarks(ctx); }   // v196: Rocket / Sniper / Pellet effects + Marker Shot reticle
+  if (part !== 'en') drawArcFront(ctx);   // v197: Arc Coil node pings over enemies
   if (part !== 'pl') { drawBossFx(ctx); drawLate(ctx); }
   if (part !== 'en') drawExt(ctx);
   if (part !== 'pl') for (const b of EBUL) {   // Chase 2026-12-18: enemy projectiles match the colour of the enemy that fired them
@@ -11813,7 +11939,7 @@ function tick(dt) {
   { const [ix, iy] = inputVec(); if ((ix || iy) && !GS.moved) { GS.moved = true; hideHint(); } const spk = (GS._srT > GS.t ? 1 + RC.srush : 1) * RT.mSpd; movePlayer(ix * S.speed * spk * dt, iy * S.speed * spk * dt); }
   deckBarrier();
   guard('enemies', updateEnemies, dt); guard('portals', updatePortals, dt); guard('weapons', updateWeapons, dt); guard('mounts', updateMounts, dt); guard('drone', updateDrone, dt); guard('towers', twUpdate, dt); guard('events', evUpdate, dt); guard('bullets', updateBullets, dt); guard('ext', updateExt, dt); guard('lobs', updateLobs, dt); guard('zones', updateZones, dt); guard('loot', updateLoot, dt); guard('timers', updateTimers, dt); guard('trail', updateTrail, dt); guard('save', rsTick, dt);
-  for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); for (const f of WSFX) f.t += dt; for (let i = WSFX.length - 1; i >= 0; i--) if (WSFX[i].t >= WSFX[i].life) WSFX.splice(i, 1); for (const f of RFFX) f.t += dt; for (let i = RFFX.length - 1; i >= 0; i--) if (RFFX[i].t >= RFFX[i].life) RFFX.splice(i, 1); for (const f of RSFX) f.t += dt; for (let i = RSFX.length - 1; i >= 0; i--) if (RSFX[i].t >= RSFX[i].life) RSFX.splice(i, 1); if (FX.length > 420) FX = FX.slice(FX.length - 420);
+  for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); for (const f of WSFX) f.t += dt; for (let i = WSFX.length - 1; i >= 0; i--) if (WSFX[i].t >= WSFX[i].life) WSFX.splice(i, 1); for (const f of RFFX) f.t += dt; for (let i = RFFX.length - 1; i >= 0; i--) if (RFFX[i].t >= RFFX[i].life) RFFX.splice(i, 1); for (const f of RSFX) f.t += dt; for (let i = RSFX.length - 1; i >= 0; i--) if (RSFX[i].t >= RSFX[i].life) RSFX.splice(i, 1); for (const f of ARCFX) f.t += dt; for (let i = ARCFX.length - 1; i >= 0; i--) if (ARCFX[i].t >= ARCFX[i].life) ARCFX.splice(i, 1); if (FX.length > 420) FX = FX.slice(FX.length - 420);
   for (const s of SHARDS_FX) s.t += dt; SHARDS_FX = SHARDS_FX.filter((s) => s.t < s.life);
 }
 function frame(dt) {
@@ -11826,7 +11952,7 @@ function frame(dt) {
   if (!UI.menuOn && !GS.over) {
     if (!paused()) for (let i = 0; i < SPEED && !GS.over; i++) tick(dt);
     if (!GS.active) updateStations(); else { GS.active.d = boxDist(GS.active, P.x, P.y); if (!SAVE.pauseShop) updateStations(); }
-  } else if (GS.over) { for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); for (const f of WSFX) f.t += dt; for (let i = WSFX.length - 1; i >= 0; i--) if (WSFX[i].t >= WSFX[i].life) WSFX.splice(i, 1); for (const f of RFFX) f.t += dt; for (let i = RFFX.length - 1; i >= 0; i--) if (RFFX[i].t >= RFFX[i].life) RFFX.splice(i, 1); for (const f of RSFX) f.t += dt; for (let i = RSFX.length - 1; i >= 0; i--) if (RSFX[i].t >= RSFX[i].life) RSFX.splice(i, 1); }
+  } else if (GS.over) { for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); for (const f of WSFX) f.t += dt; for (let i = WSFX.length - 1; i >= 0; i--) if (WSFX[i].t >= WSFX[i].life) WSFX.splice(i, 1); for (const f of RFFX) f.t += dt; for (let i = RFFX.length - 1; i >= 0; i--) if (RFFX[i].t >= RFFX[i].life) RFFX.splice(i, 1); for (const f of RSFX) f.t += dt; for (let i = RSFX.length - 1; i >= 0; i--) if (RSFX[i].t >= RSFX[i].life) RSFX.splice(i, 1); for (const f of ARCFX) f.t += dt; for (let i = ARCFX.length - 1; i >= 0; i--) if (ARCFX[i].t >= ARCFX[i].life) ARCFX.splice(i, 1); }
   const pos = shooterPos(), k = 1 - Math.exp(-dt * 9); let lx = 0, ly = 0; const bo = WV.boss;
   if (bo && !bo.dead && !GS.over) { const bx = bo.x - pos.x, by = bo.y - pos.y, bd = Math.hypot(bx, by); if (bd < 700 && bd > 1) { const m = Math.min(bd * 0.35, 120) * (by < 0 ? 1.25 : 1); lx = bx / bd * m; ly = by / bd * m; } }
   GS.leadX = (GS.leadX || 0) + (lx - (GS.leadX || 0)) * (1 - Math.exp(-dt * 2.5)); GS.leadY = (GS.leadY || 0) + (ly - (GS.leadY || 0)) * (1 - Math.exp(-dt * 2.5));
