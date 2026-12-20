@@ -6179,7 +6179,7 @@ function rollDmg(base, scale) { let d = base * scale, crit = false; if (Math.ran
 
 /* ---------- projectiles ---------- */
 function bolt(o) { // x,y,a,spd,dmg,range,r,col,pierce + extras
-  const b = Object.assign({ t: 0, trav: 0, hit: null, pierce: 0, r: 4 }, o); b.vx = Math.cos(o.a) * o.spd; b.vy = Math.sin(o.a) * o.spd; b.x0 = o.x; b.y0 = o.y; b.dmg0 = b.dmg; b.range0 = b.range; if (!b.pz && o.w && o.w.prism) b.pz = 1; if (o.w) rfTag(b, o.w); if (b.pz) b.pzi = Math.max(0, PRISM_PAL.indexOf(b.col)); if (BUL.length >= BUL_MAX) { const cut = BUL.length - BUL_MAX + 100; for (let i = 0; i < cut; i++) BUL[i].dead = true; BUL = BUL.slice(cut); }
+  const b = Object.assign({ t: 0, trav: 0, hit: null, pierce: 0, r: 4 }, o); b.vx = Math.cos(o.a) * o.spd; b.vy = Math.sin(o.a) * o.spd; b.x0 = o.x; b.y0 = o.y; b.dmg0 = b.dmg; b.range0 = b.range; if (!b.pz && o.w && o.w.prism) b.pz = 1;   if (o.w) { rfTag(b, o.w); rsTag(b, o.w); }   // v196: Rocket / Sniper / Pellet Burst looks if (b.pz) b.pzi = Math.max(0, PRISM_PAL.indexOf(b.col)); if (BUL.length >= BUL_MAX) { const cut = BUL.length - BUL_MAX + 100; for (let i = 0; i < cut; i++) BUL[i].dead = true; BUL = BUL.slice(cut); }
   if (b.rf === 'spin') b.rfPh = Math.random() * TAU;   // v195: per-shot arc phase, like the mockup
   BUL.push(b); return b;
 }
@@ -6241,6 +6241,7 @@ function updateBullets(dt) {
     if (MINES.length && !b.dead) boltHitsMine(b, ox, oy, rad);
     if (wall && !b.dead) { b.dead = true; if (b.blast) explode(b, b.x, b.y); }
   }
+  for (const b of BUL) if (b.dead && b.sn === 'piercer' && !b.snDone) { b.snDone = 1; snDeadFx(b); }   // v196: Piercer beam fades
   BUL = BUL.filter((b) => !b.dead);
 }
 function segDist(ax, ay, bx, by, px, py) { const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy; let t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0; t = clamp(t, 0, 1); return Math.hypot(ax + dx * t - px, ay + dy * t - py); }
@@ -6260,7 +6261,7 @@ function onBoltHit(b, e) {
   hurt(e, dmg, b);
   if (took && b.finRefund && b.w) { b.w.ammo = Math.min(magOf(weaponDef(b.w)), b.w.ammo + 1); b.w.finT = GS.t + 2; }
   if (took && b.finZap) { const zp = []; SH.query(e.x, e.y, 70, (o) => { if (o !== e && !o.dead && zp.length < 3 && Math.hypot(o.x - e.x, o.y - e.y) <= 70 + o.r) zp.push(o); }); for (const o of zp) { hurt(o, (b.dmg0 || b.dmg) * b.finZap, {}); FX.push({ type: 'zap', pts: [[e.x, e.y], [o.x, o.y]], col: b.col, t: 0, life: 0.16 }); } }
-  if (b.marker) { for (const o of EN) if (o.markT > 0) o.markT = 0; e._twMark = false; e.markT = b.markT || 4; e.markA = b.markA || 0.25; e.markDur = e.markT; e.markPass = !!b.markPass; }
+  if (b.marker) { for (const o of EN) if (o.markT > 0) o.markT = 0; e._twMark = false; e.snMarkPz = !!b.pz; e.markT = b.markT || 4; e.markA = b.markA || 0.25; e.markDur = e.markT; e.markPass = !!b.markPass; }
   if (b.marker) e.markSlow = b.markSlow || 0;
   if (b.marker && b.markSlow) applySlow(e, b.markSlow, b.markT || 4);
   if (b.slow) applySlow(e, b.slow, b.slowT || 1);
@@ -6268,6 +6269,8 @@ function onBoltHit(b, e) {
   if (b.waveSlow) applySlow(e, b.waveSlow, 0.35);
   if (b.wave && b.wv && !b.crescent) wsHitFx(b, e);   // v194: tiny Wave Shot hit flash / grind ring
   if (b.rf) rfHitFx(b, e);   // v195: Rapid Fire hit ring / shell crack
+  if (b.sn) snHitFx(b, e, took);   // v196: Sniper hit / takeout / pierce effects
+  if (b.pb) pbHitFx(b, e);   // v196: Pellet Burst hit ping
   if (b.burn) applyBurn(e, b.burn, b.burnDps || 4);
   if (b.cloud) addZone(e.x, e.y, 46, 2, 0, 0.2, 'rgba(160,150,150,0.22)');
   if (b.split && !b.child) {
@@ -6296,12 +6299,13 @@ function explode(b, x, y) {
   const r = b.blast * GS.stats.blastMul;
   if (b.cluster) {
     const CG = ++CLUSTER_GRP;   // v93: one group per rocket, so its blasts share one outline
+    if (b.rk) rkBlastFx(b, x, y, r * 0.6, { thick: 4.5, life: 0.42 });   // v196: Cluster Rocket v2 centre ring (visual only)
     for (let i = 0; i < b.cluster; i++) {
-      const a = i / b.cluster * TAU + Math.random(), px = x + Math.cos(a) * r * 0.6, py = y + Math.sin(a) * r * 0.6; areaHit(px, py, r * 0.7, b.dmg, b); FX.push({ type: 'blast', x: px, y: py, r: r * 0.7, col: b.col, t: 0, life: 0.24, cl: 1, grp: CG });   // v93: cluster blasts are drawn as one clean merged outline (see drawClusterFx)
-      if (b.cluster2) for (const s of [-1, 1]) { const qx = px + Math.cos(a + s * 1.2) * r * 0.45, qy = py + Math.sin(a + s * 1.2) * r * 0.45; areaHit(qx, qy, r * 0.4, b.dmg * 0.5, b); FX.push({ type: 'blast', x: qx, y: qy, r: r * 0.4, col: b.col, t: 0, life: 0.2, cl: 2, grp: CG }); }
+      const a = i / b.cluster * TAU + Math.random(), px = x + Math.cos(a) * r * 0.6, py = y + Math.sin(a) * r * 0.6; areaHit(px, py, r * 0.7, b.dmg, b); if (b.rk) rkBlastFx(b, px, py, r * 0.7, { thick: 4.5, life: 0.46 }); else FX.push({ type: 'blast', x: px, y: py, r: r * 0.7, col: b.col, t: 0, life: 0.24, cl: 1, grp: CG });   // v93: cluster blasts are drawn as one clean merged outline (see drawClusterFx)
+      if (b.cluster2) for (const s of [-1, 1]) { const qx = px + Math.cos(a + s * 1.2) * r * 0.45, qy = py + Math.sin(a + s * 1.2) * r * 0.45; areaHit(qx, qy, r * 0.4, b.dmg * 0.5, b); if (b.rk) rkBlastFx(b, qx, qy, r * 0.4, { thick: 3.2, life: 0.36 }); else FX.push({ type: 'blast', x: qx, y: qy, r: r * 0.4, col: b.col, t: 0, life: 0.2, cl: 2, grp: CG }); }
     }
   }
-  else { areaHit(x, y, r, b.dmg, b); FX.push({ type: 'blast', x, y, r, col: b.col, t: 0, life: 0.32 }); }
+  else { areaHit(x, y, r, b.dmg, b); if (b.rk) rkBlastFx(b, x, y, r); else FX.push({ type: 'blast', x, y, r, col: b.col, t: 0, life: 0.32 }); }
   if (b.patch) addZone(x, y, r * 0.8, 2, b.patch * b.scale, 0, 'rgba(255,170,110,0.16)');
   if (b.crater) addZone(x, y, r, 3, 0, 0.3, 'rgba(190,170,255,0.14)');
   if (b.blastSlow) SH.query(x, y, r, (e) => { if (!e.dead) applySlow(e, b.blastSlow, 1); });
@@ -6423,6 +6427,7 @@ function fireWeapon0(w, d, a, tgt, echo) {
       break;
     }
     case 'ring': {
+      if (w.id === 'pellet') pbMuzzle(w, d, o);   // v196: Pellet Burst v3 thin muzzle ring
       const n = d.n, off = Math.random() * TAU;
       const shoot = (o2) => { for (let i = 0; i < n; i++) { B(off + (o2 || 0) + i / n * TAU, { spiral: d.spiral ? 2.4 * (d.spiralSpd || 1) * spinMulOf(w) : 0 }); if (d.spiralTwin) B(off + (i + 0.5) / n * TAU, { spiral: -2.4 * (d.spiralSpd || 1) * spinMulOf(w) }); } };
       shoot(0); if (d.spiralDouble) setTimeoutGame(() => shoot(d.ringHalf ? TAU / n / 2 : 0), 0.15);
@@ -6438,8 +6443,9 @@ function fireWeapon0(w, d, a, tgt, echo) {
       w.pulseN++; const freeze = d.freeze && w.pulseN % d.freeze === 0;
       const ring = () => {
         const [dm] = rollDmg(d.dmg, scale);
-        FX.push({ type: 'pulse', x: o.x, y: o.y, r: range, col: freeze ? '#ffffff' : col, t: 0, life: 0.45 });
-        SH.query(o.x, o.y, range, (e) => { hurt(e, dm, {}); if (d.slow) applySlow(e, d.slow, d.slowT || 1.5); if (freeze) { applyFreeze(e, d.freezeT || 0.75); if (d.frzAmp) e.frzAmp = Math.max(e.frzAmp || 0, d.frzAmp); if (d.shatter) e.shatter = true; } if (d.burnDps) applyBurn(e, d.burn, d.burnDps * scale); });
+        if (w.craft === 'firepulse') rsPush({ k: 'fire', x: o.x, y: o.y, R: range, col, pz: !!w.prism, ph: Math.random() * TAU, t: 0, life: 1.07 });   // v196: Fire Pulse v3 wavy fire ring
+        else FX.push({ type: 'pulse', x: o.x, y: o.y, r: range, col: freeze ? '#ffffff' : col, t: 0, life: 0.45 });
+        SH.query(o.x, o.y, range, (e) => { hurt(e, dm, {}); if (d.slow) applySlow(e, d.slow, d.slowT || 1.5); if (freeze) { applyFreeze(e, d.freezeT || 0.75); if (d.frzAmp) e.frzAmp = Math.max(e.frzAmp || 0, d.frzAmp); if (d.shatter) e.shatter = true; } if (d.burnDps) { applyBurn(e, d.burn, d.burnDps * scale); if (w.craft === 'firepulse') e.fpBurn = 1; } });
       };
       ring(); if (d.doubleRing) setTimeoutGame(ring, 0.2);
       if (d.hail) { const a0 = w.pulseN * 0.3; for (let i = 0; i < d.hail; i++) { const ang = a0 + i / d.hail * TAU, [sd] = rollDmg(d.shardDmg, scale); bolt({ x: o.x + Math.cos(ang) * 16, y: o.y + Math.sin(ang) * 16, a: ang, spd, dmg: sd, range: d.hailRange * S.rangeMul, r: 3, col, pierce: pierce + (d.shardPierce || 0), slow: d.slow, slowT: d.slowT, freezeHit: d.shardFreeze, scale, hk: d.hk, w }); } }
@@ -7976,13 +7982,15 @@ function renderGame(t) {
     g.setTransform(ca, sa, -sa, ca, sx(e.x) / 2, sy(e.y) / 2); if (fa < 1) g.globalAlpha = fa; g.drawImage(sp.g, -sp.gh, -sp.gh); if (fa < 1) g.globalAlpha = 1;
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
-  for (const b of BUL) { if (b.crescent || b.wv || b.rf || !onScreen(b.x, b.y, 40)) continue;   // v194: Wave Shot draws its own soft crescent halo; v195: Rapid Fire draws its own halo
+  for (const b of BUL) { if (b.crescent || b.wv || b.rf || b.rk || b.sn || b.pb || !onScreen(b.x, b.y, 40)) continue;   // v196: Rocket / Sniper / Pellet draw their own halo   // v194: Wave Shot draws its own soft crescent halo; v195: Rapid Fire draws its own halo
   const r = (b.wave ? 10 * (1 + (b.gl || 0) * 0.6) : b.r * 3.2 + 3) * V.s / 2, d = glowDot(b.col, Math.max(4, r * 2)); g.drawImage(d, sx(b.x) / 2 - d.width / 2, sy(b.y) / 2 - d.height / 2); }
   for (const b of EBUL) { if (!onScreen(b.x, b.y, 40) || (cullR && Math.hypot(b.x - P.x, b.y - P.y) > cullR)) continue; const d = enemyGlowDot(b.col || EB_RED, Math.max(4, b.r * 3 * V.s * EB_GLOW_K)), fa = masked ? evFade(b.x, b.y) : 1; if (fa < 1) g.globalAlpha = fa; g.drawImage(d, sx(b.x) / 2 - d.width / 2, sy(b.y) / 2 - d.height / 2); if (fa < 1) g.globalAlpha = 1; }
   ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; ctx.drawImage(glowCv, 0, 0, gw, gh, 0, 0, gw * 2, gh * 2); ctx.globalCompositeOperation = 'source-over';
   // ----- trail, enemy bodies (bosses and mini bosses on top), shards -----
   drawTrail(ctx);
+  drawFireRingsBack(ctx);   // v196: Fire Pulse v3 outer wavy glow, under enemies
   drawEnemyBodies(ctx);
+  drawFpBurn(ctx);   // v196: thin ember ring on enemies burned by Fire Pulse
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   for (const s of SHARDS_FX) { const sp = shardSprite(s.kind, s.rw, s.tier, s.sov), k = s.t / s.life; ctx.globalAlpha = (1 - k * k) * (masked ? evFade(s.x, s.y) : 1); const a = s.ang + s.vr * s.t;
     ctx.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(s.x + s.vx * s.t), sy(s.y + s.vy * s.t + 60 * s.t * s.t)); ctx.drawImage(sp.c, -sp.half, -sp.half); }
@@ -8040,7 +8048,7 @@ function drawEnemyBodies(ctx) {
     const sp = e._sp, a = sprAngle(e), fa = e._fa; ctx.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(e.x), sy(e.y)); if (fa < 1) ctx.globalAlpha = fa; ctx.drawImage(sp.c, -sp.half, -sp.half);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (e.kind === 'mender') { ctx.strokeStyle = 'rgba(61,220,132,0.16)'; ctx.lineWidth = 1.5 * V.dpr; ctx.beginPath(); ctx.arc(sx(e.x), sy(e.y), 95 * V.s, 0, TAU); ctx.stroke(); }
-    if (e.markT > 0 && !e._twMark) { ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.5 * V.dpr; ctx.setLineDash([4 * V.dpr, 4 * V.dpr]); ctx.beginPath(); ctx.arc(sx(e.x), sy(e.y), (e.r + 7) * V.s, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+    // v196: the old dashed white Marker Shot ring is replaced by the clean bracket reticle (drawSnMarks)
     if (LATE_KINDS[e.kind]) drawLateOver(ctx, e);
     if (e.mini) drawMiniMarks(ctx, e);
     if (fa < 1) ctx.globalAlpha = 1;
@@ -8299,6 +8307,365 @@ function drawRfFx(ctx) {
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, Y, r * 0.85, 0, TAU); ctx.fill();
   }
 }
+
+/* ---------- v196 (Chase): Rocket v2, Sniper v2 and Pellet Burst v3 looks, exactly as in the approved mockups (visual only; stats, speeds and hit rules unchanged) ----------
+   Rocket v2: clean sleek darts (Drill: pointed drill dart) with thin wakes; blasts are clean expanding rings only (Cluster: centre ring + one ring per split blast; Heavy Warhead: thick ring + one soft echo).
+   Sniper v2: razor slugs with thin trails; Base hit ring + 4 ticks; Finisher takeout = thin crimson ring + thin white X glint + quick flash; Marker Shot = clean gold bracket reticle; Piercer = thin beam + vertical slits.
+   Pellet Burst v3: diamond pellets (Heavy: faceted hex slugs, Spiral: curved wakes); Fire Pulse = smooth 3-layer rippling wavy fire ring + thin ember ring on enemies it burns.
+   Plain fills, strokes and gradients only, no blur. Hit effects live in their own short, capped list. */
+const RSFX = [], RSFX_MAX = 72;
+const RS_VS = 0.72;   // mockup world units -> game world units (mockup orb 15 / enemies ~18 vs game orb 14 / chaser 12)
+function rsPush(f) { RSFX.push(f); if (RSFX.length > RSFX_MAX) RSFX.splice(0, RSFX.length - RSFX_MAX); }
+function rsEase(u) { return 1 - Math.pow(1 - u, 3); }
+function rsGlow(ctx, x, y, r, col, a, k0) {   // soft glow: two low-alpha circle fills, no gradients, no sprites, no blur
+  if (a <= 0.005 || r <= 0) return;
+  const q = k0 || 0.75;
+  ctx.fillStyle = rfRgba(col, 0.16 * a); ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  ctx.fillStyle = rfRgba(rfLight(col, 0.6), Math.min(0.6, 0.42 * q) * a); ctx.beginPath(); ctx.arc(x, y, r * 0.5, 0, TAU); ctx.fill();
+}
+function rsTag(b, w) {
+  if (!w || b.pzc) return;
+  if (w.id === 'rocket') b.rk = w.craft === 'cluster' ? 'cluster' : w.craft === 'drill' ? 'drill' : w.craft === 'warhead' ? 'warhead' : 'base';
+  else if (w.id === 'sniper') b.sn = w.craft === 'finisher' ? 'finisher' : w.craft === 'marker' ? 'marker' : w.craft === 'longsight' ? 'piercer' : 'base';
+  else if (w.id === 'pellet' && !b.child) b.pb = w.craft === 'heavypellets' ? 'heavy' : w.craft === 'spiral' ? 'spiral' : 'base';
+}
+/* ---- Rocket v2 ---- */
+const RK_BODY = {
+  base:    { L: 46, W: 14, col: '#ffb27a', back: '#e8804a', tail: 44, tw: 7 },
+  cluster: { L: 46, W: 14, col: '#ffcf6b', back: '#d99a2e', tail: 44, tw: 7 },
+  drill:   { L: 56, W: 11, col: '#ff8f6b', back: '#d9553a', tail: 0,  tw: 0 },
+  warhead: { L: 54, W: 18, col: '#ff7a52', back: '#cf452c', tail: 50, tw: 9 },
+};
+function rkPath(ctx, kind, L, W) {
+  ctx.beginPath();
+  if (kind === 'drill') {
+    ctx.moveTo(L * 0.56, 0); ctx.lineTo(L * 0.08, -W * 0.5); ctx.lineTo(-L * 0.40, -W * 0.40);
+    ctx.quadraticCurveTo(-L * 0.48, 0, -L * 0.40, W * 0.40); ctx.lineTo(L * 0.08, W * 0.5); ctx.closePath();
+  } else {
+    const nose = kind === 'warhead' ? 0.50 : 0.54;
+    ctx.moveTo(L * nose, 0);
+    ctx.quadraticCurveTo(L * 0.22, -W * 0.52, -L * 0.16, -W * 0.48);
+    ctx.quadraticCurveTo(-L * 0.48, -W * 0.42, -L * 0.48, 0);
+    ctx.quadraticCurveTo(-L * 0.48, W * 0.42, -L * 0.16, W * 0.48);
+    ctx.quadraticCurveTo(L * 0.22, W * 0.52, L * nose, 0);
+    ctx.closePath();
+  }
+}
+function drawRocketV2(ctx, b, X, Y, fx, fy) {
+  const kind = b.rk, B = RK_BODY[kind], S = V.s * RS_VS, pz = !!b.pz, col = pz ? b.col : B.col, back = pz ? rfMix(b.col, '#000000', 0.25) : B.back;
+  ctx.save(); ctx.translate(X, Y); ctx.rotate(Math.atan2(fy, fx)); ctx.scale(S, S); ctx.lineCap = 'round';
+  // crisp thin fading wake
+  const wl = kind === 'warhead' ? 120 : 90, ww = kind === 'warhead' ? 4.2 : kind === 'drill' ? 2.6 : 3.0, back0 = Math.min(wl, b.trav + 10);
+  if (back0 > 4) {
+     const xm = (-back0 - B.L * 0.4) / 2;   // 2-segment fade instead of a per-bullet gradient
+     ctx.beginPath(); ctx.moveTo(-back0, 0); ctx.lineTo(xm, 0); ctx.strokeStyle = rfRgba(col, 0.22); ctx.lineWidth = ww; ctx.stroke();
+     ctx.beginPath(); ctx.moveTo(xm, 0); ctx.lineTo(-B.L * 0.4, 0); ctx.strokeStyle = rfRgba(rfLight(col, 0.3), 0.62); ctx.lineWidth = ww; ctx.stroke();
+  }
+  // soft halo
+  ctx.save(); ctx.scale(1.25, 1.7); rkPath(ctx, kind, B.L, B.W); ctx.fillStyle = rfRgba(col, 0.10); ctx.fill(); ctx.restore();
+  // short clean tapered tail (base/cluster/warhead)
+  if (B.tail > 0) {
+    const x0 = -B.L * 0.44, x1 = x0 - B.tail;
+    const g = ctx.createLinearGradient(x1, 0, x0, 0);
+    g.addColorStop(0, rfRgba(col, 0)); g.addColorStop(1, rfRgba(rfLight(col, 0.45), 0.9));
+    ctx.beginPath(); ctx.moveTo(x0, -B.tw * 0.5); ctx.lineTo(x1, 0); ctx.lineTo(x0, B.tw * 0.5); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
+  }
+  const g = ctx.createLinearGradient(-B.L * 0.5, 0, B.L * 0.55, 0);
+  g.addColorStop(0, rfRgba(back, 1)); g.addColorStop(0.55, rfRgba(col, 1)); g.addColorStop(1, rfRgba(rfLight(col, 0.7), 1));
+  rkPath(ctx, kind, B.L, B.W); ctx.fillStyle = g; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-B.L * 0.28, 0); ctx.lineTo(B.L * (kind === 'drill' ? 0.34 : 0.26), 0);
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = kind === 'drill' ? 1.8 : 2.2; ctx.stroke();
+  if (pz) {   // Prismatic: the same tight chromatic split trailing just behind the rocket
+    ctx.globalAlpha = 0.5; ctx.lineWidth = 1.4 * V.dpr / S;
+    ctx.strokeStyle = PRISM_PAL[(b.pzi + 2) % 6]; ctx.beginPath(); ctx.moveTo(-B.L * 0.5 - 22, -B.W * 0.75); ctx.lineTo(-B.L * 0.5 - 6, -B.W * 0.75); ctx.stroke();
+    ctx.strokeStyle = PRISM_PAL[(b.pzi + 4) % 6]; ctx.beginPath(); ctx.moveTo(-B.L * 0.5 - 34, B.W * 0.75); ctx.lineTo(-B.L * 0.5 - 18, B.W * 0.75); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+function rkBlastFx(b, x, y, r, o) {
+  const kind = b.rk, col = b.pz ? b.col : kind === 'cluster' ? '#ffcf6b' : kind === 'drill' ? '#ff8f6b' : kind === 'warhead' ? '#ff6a45' : '#ffb27a';
+  const f = Object.assign({ k: 'rkring', x, y, R: r, col, t: 0, life: 0.5, thick: 6 }, o || {});
+  if (kind === 'warhead') Object.assign(f, { life: 0.66, thick: 8, echo: true, flash: 0.36, flashR: 0.5, flashCol: '#ffe2c4' });
+  rsPush(f);
+}
+function drawRkRing(ctx, f) {
+  const S = V.s, k = f.t / f.life; if (k < 0 || k >= 1) return;
+  const X = sx(f.x), Y = sy(f.y), R = f.R / RS_VS;   // ring reaches the real blast radius; proportions follow the mockup
+  const a = Math.pow(1 - k, 1.3), eo = rsEase(k), rr = R * (0.28 + 0.72 * eo) * S * RS_VS, th = f.thick, col = f.col;
+  const fl = f.flash == null ? 0.32 : f.flash;
+  if (k < fl) { const q = 1 - k / fl; rsGlow(ctx, X, Y, R * (f.flashR || 0.55) * S * RS_VS * (0.7 + 0.3 * q), f.flashCol || '#fff2e0', q * q); }
+  const band = th * 2.2 * S * RS_VS;
+  ctx.beginPath(); ctx.arc(X, Y, rr, 0, TAU);   // soft halo band approximated by layered strokes (no per-frame gradients or sprites)
+  for (const [m, al] of [[3.2, 0.07], [1.9, 0.13]]) { ctx.strokeStyle = rfRgba(col, al * a); ctx.lineWidth = band * m; ctx.stroke(); }
+  ctx.beginPath(); ctx.arc(X, Y, rr, 0, TAU);
+  ctx.strokeStyle = rfRgba(col, 0.7 * a); ctx.lineWidth = th * S * RS_VS; ctx.stroke();
+  ctx.strokeStyle = rfRgba(rfLight(col, 0.6), 0.95 * a); ctx.lineWidth = th * 0.36 * S * RS_VS; ctx.stroke();
+  if (f.echo && k > 0.06) {
+    const ke = (k - 0.06) / 0.94, re = R * (0.2 + 0.5 * rsEase(ke)) * S * RS_VS;
+    ctx.beginPath(); ctx.arc(X, Y, re, 0, TAU);
+    ctx.strokeStyle = rfRgba(rfLight(col, 0.45), 0.45 * Math.pow(1 - ke, 1.3)); ctx.lineWidth = 1.8 * S * RS_VS; ctx.stroke();
+  }
+}
+/* ---- Sniper v2 ---- */
+const SN_LOOK = { base: { len: 62, wid: 9, col: '#ffffff', tail: '#aebbe0' }, finisher: { len: 64, wid: 10, col: '#ff8a95', tail: '#c8324a' }, marker: { len: 60, wid: 9.5, col: '#ffd35c', tail: '#d99a2b' }, piercer: { len: 92, wid: 7, col: '#8fd3ff', tail: '#3f86d6' } };
+function snSlugPath(ctx, L, W) {
+  ctx.beginPath(); ctx.moveTo(L * 0.55, 0);
+  ctx.quadraticCurveTo(L * 0.1, W * 0.5, -L * 0.45, W * 0.22); ctx.lineTo(-L * 0.45, -W * 0.22);
+  ctx.quadraticCurveTo(L * 0.1, -W * 0.5, L * 0.55, 0); ctx.closePath();
+}
+function snTrail(ctx, x0, y0, x1, y1, col, S, k, w) {
+  if (k <= 0.01 || Math.hypot(x1 - x0, y1 - y0) < 1) return;
+  const xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;   // 2-segment fade instead of a gradient
+
+  ctx.save(); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+  ctx.strokeStyle = rfRgba(col, 0.08 * k); ctx.lineWidth = w * 2.6 * S; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(xm, ym); ctx.strokeStyle = rfRgba(col, 0.3 * k); ctx.lineWidth = w * S; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(xm, ym); ctx.lineTo(x1, y1); ctx.strokeStyle = rfRgba(rfLight(col, 0.4), 0.85 * k); ctx.lineWidth = w * S; ctx.stroke(); ctx.restore();
+}
+function snCol(b) { return b.pz ? b.col : SN_LOOK[b.sn].col; }
+function drawSniperV2(ctx, b, X, Y, fx, fy) {
+  const kind = b.sn, L0 = SN_LOOK[kind], S = V.s * RS_VS, col = snCol(b), tail = b.pz ? rfMix(b.col, '#203050', 0.3) : L0.tail;
+  const len = L0.len, wid = L0.wid;
+  if (kind === 'piercer') {   // lingering thin beam line along the shot
+    const x0 = sx(b.x0), y0 = sy(b.y0);
+    ctx.save(); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(X, Y);
+    ctx.strokeStyle = rfRgba(col, 0.10); ctx.lineWidth = 7 * S; ctx.stroke(); const xm = (x0 + X) / 2, ym = (y0 + Y) / 2; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(xm, ym); ctx.strokeStyle = rfRgba(col, 0.18); ctx.lineWidth = 1.6 * S; ctx.stroke(); ctx.beginPath(); ctx.moveTo(xm, ym); ctx.lineTo(X, Y); ctx.strokeStyle = rfRgba(rfLight(col, 0.5), 0.55); ctx.lineWidth = 1.6 * S; ctx.stroke(); ctx.restore();
+  } else {
+    const tl = Math.min(kind === 'base' ? 110 : 90, Math.max(0, b.trav - 4));
+    snTrail(ctx, X - fx * (tl + 20 * RS_VS) * V.s, Y - fy * (tl + 20 * RS_VS) * V.s, X - fx * 20 * S, Y - fy * 20 * S, col, S, 0.9, 2.4);
+  }
+  if (kind === 'piercer') snTrail(ctx, X - fx * Math.min(120, b.trav) * V.s, Y - fy * Math.min(120, b.trav) * V.s, X - fx * 20 * S, Y - fy * 20 * S, col, S, 0.9, 2.0);
+  ctx.save(); ctx.translate(X, Y); ctx.rotate(Math.atan2(fy, fx)); ctx.scale(S, S);
+  for (const [m, al] of [[2.4, 0.05], [1.7, 0.1]]) { snSlugPath(ctx, len * (1 + (m - 1) * 0.08), wid * m); ctx.fillStyle = rfRgba(col, al); ctx.fill(); }
+  const g = ctx.createLinearGradient(-len * 0.45, 0, len * 0.55, 0);
+  g.addColorStop(0, rfRgba(tail, 0.85)); g.addColorStop(0.6, rfRgba(rfLight(col, 0.25), 0.98)); g.addColorStop(1, 'rgba(255,255,255,1)');
+  snSlugPath(ctx, len, wid); ctx.fillStyle = g; ctx.fill();
+  ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-len * 0.36, 0); ctx.lineTo(len * 0.46, 0);
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = Math.max(1, wid * 0.28); ctx.stroke();
+  if (kind === 'finisher') { const fc = b.pz ? rfLight(b.col, 0.1) : '#ff6f7d'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-14, s * 3); ctx.lineTo(-26, s * 9); ctx.lineTo(-22, s * 3); ctx.closePath(); ctx.fillStyle = rfRgba(fc, 0.9); ctx.fill(); } }
+  if (b.pz) {
+    ctx.globalAlpha = 0.5; ctx.lineWidth = 1.4 * V.dpr / S;
+    ctx.strokeStyle = PRISM_PAL[(b.pzi + 2) % 6]; ctx.beginPath(); ctx.moveTo(-len * 0.45 - 24, -wid * 0.9); ctx.lineTo(-len * 0.45 - 8, -wid * 0.9); ctx.stroke();
+    ctx.strokeStyle = PRISM_PAL[(b.pzi + 4) % 6]; ctx.beginPath(); ctx.moveTo(-len * 0.45 - 36, wid * 0.9); ctx.lineTo(-len * 0.45 - 20, wid * 0.9); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+function snHitFx(b, e, took) {
+  const kind = b.sn, col = snCol(b), a = Math.atan2(b.vy, b.vx);
+  if (kind === 'piercer') rsPush({ k: 'pierce', x: e.x, y: e.y, e, r: e.r, a, col, t: 0, life: 0.34 });
+  else if (kind === 'finisher' && took) rsPush({ k: 'finish', x: e.x, y: e.y, r: e.r, col: b.pz ? b.col : '#ff6f7d', t: 0, life: 0.5 });
+  else if (kind === 'marker') rsPush({ k: 'markhit', x: e.x, y: e.y, e, r: e.r, col: b.pz ? b.col : '#ffd35c', t: 0, life: 0.3 });
+  else rsPush({ k: 'snhit', x: e.x, y: e.y, e, r: e.r, col: kind === 'finisher' ? col : '#ffffff', t: 0, life: 0.38 });
+  if (kind !== 'piercer') {   // trail remains briefly
+    const s = Math.hypot(b.vx, b.vy) || 1, bx = b.vx / s, by = b.vy / s;
+    rsPush({ k: 'sntrail', x: b.x, y: b.y, bx, by, len: Math.min(110, b.trav), col, t: 0, life: 0.35 });
+  }
+}
+function snDeadFx(b) {   // Piercer beam fades out after the shot ends
+  if (b.sn !== 'piercer') return;
+  rsPush({ k: 'snbeam', x0: b.x0, y0: b.y0, x1: b.x, y1: b.y, col: snCol(b), t: 0, life: 0.55 });
+}
+function snBrackets(ctx, x, y, R, rot, col, a, lw, span) {
+  ctx.save(); ctx.lineCap = 'round';
+  for (let i = 0; i < 4; i++) { const c = rot + i * Math.PI / 2; ctx.beginPath(); ctx.arc(x, y, R, c - span, c + span); ctx.strokeStyle = rfRgba(col, a); ctx.lineWidth = lw; ctx.stroke(); }
+  ctx.restore();
+}
+let SN_MARK_PZ = false;
+function drawSnMarks(ctx) {   // Marker Shot reticle: clean gold bracket reticle (drawn over enemies)
+  const S = V.s * RS_VS;
+  for (const e of EN) {
+    if (e.dead || !(e.markT > 0) || e._twMark || !e._vis) continue;
+    const x = sx(e.x), y = sy(e.y), r = e.r, col = e.snMarkPz ? prismCol() : '#ffd35c';
+    const snap = Math.min(1, ((e.markDur || 4) - e.markT) / 0.18), vis = Math.min(1, e.markT / 0.3) * (e._fa == null ? 1 : e._fa);
+    const R = (r + (16 + 14 * (1 - rsEase(snap))) * RS_VS) * V.s;
+    snBrackets(ctx, x, y, R, GS.t * 0.6, col, 0.95 * vis, 2.6 * S, 0.36);
+    for (let i = 0; i < 4; i++) {
+      const an = i * Math.PI / 2;
+      ctx.beginPath(); ctx.moveTo(x + Math.cos(an) * (R + 6 * S), y + Math.sin(an) * (R + 6 * S)); ctx.lineTo(x + Math.cos(an) * (R - 4 * S), y + Math.sin(an) * (R - 4 * S));
+      ctx.strokeStyle = rfRgba(e.snMarkPz ? rfLight(col, 0.6) : '#fff4cf', 0.9 * vis); ctx.lineWidth = 1.8 * S; ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(x, y, r * V.s + 5 * S, 0, TAU);
+    ctx.strokeStyle = rfRgba(col, 0.45 * vis); ctx.lineWidth = 1.3 * S; ctx.stroke();
+  }
+}
+/* ---- Pellet Burst v3 ---- */
+const PB_LOOK = { base: { col: '#ffe6b0', tail: '#e8b46a' }, heavy: { col: '#ffd27a', tail: '#e39a3c' }, spiral: { col: '#f3c6ff', tail: '#c58cf0' } };
+function pbCol(b) { return b.pz ? b.col : PB_LOOK[b.pb].col; }
+function pbDiamond(ctx, len, wid, col, tail, a) {
+  for (const [m, al] of [[2.1, 0.05], [1.55, 0.1], [1.25, 0.16]]) {
+    ctx.beginPath(); ctx.moveTo(len * 0.55 * (1 + (m - 1) * 0.3), 0); ctx.lineTo(0, wid * m / 2); ctx.lineTo(-len * 0.45 * (1 + (m - 1) * 0.3), 0); ctx.lineTo(0, -wid * m / 2); ctx.closePath();
+    ctx.fillStyle = rfRgba(col, al * a); ctx.fill();
+  }
+  const g = ctx.createLinearGradient(-len * 0.45, 0, len * 0.55, 0);
+  g.addColorStop(0, rfRgba(tail, 0.9 * a)); g.addColorStop(0.6, rfRgba(rfLight(col, 0.35), 0.98 * a)); g.addColorStop(1, 'rgba(255,255,255,' + 0.98 * a + ')');
+  ctx.beginPath(); ctx.moveTo(len * 0.55, 0); ctx.lineTo(len * 0.08, wid / 2); ctx.lineTo(-len * 0.45, 0); ctx.lineTo(len * 0.08, -wid / 2); ctx.closePath();
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,' + 0.9 * a + ')'; ctx.lineWidth = Math.max(1, wid * 0.2); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-len * 0.28, 0); ctx.lineTo(len * 0.38, 0); ctx.stroke();
+}
+function pbHex(ctx, len, wid, col, tail, a) {
+  const P = (s) => [[len * 0.55 * s, 0], [len * 0.22 * s, wid / 2 * s], [-len * 0.42 * s, wid / 2 * s], [-len * 0.55 * s, 0], [-len * 0.42 * s, -wid / 2 * s], [len * 0.22 * s, -wid / 2 * s]];
+  const poly = (pts) => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); };
+  for (const [m, al] of [[1.9, 0.05], [1.45, 0.1], [1.2, 0.16]]) { poly(P(m)); ctx.fillStyle = rfRgba(col, al * a); ctx.fill(); }
+  const g = ctx.createLinearGradient(-len * 0.5, 0, len * 0.55, 0);
+  g.addColorStop(0, rfRgba(tail, 0.95 * a)); g.addColorStop(0.55, rfRgba(col, 0.98 * a)); g.addColorStop(1, rfRgba('#fff6dc', a));
+  poly(P(1)); ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,' + 0.55 * a + ')'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(len * 0.22, wid / 2); ctx.lineTo(len * 0.22, -wid / 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-len * 0.42, wid / 2); ctx.lineTo(-len * 0.42, -wid / 2); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,' + 0.9 * a + ')'; ctx.beginPath(); ctx.arc(len * 0.3, 0, wid * 0.16, 0, TAU); ctx.fill();
+}
+function drawPelletV3(ctx, b, X, Y, fx, fy) {
+  const kind = b.pb, S = V.s * RS_VS, col = pbCol(b), tail = b.pz ? rfMix(b.col, '#000000', 0.22) : PB_LOOK[kind].tail;
+  const a = Math.min(1, b.t / 0.05) * (b.range > 0 ? Math.max(0, Math.min(1, (b.range - b.trav) / (0.18 * Math.max(1, Math.hypot(b.vx, b.vy))))) : 1);
+  ctx.lineCap = 'round';
+  if (kind === 'spiral' && b.spiral) {   // curved wake: sample back along the spiral
+    const om = b.spiral, pts = [], tb = Math.min(0.22, b.t), N = 10;
+    let px = b.x, py = b.y, vx = b.vx, vy = b.vy;
+    pts.push([sx(px), sy(py)]);
+    for (let s = 1; s <= N; s++) { const dt = tb / N; px -= vx * dt; py -= vy * dt; const an = -om * dt, c = Math.cos(an), sn = Math.sin(an), nx = vx * c - vy * sn; vy = vx * sn + vy * c; vx = nx; pts.push([sx(px), sy(py)]); }
+    for (let s = 1; s < pts.length; s++) {
+      const k = 1 - (s - 0.5) / (pts.length - 1);
+      ctx.beginPath(); ctx.moveTo(pts[s][0], pts[s][1]); ctx.lineTo(pts[s - 1][0], pts[s - 1][1]);
+      ctx.strokeStyle = rfRgba(rfLight(col, 0.3), 0.7 * k * a); ctx.lineWidth = (0.6 + 2.2 * k) * S; ctx.stroke();
+    }
+  } else {
+    const back = kind === 'heavy' ? 46 : 34, grow = Math.min(1, Math.max(0.2, b.t / 0.12)), tl = Math.min(back * grow, Math.max(0, b.trav / RS_VS));
+    if (tl > 1) {
+      const x0 = X - fx * tl * S, y0 = Y - fy * tl * S, xm = (x0 + X) / 2, ym = (y0 + Y) / 2;   // 2-segment fade instead of a gradient
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(xm, ym); ctx.strokeStyle = rfRgba(col, 0.25 * 0.9 * a); ctx.lineWidth = (kind === 'heavy' ? 4.2 : 2.4) * S; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(xm, ym); ctx.lineTo(X, Y); ctx.strokeStyle = rfRgba(rfLight(col, 0.45), 0.62 * 0.9 * a); ctx.lineWidth = (kind === 'heavy' ? 4.2 : 2.4) * S; ctx.stroke();
+    }
+  }
+  ctx.save(); ctx.translate(X, Y); ctx.rotate(Math.atan2(fy, fx)); ctx.scale(S, S);
+  if (kind === 'heavy') pbHex(ctx, 30, 19, col, tail, a);
+  else if (kind === 'spiral') pbDiamond(ctx, 20, 9.5, col, tail, a);
+  else pbDiamond(ctx, 19, 10, col, tail, a);
+  if (b.pz) {
+    ctx.globalAlpha = 0.5 * a; ctx.lineWidth = 1.4 * V.dpr / S;
+    ctx.strokeStyle = PRISM_PAL[(b.pzi + 2) % 6]; ctx.beginPath(); ctx.moveTo(-22, -4); ctx.lineTo(-13, -4); ctx.stroke();
+    ctx.strokeStyle = PRISM_PAL[(b.pzi + 4) % 6]; ctx.beginPath(); ctx.moveTo(-30, 4); ctx.lineTo(-21, 4); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+function pbHitFx(b, e) {
+  const heavy = b.pb === 'heavy';
+  rsPush({ k: 'ping', x: b.x, y: b.y, col: pbCol(b), size: heavy ? 1.25 : 0.85, t: 0, life: 0.3 });
+}
+function pbMuzzle(w, d, o) {
+  rsPush({ k: 'muz', w, x: o.x, y: o.y, col: w.prism ? d.col : d.craft === 'heavypellets' ? '#ffd27a' : d.craft === 'spiral' ? '#f3c6ff' : '#ffe6b0', t: 0, life: 0.18 });
+}
+/* Fire Pulse v3: smooth wavy, fiery expanding ring. No pellets, dashes, spikes or ticks on the rim. */
+function fpWavy(ctx, cx, cy, R, S, t, ph, ampScale, off) {
+  const N = 120, amp = Math.min(11, 3.5 + R / S * 0.04) * S * ampScale;
+  ctx.beginPath();
+  for (let i = 0; i <= N; i++) {
+    const an = i / N * TAU, w = 0.62 * Math.sin(7 * an + t * 5.0 + ph) + 0.38 * Math.sin(11 * an - t * 3.6 + ph * 1.7);
+    const rr = R + off * S + amp * w + amp * 0.18 * Math.max(0, w) * w;
+    const x = cx + Math.cos(an) * rr, y = cy + Math.sin(an) * rr;
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  }
+  ctx.closePath();
+}
+function drawFireRingV3(ctx, f, front) {
+  const S = V.s * RS_VS, dur = 0.72, age = f.t, u = Math.min(1, age / dur), fade = age > dur ? Math.max(0, 1 - (age - dur) / 0.35) : 1;
+  const R = (24 + (f.R / RS_VS - 24) * (1 - Math.pow(1 - u, 1.6))) * S, grow = Math.min(1, age / 0.1), ph = (f.ph || 0) * 1.3, cx = sx(f.x), cy = sy(f.y);
+  const pz = !!f.pz, C1 = pz ? rfMix(f.col, '#e8451a', 0.35) : '#e8451a', C2 = pz ? f.col : '#ff6a22', C3 = pz ? rfLight(f.col, 0.3) : '#ffae45';
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (!front) {
+    for (const [w, al, off] of [[34, 0.05, 1], [26, 0.07, 0], [19, 0.10, -1], [13, 0.14, -2]]) {
+      fpWavy(ctx, cx, cy, R, S, age, ph, 1.15, off);
+      ctx.strokeStyle = rfRgba(C1, al * fade * grow); ctx.lineWidth = w * S; ctx.stroke();
+    }
+  } else {
+    fpWavy(ctx, cx, cy, R, S, age, ph, 1.0, 0);
+    ctx.strokeStyle = rfRgba(C2, 0.55 * fade * grow); ctx.lineWidth = 8 * S; ctx.stroke();
+    ctx.strokeStyle = rfRgba(C3, 0.98 * fade * grow); ctx.lineWidth = 4.0 * S; ctx.stroke();
+    fpWavy(ctx, cx, cy, R, S, age + 0.05, ph + 0.35, 0.82, -0.6);
+    ctx.strokeStyle = 'rgba(255,246,214,' + 0.98 * fade * grow * (1 - u * 0.25) + ')'; ctx.lineWidth = 1.7 * S; ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawFireRingsBack(ctx) { for (const f of RSFX) if (f.k === 'fire') drawFireRingV3(ctx, f, false); }
+function drawFpBurn(ctx) {   // thin clean ember ring around enemies burned by Fire Pulse
+  const S = V.s * RS_VS;
+  for (const e of EN) {
+    if (e.dead || !(e.burnT > 0) || !(e.fpBurn > 0) || !e._vis) continue;
+    const b = Math.min(1, e.burnT / 0.3) * (e._fa == null ? 1 : e._fa);
+    ctx.beginPath(); ctx.arc(sx(e.x), sy(e.y), e.r * V.s + 4.5 * S, 0, TAU);
+    ctx.strokeStyle = 'rgba(255,179,71,' + 0.85 * b + ')'; ctx.lineWidth = 1.8 * S; ctx.stroke();
+  }
+}
+/* ---- shared effect drawing ---- */
+function drawRsFx(ctx, front) {
+  if (!RSFX.length) return;
+  const S = V.s * RS_VS;
+  for (const f of RSFX) {
+    if (f.k === 'fire') { if (front) drawFireRingV3(ctx, f, true); continue; }
+    if (!front) continue;
+    const live = f.e && !f.e.dead, ex = live ? f.e.x : f.x, ey = live ? f.e.y : f.y;
+    const X = sx(ex), Y = sy(ey), r = live ? f.e.r : f.r, k = f.t / f.life; if (k >= 1) continue;
+    if (f.k === 'rkring') { drawRkRing(ctx, f); continue; }
+    if (f.k === 'snhit') {
+      const a = 1 - k, eo = rsEase(k);
+      rsGlow(ctx, X, Y, (r + 14 * RS_VS) * V.s, f.col, a * 0.9, 0.55);
+      ctx.beginPath(); ctx.arc(X, Y, r * V.s + (4 + 22 * eo) * S, 0, TAU);
+      ctx.strokeStyle = rfRgba(f.col, 0.8 * a); ctx.lineWidth = 1.8 * S; ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        const an = i * Math.PI / 2 + Math.PI / 4, r0 = r * V.s + (8 + 20 * eo) * S, r1 = r0 + 9 * S * a;
+        ctx.beginPath(); ctx.moveTo(X + Math.cos(an) * r0, Y + Math.sin(an) * r0); ctx.lineTo(X + Math.cos(an) * r1, Y + Math.sin(an) * r1);
+        ctx.strokeStyle = rfRgba(f.col, 0.85 * a); ctx.lineWidth = 1.8 * S; ctx.stroke();
+      }
+    } else if (f.k === 'pierce') {
+      const a = 1 - k, L2 = r * V.s + (6 + 6 * k) * S, nx = -Math.sin(f.a), ny = Math.cos(f.a);
+      ctx.save(); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(X - nx * L2, Y - ny * L2); ctx.lineTo(X + nx * L2, Y + ny * L2);
+      ctx.strokeStyle = rfRgba(f.col, 0.3 * a); ctx.lineWidth = 6 * S; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,' + 0.95 * a + ')'; ctx.lineWidth = 2.2 * S; ctx.stroke();
+      ctx.restore();
+      rsGlow(ctx, X, Y, r * 1.1 * V.s, f.col, a * 0.7, 0.55);
+    } else if (f.k === 'finish') {
+      const a2 = f.t, rr = r * V.s;
+      const a = Math.pow(1 - k, 1.4), eo = rsEase(k), R = rr + (2 + 34 * eo) * S;
+      if (a2 < 0.16) { const q = 1 - a2 / 0.16; rsGlow(ctx, X, Y, rr + 12 * S, '#ffffff', q * q, 0.55); }
+      ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU);
+      ctx.strokeStyle = rfRgba(f.col, 0.9 * a); ctx.lineWidth = 2.0 * S; ctx.stroke();
+      const kx = a2 / 0.34;
+      if (kx < 1) {
+        const ax = Math.pow(1 - kx, 1.2), ex2 = rsEase(kx), Lx = rr * 0.9 + 16 * S * ex2, gap = 3 * S;
+        ctx.save(); ctx.lineCap = 'round';
+        for (const an of [Math.PI / 4, -Math.PI / 4]) {
+          const c = Math.cos(an), sn = Math.sin(an);
+          for (const sg of [-1, 1]) {
+            ctx.beginPath(); ctx.moveTo(X + c * gap * sg, Y + sn * gap * sg); ctx.lineTo(X + c * Lx * sg, Y + sn * Lx * sg);
+            ctx.strokeStyle = 'rgba(255,243,244,' + 0.95 * ax + ')'; ctx.lineWidth = 1.5 * S; ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+    } else if (f.k === 'markhit') {
+      rsGlow(ctx, X, Y, (r + 14 * RS_VS) * V.s, f.col, 1 - k, 0.55);
+    } else if (f.k === 'sntrail') {
+      snTrail(ctx, X - f.bx * f.len * V.s, Y - f.by * f.len * V.s, X, Y, f.col, S, (1 - k) * 0.8, 2.2);
+    } else if (f.k === 'snbeam') {
+      const x0 = sx(f.x0), y0 = sy(f.y0), x1 = sx(f.x1), y1 = sy(f.y1), kk = 1 - k;
+      ctx.save(); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+      ctx.strokeStyle = rfRgba(f.col, 0.10 * kk); ctx.lineWidth = 7 * S; ctx.stroke(); const xm = (x0 + x1) / 2, ym = (y0 + y1) / 2; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(xm, ym); ctx.strokeStyle = rfRgba(f.col, 0.18 * kk); ctx.lineWidth = 1.6 * S; ctx.stroke(); ctx.beginPath(); ctx.moveTo(xm, ym); ctx.lineTo(x1, y1); ctx.strokeStyle = rfRgba(rfLight(f.col, 0.5), 0.55 * kk); ctx.lineWidth = 1.6 * S; ctx.stroke(); ctx.restore();
+    } else if (f.k === 'ping') {
+      const a = 1 - k, e2 = rsEase(k);
+      rsGlow(ctx, X, Y, 14 * S * f.size, f.col, a, 0.55);
+      ctx.beginPath(); ctx.arc(X, Y, (4 + 12 * e2) * S * f.size, 0, TAU);
+      ctx.strokeStyle = rfRgba(rfLight(f.col, 0.5), 0.8 * a); ctx.lineWidth = 1.5 * S; ctx.stroke();
+    } else if (f.k === 'muz') {
+      const mz = 1 - k, px = sx(f.w && f.w.x != null ? f.x : f.x), pos = shooterPos();
+      ctx.beginPath(); ctx.arc(sx(pos.x), sy(pos.y), (17 + 12 * (1 - mz)) * S, 0, TAU);
+      ctx.strokeStyle = rfRgba(f.w && f.w.prism ? prismCol() : f.col, 0.7 * mz); ctx.lineWidth = 1.6 * S; ctx.stroke();
+    }
+  }
+}
 function drawShots(ctx, part) {   // part: undefined = all, 'pl' = player shots only, 'en' = enemy shots/effects only (v83 blackout)
   ctx.lineCap = 'round';
   if (part !== 'en') for (const b of BUL) {
@@ -8313,6 +8680,9 @@ function drawShots(ctx, part) {   // part: undefined = all, 'pl' = player shots 
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4 * V.dpr; ctx.beginPath(); for (let i = 4; i <= N - 4; i++) i === 4 ? ctx.moveTo(pts[i][0], pts[i][1]) : ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke(); continue; }
     if (b.wave && b.wv) { drawWaveV2(ctx, b, X, Y, fx, fy); continue; }   // v194 (Chase): minimal crescent Wave Shot + crafts
     if (b.rf) { drawRapidV2(ctx, b, X, Y, fx, fy); continue; }   // v195 (Chase): minimal Rapid Fire + crafts
+    if (b.rk) { drawRocketV2(ctx, b, X, Y, fx, fy); continue; }   // v196 (Chase): Rocket v2
+    if (b.sn) { drawSniperV2(ctx, b, X, Y, fx, fy); continue; }   // v196 (Chase): Sniper v2
+    if (b.pb) { drawPelletV3(ctx, b, X, Y, fx, fy); continue; }   // v196 (Chase): Pellet Burst v3
     if (b.wave) { const w = b.w * V.s / 2; ctx.strokeStyle = b.col; ctx.lineWidth = 3.2 * V.dpr * (1 + (b.gl || 0) * 0.5); ctx.beginPath(); ctx.moveTo(X - fy * w, Y + fx * w); ctx.lineTo(X + fy * w, Y - fx * w); ctx.stroke();
       if (b.pz) { const bk = 5 * V.s; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.6 * V.dpr; ctx.strokeStyle = PRISM_PAL[(b.pzi + 2) % 6]; ctx.beginPath(); ctx.moveTo(X - fy * w - fx * bk, Y + fx * w - fy * bk); ctx.lineTo(X + fy * w - fx * bk, Y - fx * w - fy * bk); ctx.stroke(); ctx.strokeStyle = PRISM_PAL[(b.pzi + 4) % 6]; ctx.beginPath(); ctx.moveTo(X - fy * w - fx * bk * 2, Y + fx * w - fy * bk * 2); ctx.lineTo(X + fy * w - fx * bk * 2, Y - fx * w - fy * bk * 2); ctx.stroke(); ctx.globalAlpha = 1; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2 * V.dpr; ctx.beginPath(); ctx.moveTo(X - fy * w * 0.8, Y + fx * w * 0.8); ctx.lineTo(X + fy * w * 0.8, Y - fx * w * 0.8); ctx.stroke(); }
       continue; }
@@ -8330,6 +8700,7 @@ function drawShots(ctx, part) {   // part: undefined = all, 'pl' = player shots 
   }
   if (part !== 'en') drawWsFx(ctx);   // v194: Wave Shot hit flashes / grind rings
   if (part !== 'en') drawRfFx(ctx);   // v195: Rapid Fire hit rings / shell cracks
+  if (part !== 'en') { drawRsFx(ctx, true); drawSnMarks(ctx); }   // v196: Rocket / Sniper / Pellet effects + Marker Shot reticle
   if (part !== 'pl') { drawBossFx(ctx); drawLate(ctx); }
   if (part !== 'en') drawExt(ctx);
   if (part !== 'pl') for (const b of EBUL) {   // Chase 2026-12-18: enemy projectiles match the colour of the enemy that fired them
@@ -11442,7 +11813,7 @@ function tick(dt) {
   { const [ix, iy] = inputVec(); if ((ix || iy) && !GS.moved) { GS.moved = true; hideHint(); } const spk = (GS._srT > GS.t ? 1 + RC.srush : 1) * RT.mSpd; movePlayer(ix * S.speed * spk * dt, iy * S.speed * spk * dt); }
   deckBarrier();
   guard('enemies', updateEnemies, dt); guard('portals', updatePortals, dt); guard('weapons', updateWeapons, dt); guard('mounts', updateMounts, dt); guard('drone', updateDrone, dt); guard('towers', twUpdate, dt); guard('events', evUpdate, dt); guard('bullets', updateBullets, dt); guard('ext', updateExt, dt); guard('lobs', updateLobs, dt); guard('zones', updateZones, dt); guard('loot', updateLoot, dt); guard('timers', updateTimers, dt); guard('trail', updateTrail, dt); guard('save', rsTick, dt);
-  for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); for (const f of WSFX) f.t += dt; for (let i = WSFX.length - 1; i >= 0; i--) if (WSFX[i].t >= WSFX[i].life) WSFX.splice(i, 1); for (const f of RFFX) f.t += dt; for (let i = RFFX.length - 1; i >= 0; i--) if (RFFX[i].t >= RFFX[i].life) RFFX.splice(i, 1); if (FX.length > 420) FX = FX.slice(FX.length - 420);
+  for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); for (const f of WSFX) f.t += dt; for (let i = WSFX.length - 1; i >= 0; i--) if (WSFX[i].t >= WSFX[i].life) WSFX.splice(i, 1); for (const f of RFFX) f.t += dt; for (let i = RFFX.length - 1; i >= 0; i--) if (RFFX[i].t >= RFFX[i].life) RFFX.splice(i, 1); for (const f of RSFX) f.t += dt; for (let i = RSFX.length - 1; i >= 0; i--) if (RSFX[i].t >= RSFX[i].life) RSFX.splice(i, 1); if (FX.length > 420) FX = FX.slice(FX.length - 420);
   for (const s of SHARDS_FX) s.t += dt; SHARDS_FX = SHARDS_FX.filter((s) => s.t < s.life);
 }
 function frame(dt) {
@@ -11455,7 +11826,7 @@ function frame(dt) {
   if (!UI.menuOn && !GS.over) {
     if (!paused()) for (let i = 0; i < SPEED && !GS.over; i++) tick(dt);
     if (!GS.active) updateStations(); else { GS.active.d = boxDist(GS.active, P.x, P.y); if (!SAVE.pauseShop) updateStations(); }
-  } else if (GS.over) { for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); for (const f of WSFX) f.t += dt; for (let i = WSFX.length - 1; i >= 0; i--) if (WSFX[i].t >= WSFX[i].life) WSFX.splice(i, 1); for (const f of RFFX) f.t += dt; for (let i = RFFX.length - 1; i >= 0; i--) if (RFFX[i].t >= RFFX[i].life) RFFX.splice(i, 1); }
+  } else if (GS.over) { for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); for (const f of WSFX) f.t += dt; for (let i = WSFX.length - 1; i >= 0; i--) if (WSFX[i].t >= WSFX[i].life) WSFX.splice(i, 1); for (const f of RFFX) f.t += dt; for (let i = RFFX.length - 1; i >= 0; i--) if (RFFX[i].t >= RFFX[i].life) RFFX.splice(i, 1); for (const f of RSFX) f.t += dt; for (let i = RSFX.length - 1; i >= 0; i--) if (RSFX[i].t >= RSFX[i].life) RSFX.splice(i, 1); }
   const pos = shooterPos(), k = 1 - Math.exp(-dt * 9); let lx = 0, ly = 0; const bo = WV.boss;
   if (bo && !bo.dead && !GS.over) { const bx = bo.x - pos.x, by = bo.y - pos.y, bd = Math.hypot(bx, by); if (bd < 700 && bd > 1) { const m = Math.min(bd * 0.35, 120) * (by < 0 ? 1.25 : 1); lx = bx / bd * m; ly = by / bd * m; } }
   GS.leadX = (GS.leadX || 0) + (lx - (GS.leadX || 0)) * (1 - Math.exp(-dt * 2.5)); GS.leadY = (GS.leadY || 0) + (ly - (GS.leadY || 0)) * (1 - Math.exp(-dt * 2.5));
