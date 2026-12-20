@@ -6179,7 +6179,8 @@ function rollDmg(base, scale) { let d = base * scale, crit = false; if (Math.ran
 
 /* ---------- projectiles ---------- */
 function bolt(o) { // x,y,a,spd,dmg,range,r,col,pierce + extras
-  const b = Object.assign({ t: 0, trav: 0, hit: null, pierce: 0, r: 4 }, o); b.vx = Math.cos(o.a) * o.spd; b.vy = Math.sin(o.a) * o.spd; b.x0 = o.x; b.y0 = o.y; b.dmg0 = b.dmg; b.range0 = b.range; if (!b.pz && o.w && o.w.prism) b.pz = 1; if (b.pz) b.pzi = Math.max(0, PRISM_PAL.indexOf(b.col)); if (BUL.length >= BUL_MAX) { const cut = BUL.length - BUL_MAX + 100; for (let i = 0; i < cut; i++) BUL[i].dead = true; BUL = BUL.slice(cut); }
+  const b = Object.assign({ t: 0, trav: 0, hit: null, pierce: 0, r: 4 }, o); b.vx = Math.cos(o.a) * o.spd; b.vy = Math.sin(o.a) * o.spd; b.x0 = o.x; b.y0 = o.y; b.dmg0 = b.dmg; b.range0 = b.range; if (!b.pz && o.w && o.w.prism) b.pz = 1; if (o.w) rfTag(b, o.w); if (b.pz) b.pzi = Math.max(0, PRISM_PAL.indexOf(b.col)); if (BUL.length >= BUL_MAX) { const cut = BUL.length - BUL_MAX + 100; for (let i = 0; i < cut; i++) BUL[i].dead = true; BUL = BUL.slice(cut); }
+  if (b.rf === 'spin') b.rfPh = Math.random() * TAU;   // v195: per-shot arc phase, like the mockup
   BUL.push(b); return b;
 }
 const BUL_MAX = 900;   // v67: sane live-bullet ceiling for phones
@@ -6266,6 +6267,7 @@ function onBoltHit(b, e) {
   if (b.freezeHit) applyFreeze(e, b.freezeHit);
   if (b.waveSlow) applySlow(e, b.waveSlow, 0.35);
   if (b.wave && b.wv && !b.crescent) wsHitFx(b, e);   // v194: tiny Wave Shot hit flash / grind ring
+  if (b.rf) rfHitFx(b, e);   // v195: Rapid Fire hit ring / shell crack
   if (b.burn) applyBurn(e, b.burn, b.burnDps || 4);
   if (b.cloud) addZone(e.x, e.y, 46, 2, 0, 0.2, 'rgba(160,150,150,0.22)');
   if (b.split && !b.child) {
@@ -7974,7 +7976,7 @@ function renderGame(t) {
     g.setTransform(ca, sa, -sa, ca, sx(e.x) / 2, sy(e.y) / 2); if (fa < 1) g.globalAlpha = fa; g.drawImage(sp.g, -sp.gh, -sp.gh); if (fa < 1) g.globalAlpha = 1;
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
-  for (const b of BUL) { if (b.crescent || b.wv || !onScreen(b.x, b.y, 40)) continue;   // v194: Wave Shot draws its own soft crescent halo
+  for (const b of BUL) { if (b.crescent || b.wv || b.rf || !onScreen(b.x, b.y, 40)) continue;   // v194: Wave Shot draws its own soft crescent halo; v195: Rapid Fire draws its own halo
   const r = (b.wave ? 10 * (1 + (b.gl || 0) * 0.6) : b.r * 3.2 + 3) * V.s / 2, d = glowDot(b.col, Math.max(4, r * 2)); g.drawImage(d, sx(b.x) / 2 - d.width / 2, sy(b.y) / 2 - d.height / 2); }
   for (const b of EBUL) { if (!onScreen(b.x, b.y, 40) || (cullR && Math.hypot(b.x - P.x, b.y - P.y) > cullR)) continue; const d = enemyGlowDot(b.col || EB_RED, Math.max(4, b.r * 3 * V.s * EB_GLOW_K)), fa = masked ? evFade(b.x, b.y) : 1; if (fa < 1) g.globalAlpha = fa; g.drawImage(d, sx(b.x) / 2 - d.width / 2, sy(b.y) / 2 - d.height / 2); if (fa < 1) g.globalAlpha = 1; }
   ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; ctx.drawImage(glowCv, 0, 0, gw, gh, 0, 0, gw * 2, gh * 2); ctx.globalCompositeOperation = 'source-over';
@@ -7990,6 +7992,7 @@ function renderGame(t) {
   if (!masked) drawPortals(ctx);
   drawLoot(ctx, t);   // v95: spawn portals are drawn on normal waves again (v87 dropped this line); in Blackout they are drawn once, under the darkness, in the masked block above
   drawPlayerGame(ctx, t);
+  drawSpinMeter(ctx);   // v195: Spin-Up fire-rate ring meter around your orb
   drawGroupArrow(ctx, GARR.lastT == null ? 0 : Math.min(0.1, Math.max(0, t - GARR.lastT))); GARR.lastT = t;
   drawEventsTop(ctx, t); drawLootTop(ctx, t); drawLootBursts(ctx, t);   // v170: pickup burst on top of the player
   if (CS.on) drawCutscene(ctx); else if (IGN.tail) ignTailDraw(); else if (IGN.w1on) ignW1Draw();
@@ -8167,6 +8170,135 @@ function wsHitFx(b, e) {
   }
   if (WSFX.length > WSFX_MAX) WSFX.splice(0, WSFX.length - WSFX_MAX);
 }
+/* ---------- v195 (Chase): minimal Rapid Fire + crafts look, exactly as in the approved mockup (visual only; stats, speeds and hit rules unchanged) ----------
+   Base: small rounded cyan dashes with white tips and thin wakes. Needle Stream: long razor-thin mint needles.
+   Spin-Up: small shots wrapped in thin turning arcs that spin faster as it ramps, plus the fire-rate ring meter around your orb.
+   Shell Breaker: bursts of 4 compact angular shells; hits show a crisp ring with 4 ticks, and tough enemies get small crack marks.
+   Plain fills and strokes only, no shadowBlur. Hit flashes live in their own short, capped list. */
+const RFFX = [], RFFX_MAX = 56;
+const RF_VS = { base: 1.5, needle: 1.35, spin: 1.35, shell: 1.45 };
+const RF_WAKE = { base: [18, 2.8], needle: [34, 2.2], spin: [18, 3], shell: [24, 4.6] };
+const RF_COL = { needle: '#8fffe0', spin: '#b6d4ff', shell: '#cfe8ff' };
+const RF_R0 = 4 * 0.7;   // Rapid Fire's normal shot radius (size 0.7); bigger-shot tiers / full-spin big shots scale the drawing with it
+function rfRgb(c) { if (Array.isArray(c)) return c; const n = parseInt(c.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+function rfRgba(c, a) { const q = rfRgb(c); return 'rgba(' + (q[0] | 0) + ',' + (q[1] | 0) + ',' + (q[2] | 0) + ',' + a + ')'; }
+function rfLight(c, t) { const q = rfRgb(c); return [q[0] + (255 - q[0]) * t, q[1] + (255 - q[1]) * t, q[2] + (255 - q[2]) * t]; }
+function rfMix(a, b, t) { const A = rfRgb(a), B = rfRgb(b); return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t]; }
+function rfPoly(ctx, p) { ctx.beginPath(); for (let i = 0; i < p.length; i++) i ? ctx.lineTo(p[i][0], p[i][1]) : ctx.moveTo(p[i][0], p[i][1]); ctx.closePath(); }
+function rfHalo(ctx, x, r, col, a) {
+  for (const m of [[2.4, 0.05], [1.8, 0.09], [1.35, 0.15]]) { ctx.beginPath(); ctx.arc(x, 0, r * m[0], 0, TAU); ctx.fillStyle = rfRgba(col, m[1] * a); ctx.fill(); }
+}
+function rfSpinLevel(w) { return w ? Math.min(1, (w.spin || 0) / 3) : 0; }   // the real live Spin-Up ramp (w.spin runs 0..3)
+function rfTag(b, w) {
+  if (!w || w.id !== 'rapid' || b.pzc || b.child) return;
+  b.rf = w.craft === 'sweep' ? 'needle' : w.craft === 'spinup' ? 'spin' : w.craft === 'burstfire' ? 'shell' : 'base';
+}
+function rfColOf(b) { return b.pz ? b.col : (RF_COL[b.rf] || b.col); }
+function drawRapidV2(ctx, b, X, Y, fx, fy) {
+  const kind = b.rf, vsk = RF_VS[kind], K = V.s * vsk * Math.max(0.6, Math.min(2, b.r / RF_R0)), col = rfColOf(b);
+  const a = Math.min(1, b.t / 0.05), d = b.trav;
+  ctx.save(); ctx.translate(X, Y); ctx.rotate(Math.atan2(fy, fx)); ctx.scale(K, K); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // thin tapered wake
+  const wl = RF_WAKE[kind][0], ww = RF_WAKE[kind][1];
+  if (d > 0.5) {
+    const back = Math.min(d, wl) / vsk, tailK = Math.min(1, (d + 18) / (wl + 18)), hw = ww * tailK / 2;
+    const g = ctx.createLinearGradient(-back, 0, -2 / vsk, 0);
+    g.addColorStop(0, rfRgba(col, 0)); g.addColorStop(0.55, rfRgba(col, 0.28 * a)); g.addColorStop(1, rfRgba(rfLight(col, 0.35), 0.62 * a));
+    ctx.beginPath(); ctx.moveTo(-back, 0); ctx.lineTo(-2 / vsk, hw); ctx.lineTo(-2 / vsk, -hw); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
+    const coreA = kind === 'needle' ? 0.5 : 0.25;
+    const g2 = ctx.createLinearGradient(-back, 0, -2 / vsk, 0);
+    g2.addColorStop(0, 'rgba(255,255,255,0)'); g2.addColorStop(1, 'rgba(255,255,255,' + coreA * a + ')');
+    ctx.beginPath(); ctx.moveTo(-back, 0); ctx.lineTo(-2 / vsk, hw * 0.32); ctx.lineTo(-2 / vsk, -hw * 0.32); ctx.closePath(); ctx.fillStyle = g2; ctx.fill();
+  }
+  if (kind === 'needle') {
+    rfHalo(ctx, 0, 4, col, 0.7 * a);
+    rfPoly(ctx, [[15, 0], [4, -1.9], [-12, -1.2], [-12, 1.2], [4, 1.9]]); ctx.fillStyle = rfRgba(col, 0.97 * a); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(12, 0); ctx.strokeStyle = 'rgba(255,255,255,' + 0.95 * a + ')'; ctx.lineWidth = 1.0; ctx.stroke();
+  } else if (kind === 'spin') {
+    const spin = rfSpinLevel(b.w);
+    rfHalo(ctx, 0, 4.6, col, 0.75 * a);
+    ctx.beginPath(); ctx.arc(0, 0, 3.4 + 0.8 * spin, 0, TAU); ctx.fillStyle = rfRgba(col, 0.97 * a); ctx.fill();
+    ctx.beginPath(); ctx.arc(1.0, 0, 1.3, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,' + 0.95 * a + ')'; ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, 6.6, 0, 2.1); ctx.strokeStyle = 'rgba(255,255,255,' + (0.55 + 0.4 * spin) * a + ')'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 6.6, Math.PI, Math.PI + 2.1); ctx.strokeStyle = rfRgba(rfLight(col, 0.2), (0.45 + 0.4 * spin) * a); ctx.lineWidth = 1.2; ctx.stroke();
+  } else if (kind === 'shell') {
+    rfHalo(ctx, 0, 5.2, col, 0.8 * a);
+    rfPoly(ctx, [[8.5, 0], [3.5, -4.2], [-5.5, -4.2], [-5.5, 4.2], [3.5, 4.2]]);
+    const g = ctx.createLinearGradient(-5.5, 0, 8.5, 0); g.addColorStop(0, rfRgba(rfMix(col, '#6f8fd8', 0.3), 0.98 * a)); g.addColorStop(1, rfRgba(rfLight(col, 0.3), 0.98 * a));
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,' + 0.6 * a + ')'; ctx.lineWidth = 0.9; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-3, 0); ctx.lineTo(5.5, 0); ctx.strokeStyle = 'rgba(255,255,255,' + 0.95 * a + ')'; ctx.lineWidth = 1.3; ctx.stroke();
+  } else {
+    rfHalo(ctx, 0, 4.2, col, 0.75 * a);
+    ctx.beginPath();
+    ctx.moveTo(5.5, 0); ctx.quadraticCurveTo(4, -2.7, 0, -2.7); ctx.lineTo(-4.5, -2.2); ctx.quadraticCurveTo(-6.5, 0, -4.5, 2.2); ctx.lineTo(0, 2.7); ctx.quadraticCurveTo(4, 2.7, 5.5, 0); ctx.closePath();
+    ctx.fillStyle = rfRgba(col, 0.97 * a); ctx.fill();
+    ctx.beginPath(); ctx.arc(2.6, 0, 1.25, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,' + 0.95 * a + ')'; ctx.fill();
+  }
+  if (b.pz) {   // Prismatic: the same tight chromatic split trailing just behind the shot
+    const bk = 5 / vsk;
+    ctx.globalAlpha = 0.5 * a; ctx.lineWidth = 1.4 * V.dpr / K;
+    ctx.strokeStyle = PRISM_PAL[(b.pzi + 2) % 6]; ctx.beginPath(); ctx.moveTo(-bk - 9, -1.6); ctx.lineTo(-bk - 1, -1.6); ctx.stroke();
+    ctx.strokeStyle = PRISM_PAL[(b.pzi + 4) % 6]; ctx.beginPath(); ctx.moveTo(-bk * 2 - 9, 1.6); ctx.lineTo(-bk * 2 - 1, 1.6); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+  if (kind === 'spin') {   // rotating arcs around the shot: they turn faster as Spin-Up ramps
+    const spin = rfSpinLevel(b.w), rot = GS.t * (6 + 10 * spin) + (b.rfPh || 0), KS = K / vsk, R = (6.6 + 1.2 * spin) * KS;   // mockup draws these arcs at S, not S * VS
+    ctx.save(); ctx.translate(X, Y); ctx.rotate(rot); ctx.lineCap = 'round'; ctx.lineWidth = 1.2 * KS;
+    ctx.beginPath(); ctx.arc(0, 0, R, 0, 2.1); ctx.strokeStyle = 'rgba(255,255,255,' + (0.55 + 0.4 * spin) * a + ')'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, R, Math.PI, Math.PI + 2.1); ctx.strokeStyle = rfRgba(rfLight(col, 0.2), (0.45 + 0.4 * spin) * a); ctx.stroke();
+    ctx.restore();
+  }
+}
+function drawSpinMeter(ctx) {
+  if (csHidePlayer()) return;
+  let lv = -1, pz = false;
+  for (const w of GS.weapons) if (w.craft === 'spinup' && !w.inPrism) { const l = rfSpinLevel(w); if (l > lv) { lv = l; pz = !!w.prism; } }
+  if (lv <= 0.001) return;   // only while a Spin-Up is actually ramping
+  const pos = shooterPos(), x = sx(pos.x), y = sy(pos.y), S = V.s * (GS.deck ? DECK_DRAW : 1), R = 22 * S;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.strokeStyle = 'rgba(182,212,255,0.16)'; ctx.lineWidth = 2 * S; ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + TAU * lv); ctx.strokeStyle = lv > 0.98 ? 'rgba(255,255,255,0.9)' : pz ? rfRgba(prismCol(), 0.9) : 'rgba(182,212,255,0.9)'; ctx.lineWidth = 2.4 * S; ctx.lineCap = 'round'; ctx.stroke();
+  ctx.restore();
+}
+function rfHitFx(b, e) {
+  const kind = b.rf, col = rfColOf(b);
+  RFFX.push({ k: 'hit', kind, x: e.x, y: e.y, e, r: e.r, col, t: 0, life: kind === 'shell' ? 0.3 : 0.24 });
+  if (kind === 'shell' && isToughEnemy(e)) RFFX.push({ k: 'crack', x: e.x, y: e.y, e, r: e.r, col, t: 0, life: 0.55 });
+  if (RFFX.length > RFFX_MAX) RFFX.splice(0, RFFX.length - RFFX_MAX);
+}
+const RF_CRACK = [[[-0.55, -0.35], [-0.15, -0.05], [-0.35, 0.2], [0.05, 0.5]], [[0.15, -0.6], [0.3, -0.2], [0.1, 0.05]], [[0.35, 0.15], [0.55, 0.4]]];
+function drawRfFx(ctx) {
+  if (!RFFX.length) return;
+  const S = V.s;
+  for (const f of RFFX) {
+    const live = f.e && !f.e.dead, ex = live ? f.e.x : f.x, ey = live ? f.e.y : f.y;
+    if (!onScreen(ex, ey, 40)) continue;
+    const X = sx(ex), Y = sy(ey), r = (live ? f.e.r : f.r) * S, k = f.t / f.life; if (k >= 1) continue;
+    if (f.k === 'crack') {
+      const a = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (const L of RF_CRACK) {
+        ctx.beginPath(); for (let i = 0; i < L.length; i++) i ? ctx.lineTo(X + L[i][0] * r, Y + L[i][1] * r) : ctx.moveTo(X + L[i][0] * r, Y + L[i][1] * r);
+        ctx.strokeStyle = 'rgba(26,14,8,' + 0.55 * a + ')'; ctx.lineWidth = 3.4 * S; ctx.stroke();
+        ctx.strokeStyle = rfRgba(rfLight(f.col, 0.55), 0.95 * a); ctx.lineWidth = 1.5 * S; ctx.stroke();
+      }
+      ctx.restore();
+      continue;
+    }
+    const shell = f.kind === 'shell', a = 1 - k, ee = 1 - (1 - k) * (1 - k);
+    const R0 = r + 2 * S, rr = R0 + (shell ? 17 : 10) * S * ee;
+    ctx.beginPath(); ctx.arc(X, Y, rr, 0, TAU);
+    ctx.strokeStyle = rfRgba(rfLight(f.col, 0.4), (shell ? 0.95 : 0.75) * a); ctx.lineWidth = (shell ? 2.2 : 1.5) * S; ctx.stroke();
+    if (shell) for (let i = 0; i < 4; i++) { const an = i * TAU / 4;
+      ctx.beginPath(); ctx.moveTo(X + Math.cos(an) * (rr - 3.5 * S), Y + Math.sin(an) * (rr - 3.5 * S)); ctx.lineTo(X + Math.cos(an) * (rr + 4.5 * S), Y + Math.sin(an) * (rr + 4.5 * S));
+      ctx.strokeStyle = 'rgba(255,255,255,' + 0.85 * a + ')'; ctx.lineWidth = 1.5 * S; ctx.stroke(); }
+    const g = ctx.createRadialGradient(X, Y, 0, X, Y, r * 0.85);
+    g.addColorStop(0, 'rgba(255,255,255,' + 0.5 * a + ')'); g.addColorStop(1, rfRgba(f.col, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, Y, r * 0.85, 0, TAU); ctx.fill();
+  }
+}
 function drawShots(ctx, part) {   // part: undefined = all, 'pl' = player shots only, 'en' = enemy shots/effects only (v83 blackout)
   ctx.lineCap = 'round';
   if (part !== 'en') for (const b of BUL) {
@@ -8180,6 +8312,7 @@ function drawShots(ctx, part) {   // part: undefined = all, 'pl' = player shots 
       ctx.globalAlpha = 0.5; ctx.fillStyle = b.col; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = b.col; ctx.lineWidth = 1.6 * V.dpr; ctx.stroke();
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4 * V.dpr; ctx.beginPath(); for (let i = 4; i <= N - 4; i++) i === 4 ? ctx.moveTo(pts[i][0], pts[i][1]) : ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke(); continue; }
     if (b.wave && b.wv) { drawWaveV2(ctx, b, X, Y, fx, fy); continue; }   // v194 (Chase): minimal crescent Wave Shot + crafts
+    if (b.rf) { drawRapidV2(ctx, b, X, Y, fx, fy); continue; }   // v195 (Chase): minimal Rapid Fire + crafts
     if (b.wave) { const w = b.w * V.s / 2; ctx.strokeStyle = b.col; ctx.lineWidth = 3.2 * V.dpr * (1 + (b.gl || 0) * 0.5); ctx.beginPath(); ctx.moveTo(X - fy * w, Y + fx * w); ctx.lineTo(X + fy * w, Y - fx * w); ctx.stroke();
       if (b.pz) { const bk = 5 * V.s; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.6 * V.dpr; ctx.strokeStyle = PRISM_PAL[(b.pzi + 2) % 6]; ctx.beginPath(); ctx.moveTo(X - fy * w - fx * bk, Y + fx * w - fy * bk); ctx.lineTo(X + fy * w - fx * bk, Y - fx * w - fy * bk); ctx.stroke(); ctx.strokeStyle = PRISM_PAL[(b.pzi + 4) % 6]; ctx.beginPath(); ctx.moveTo(X - fy * w - fx * bk * 2, Y + fx * w - fy * bk * 2); ctx.lineTo(X + fy * w - fx * bk * 2, Y - fx * w - fy * bk * 2); ctx.stroke(); ctx.globalAlpha = 1; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2 * V.dpr; ctx.beginPath(); ctx.moveTo(X - fy * w * 0.8, Y + fx * w * 0.8); ctx.lineTo(X + fy * w * 0.8, Y - fx * w * 0.8); ctx.stroke(); }
       continue; }
@@ -8196,6 +8329,7 @@ function drawShots(ctx, part) {   // part: undefined = all, 'pl' = player shots 
     if (b.rocket) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X, Y, 2.2 * V.s, 0, TAU); ctx.fill(); }
   }
   if (part !== 'en') drawWsFx(ctx);   // v194: Wave Shot hit flashes / grind rings
+  if (part !== 'en') drawRfFx(ctx);   // v195: Rapid Fire hit rings / shell cracks
   if (part !== 'pl') { drawBossFx(ctx); drawLate(ctx); }
   if (part !== 'en') drawExt(ctx);
   if (part !== 'pl') for (const b of EBUL) {   // Chase 2026-12-18: enemy projectiles match the colour of the enemy that fired them
@@ -11308,7 +11442,7 @@ function tick(dt) {
   { const [ix, iy] = inputVec(); if ((ix || iy) && !GS.moved) { GS.moved = true; hideHint(); } const spk = (GS._srT > GS.t ? 1 + RC.srush : 1) * RT.mSpd; movePlayer(ix * S.speed * spk * dt, iy * S.speed * spk * dt); }
   deckBarrier();
   guard('enemies', updateEnemies, dt); guard('portals', updatePortals, dt); guard('weapons', updateWeapons, dt); guard('mounts', updateMounts, dt); guard('drone', updateDrone, dt); guard('towers', twUpdate, dt); guard('events', evUpdate, dt); guard('bullets', updateBullets, dt); guard('ext', updateExt, dt); guard('lobs', updateLobs, dt); guard('zones', updateZones, dt); guard('loot', updateLoot, dt); guard('timers', updateTimers, dt); guard('trail', updateTrail, dt); guard('save', rsTick, dt);
-  for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); for (const f of WSFX) f.t += dt; for (let i = WSFX.length - 1; i >= 0; i--) if (WSFX[i].t >= WSFX[i].life) WSFX.splice(i, 1); if (FX.length > 420) FX = FX.slice(FX.length - 420);
+  for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); for (const f of WSFX) f.t += dt; for (let i = WSFX.length - 1; i >= 0; i--) if (WSFX[i].t >= WSFX[i].life) WSFX.splice(i, 1); for (const f of RFFX) f.t += dt; for (let i = RFFX.length - 1; i >= 0; i--) if (RFFX[i].t >= RFFX[i].life) RFFX.splice(i, 1); if (FX.length > 420) FX = FX.slice(FX.length - 420);
   for (const s of SHARDS_FX) s.t += dt; SHARDS_FX = SHARDS_FX.filter((s) => s.t < s.life);
 }
 function frame(dt) {
@@ -11321,7 +11455,7 @@ function frame(dt) {
   if (!UI.menuOn && !GS.over) {
     if (!paused()) for (let i = 0; i < SPEED && !GS.over; i++) tick(dt);
     if (!GS.active) updateStations(); else { GS.active.d = boxDist(GS.active, P.x, P.y); if (!SAVE.pauseShop) updateStations(); }
-  } else if (GS.over) { for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); for (const f of WSFX) f.t += dt; for (let i = WSFX.length - 1; i >= 0; i--) if (WSFX[i].t >= WSFX[i].life) WSFX.splice(i, 1); }
+  } else if (GS.over) { for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); for (const f of WSFX) f.t += dt; for (let i = WSFX.length - 1; i >= 0; i--) if (WSFX[i].t >= WSFX[i].life) WSFX.splice(i, 1); for (const f of RFFX) f.t += dt; for (let i = RFFX.length - 1; i >= 0; i--) if (RFFX[i].t >= RFFX[i].life) RFFX.splice(i, 1); }
   const pos = shooterPos(), k = 1 - Math.exp(-dt * 9); let lx = 0, ly = 0; const bo = WV.boss;
   if (bo && !bo.dead && !GS.over) { const bx = bo.x - pos.x, by = bo.y - pos.y, bd = Math.hypot(bx, by); if (bd < 700 && bd > 1) { const m = Math.min(bd * 0.35, 120) * (by < 0 ? 1.25 : 1); lx = bx / bd * m; ly = by / bd * m; } }
   GS.leadX = (GS.leadX || 0) + (lx - (GS.leadX || 0)) * (1 - Math.exp(-dt * 2.5)); GS.leadY = (GS.leadY || 0) + (ly - (GS.leadY || 0)) * (1 - Math.exp(-dt * 2.5));
