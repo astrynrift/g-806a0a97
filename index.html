@@ -6315,7 +6315,7 @@ function explode(b, x, y) {
 function areaHit(x, y, r, dmg, src) { SH.query(x, y, r, (e) => { hurt(e, dmg, src); if (src && src.slowA) applySlow(e, src.slowA, 1); }); }
 function addZone(x, y, r, life, dps, slow, col) { ZONES.push({ x, y, r, t: 0, life, dps, slow, col }); capZones(); }
 function updateZones(dt) {
-  for (const z of ZONES) { if (z.dead) continue; z.t += dt; if (z.t >= z.life) { z.dead = true; continue; } HKC = z.hk || null; SH.query(z.x, z.y, z.r, (e) => { if (z.dps) hurt(e, z.dps * dt, { dot: true }); if (z.slow) applySlow(e, z.slow, 0.2); }); HKC = null; }
+  for (const z of ZONES) { if (z.dead) continue; z.t += dt; if (z.t >= z.life) { z.dead = true; continue; } HKC = z.hk || null; SH.query(z.x, z.y, z.r, (e) => { if (z.dps) hurt(e, z.dps * dt, { dot: true }); if (z.ft && !e.dead) { if (e.flB !== 2 || !(e.burnT > 0)) e.flB = 1; e.flBT = GS.t; }   /* v198 visual tag */ if (z.slow) applySlow(e, z.slow, 0.2); }); HKC = null; }
   ZONES = ZONES.filter((z) => !z.dead);
   // Wide Flames T5: burning enemies pass the burn to enemies touching them
   GS.spreadT = (GS.spreadT || 0) - dt;
@@ -6327,7 +6327,7 @@ function dropTrail(w, d) {
   const T = d.trail, last = TRAIL_Z.get(w);
   // Fire Trail: patches are spaced by distance travelled (2.85 x radius, halved by the 'twice as often' tier); no per-weapon cap, the low drop rate keeps it light
   if (last && !last.dead && Math.hypot(P.x - last.x, P.y - last.y) < T.r * 2.85 * (T.drop || 1)) { last.t = Math.min(last.t, 0.2); return; }
-  const z = { hk: d.hk, x: P.x, y: P.y, r: T.r, t: 0, life: T.life, dps: T.dps * (d.dmg / 5) * GS.stats.dmgMul * GS.stats.burnMul, slow: T.slow, col: 'rgba(255,140,70,0.2)' };
+  const z = { hk: d.hk, x: P.x, y: P.y, r: T.r, t: 0, life: T.life, dps: T.dps * (d.dmg / 5) * GS.stats.dmgMul * GS.stats.burnMul, slow: T.slow, col: 'rgba(255,140,70,0.2)', ft: 1, pz: !!w.prism };   // v198: drawn as the glowing ember ribbon
   ZONES.push(z); TRAIL_Z.set(w, z);
   capZones();
 }
@@ -6434,9 +6434,9 @@ function fireWeapon0(w, d, a, tgt, echo) {
       break;
     }
     case 'flame': {
-      const cone = d.cone, r = range; FX.push({ type: 'cone', x: o.x, y: o.y, a, cone, r, col, t: 0, life: 0.22 }); w.firedT = GS.t;
+      const cone = d.cone, r = range; w.firedT = GS.t; w.flA = a;   // v198: Flamethrower v3 plume is drawn from the weapon state (drawFlames), no per-tick cone FX
       const src = { ignoreArmour: d.ignoreArmour, blue: !!d.ignoreArmour, blueVuln: d.blueVuln };
-      SH.query(o.x, o.y, r, (e) => { const da = Math.abs(((Math.atan2(e.y - o.y, e.x - o.x) - a + Math.PI * 3) % TAU) - Math.PI); if (da > cone / 2 + e.r / Math.max(20, Math.hypot(e.x - o.x, e.y - o.y))) return; const [dm] = rollDmg(d.dmg, scale); hurt(e, dm, src); applyBurn(e, d.burn, d.dmg * scale * (1 + (d.burnBonus || 0)), d.ignoreArmour); if (d.blueVuln) e.blueFromBlue = true; if (d.burnSpread) e.burnSpread = true; });
+      SH.query(o.x, o.y, r, (e) => { const da = Math.abs(((Math.atan2(e.y - o.y, e.x - o.x) - a + Math.PI * 3) % TAU) - Math.PI); if (da > cone / 2 + e.r / Math.max(20, Math.hypot(e.x - o.x, e.y - o.y))) return; const [dm] = rollDmg(d.dmg, scale); hurt(e, dm, src); applyBurn(e, d.burn, d.dmg * scale * (1 + (d.burnBonus || 0)), d.ignoreArmour); e.flB = d.ignoreArmour ? 2 : 1; e.flBT = GS.t;   /* v198 visual tag */ if (d.blueVuln) e.blueFromBlue = true; if (d.burnSpread) e.burnSpread = true; });
       break;
     }
     case 'pulse': {
@@ -7993,8 +7993,10 @@ function renderGame(t) {
   drawTrail(ctx);
   drawFireRingsBack(ctx);   // v196: Fire Pulse v3 outer wavy glow, under enemies
   drawArcBack(ctx);   // v197: Arc Coil bolts + Static Field, under enemies
+  drawFlameTrails(ctx);   // v198: Fire Trail ember ribbon, under enemies
   drawEnemyBodies(ctx);
   drawFpBurn(ctx);   // v196: thin ember ring on enemies burned by Fire Pulse
+  drawFlameBurns(ctx);   // v198: Flamethrower burn rings / Blue Flame sear rings
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   for (const s of SHARDS_FX) { const sp = shardSprite(s.kind, s.rw, s.tier, s.sov), k = s.t / s.life; ctx.globalAlpha = (1 - k * k) * (masked ? evFade(s.x, s.y) : 1); const a = s.ang + s.vr * s.t;
     ctx.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), sx(s.x + s.vx * s.t), sy(s.y + s.vy * s.t + 60 * s.t * s.t)); ctx.drawImage(sp.c, -sp.half, -sp.half); }
@@ -8084,7 +8086,8 @@ function healthBar(ctx, e, cx, y, w, h) {
   ctx.fillStyle = '#7dffa8'; ctx.fillRect(x, y, w * f, h);
 }
 function drawZones(ctx) {
-  for (const z of ZONES) { if (!onScreen(z.x, z.y, z.r * V.s + 20)) continue; const k = z.t / z.life; ctx.globalAlpha = k < 0.15 ? k / 0.15 : k > 0.75 ? (1 - k) / 0.25 : 1; ctx.fillStyle = z.col; ctx.beginPath(); ctx.arc(sx(z.x), sy(z.y), z.r * V.s, 0, TAU); ctx.fill(); }
+  for (const z of ZONES) { if (!onScreen(z.x, z.y, z.r * V.s + 20)) continue; if (z.ft) continue;   // v198: Fire Trail patches are drawn as one smooth ribbon below
+    const k = z.t / z.life; ctx.globalAlpha = k < 0.15 ? k / 0.15 : k > 0.75 ? (1 - k) / 0.25 : 1; ctx.fillStyle = z.col; ctx.beginPath(); ctx.arc(sx(z.x), sy(z.y), z.r * V.s, 0, TAU); ctx.fill(); }
   ctx.globalAlpha = 1; for (const w of GS.weapons) { if (w.craft !== 'widechill' || w.inPrism || !onScreen(P.x, P.y, 400)) continue; const r = weaponDef(w).range * GS.stats.rangeMul * V.s; ctx.fillStyle = 'rgba(159,232,255,0.06)'; ctx.strokeStyle = 'rgba(159,232,255,0.3)'; ctx.lineWidth = 1.5 * V.dpr; ctx.beginPath(); ctx.arc(sx(P.x), sy(P.y), r, 0, TAU); ctx.fill(); ctx.stroke(); }
   ctx.globalAlpha = 1;
 }
@@ -8671,6 +8674,356 @@ function drawRsFx(ctx, front) {
   }
 }
 
+
+/* ---------- v198 (Chase): Flamethrower v3 look, exactly as in the approved mockup (visual only; damage, cones, ranges, burns and trails unchanged) ----------
+   The mockup's soft-gradient flame plumes are rendered once into small looping animation sheets (one sheet per variant, baked on first use with the
+   mockup's own gradient code), then each firing flamethrower is drawn with ONE drawImage of the current animation frame, rotated to its aim.
+   Fire Trail ribbon = a few stamped copies of one baked ribbon strip. No per-frame gradients, no shadowBlur, no knockback.
+   T5 Prismatic lazily bakes hue-shifted copies of the same sheets (one per prism palette colour), so it adds no per-frame gradients either. */
+const FL_VS = 1.0;            // mockup world units -> game world units
+const FL_HOLD = 0.36, FL_FADE = 0.2;
+const FL_NF = 24, FL_LOOP = 3.0;   // animation frames per loop, loop seconds (all puff cycles 0.4-0.9 s divide 3.0 s? see flBakeSheet: phases use exact periods)
+const FL_FIRE = { core: '#fffef4', core2: '#ffe885', mid: '#ff9224', mid2: '#ff521b', out: [255, 68, 20] };
+const FL_BLUE = { core: '#ffffff', core2: '#d8f6ff', mid: '#7ce8ff', mid2: '#2e86ff', out: [40, 110, 255] };
+const flHsh = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+const flSmooth = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+const flMod = (a, b) => ((a % b) + b) % b;
+const flLifeEnv = (u) => flSmooth(u / 0.08) * Math.pow(Math.max(0, 1 - Math.pow(u, 2.4)), 0.8);
+function flRgb(c) { if (Array.isArray(c)) return c; const n = parseInt(c.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+function flRgba(c, a) { const q = flRgb(c); return 'rgba(' + (q[0] | 0) + ',' + (q[1] | 0) + ',' + (q[2] | 0) + ',' + a + ')'; }
+function flMix(a, b, t) { const A = flRgb(a), B = flRgb(b); return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t]; }
+function flCv(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; }
+// ---- mockup drawing helpers (used only while baking) ----
+function flSoftPuff(ctx, x, y, r, a, heat, P, sx = 1, sy = 1) {
+  if (r <= 0.3 || a <= 0.004) return;
+  ctx.save(); ctx.translate(x, y); ctx.scale(sx, sy);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r), h = clamp(heat, 0, 1);
+  g.addColorStop(0.00, flRgba(flMix(P.mid2, P.core, flSmooth(h * 1.25)), a * (0.75 + 0.25 * h)));
+  g.addColorStop(0.22, flRgba(flMix(P.mid2, P.core2, flSmooth(h)), a * (0.62 + 0.30 * h)));
+  g.addColorStop(0.50, flRgba(flMix(P.mid2, P.mid, flSmooth(h * 1.4)), a * (0.42 + 0.20 * h)));
+  g.addColorStop(0.78, flRgba(P.mid2, a * 0.17));
+  g.addColorStop(1.00, flRgba(P.out, 0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+function flSoftGlow(ctx, x, y, r, col, a, sx = 1, sy = 1) {
+  if (r <= 0.3 || a <= 0.004) return;
+  ctx.save(); ctx.translate(x, y); ctx.scale(sx, sy);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+  g.addColorStop(0, flRgba(col, a)); g.addColorStop(0.35, flRgba(col, a * 0.55)); g.addColorStop(0.7, flRgba(col, a * 0.16)); g.addColorStop(1, flRgba(col, 0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+function flEmberDot(ctx, x, y, r, a, P) {
+  if (a <= 0.01 || r <= 0.2) return;
+  flSoftGlow(ctx, x, y, r * 3.2, P.mid, 0.45 * a);
+  ctx.fillStyle = flRgba(P.core2, Math.min(1, a)); ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  ctx.fillStyle = flRgba(P.core, Math.min(1, a * 0.9)); ctx.beginPath(); ctx.arc(x, y, r * 0.5, 0, TAU); ctx.fill();
+}
+function flPlume(ctx, o) {
+  const { x0, y, S, t, lvl, len, spread, n, life, r0, r1, P, seed, bright = 1, layers = 1, wob = 1 } = o;
+  const reach = len * (0.45 + 0.55 * lvl), list = [];
+  for (let i = 0; i < n; i++) {
+    const u = flMod(t / life + i / n, 1), d = reach * u;
+    const side = (flHsh(i + seed) - 0.5) * 2, ph = flHsh(i * 3.7 + seed) * TAU;
+    const wig = Math.sin(u * 5.0 + ph + t * TAU * 0.5) * 0.22 * wob;
+    const lat = (side * 0.82 + wig * Math.abs(side + 0.3)) * spread * Math.pow(u, 0.85);
+    const flick = 0.9 + 0.1 * Math.sin(t * TAU * 2 + ph);
+    const r = (r0 + (r1 - r0) * Math.pow(u, 0.75)) * flick;
+    const a = lvl * bright * flLifeEnv(u) * (0.85 + 0.15 * flHsh(i * 9.1 + seed));
+    const heat = Math.pow(1 - u, 1.3) * (1 - 0.35 * Math.abs(side));
+    list.push([x0 + d * S, y + lat * S, r * S, a, heat]);
+  }
+  if (layers > 1) for (const p of list) flSoftPuff(ctx, p[0], p[1], p[2] * 1.55, p[3] * 0.22, 0.15, P, 1.15, 1);
+  for (const p of list) flSoftPuff(ctx, p[0], p[1], p[2], p[3], p[4], P, 1.18, 0.95);
+}
+function flCoreStream(ctx, o) {
+  const { x0, y, S, t, lvl, len, n, life, r0, r1, P, seed, spread = 0 } = o;
+  const reach = len * (0.45 + 0.55 * lvl);
+  for (let i = 0; i < n; i++) {
+    const u = flMod(t / life + i / n, 1);
+    const lat = Math.sin(u * 6 + flHsh(i + seed) * TAU) * spread * u;
+    const r = r0 + (r1 - r0) * u;
+    const a = lvl * flSmooth(u / 0.06) * Math.pow(Math.max(0, 1 - u), 1.1);
+    flSoftPuff(ctx, x0 + reach * u * S, y + lat * S, r * S, a * 0.9, 1 - 0.55 * u, P, 1.35, 0.9);
+  }
+}
+function flNozzle(ctx, x0, y, S, lvl, P, size = 1) {
+  flSoftGlow(ctx, x0, y, 30 * size * S, P.mid, 0.22 * lvl);
+  flSoftPuff(ctx, x0 + 2 * S, y, 15 * size * S, 0.95 * lvl, 1, P, 1.3, 0.9);
+  ctx.fillStyle = flRgba(P.core, 0.95 * lvl); ctx.beginPath(); ctx.ellipse(x0 + 1 * S, y, 6.5 * size * S, 4.6 * size * S, 0, 0, TAU); ctx.fill();
+}
+// reference geometry per variant (mockup units); wk = lateral scale for cone upgrades
+const FL_REF = { base: { R: 150, cone: 0.5 }, wideflame: { R: 168, cone: 0.8 }, blueflame: { R: 235, cone: 0.25 } };
+function flDrawVariant(ctx, kind, t, S, wk) {   // mockup flame streams, lvl = 1, nozzle at (0,0), +x forward
+  const lvl = 1;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  if (kind === 'blueflame') {
+    const len = 235 * 1.68;
+    flPlume(ctx, { x0: 0, y: 0, S, t, lvl, len, spread: 19 * wk, n: 56, life: 0.55, r0: 9, r1: 25, P: FL_BLUE, seed: 11, layers: 2, wob: 0.6 });
+    flCoreStream(ctx, { x0: 0, y: 0, S, t, lvl, len: len * 0.90, n: 34, life: 0.4, r0: 6.5, r1: 11, P: FL_BLUE, seed: 5, spread: 2.5 * wk });
+    const reach = len * 0.66 * S;
+    const gs = ctx.createLinearGradient(0, 0, reach, 0);
+    gs.addColorStop(0, 'rgba(255,255,255,0.95)'); gs.addColorStop(0.55, 'rgba(234,250,255,0.75)'); gs.addColorStop(1, 'rgba(191,238,255,0)');
+    ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = gs; ctx.lineWidth = 4.2 * S;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(reach, 0); ctx.stroke(); ctx.restore();
+    for (let i = 0; i < 7; i++) {
+      const u = flMod(t / 0.42 + i / 7, 1), side = (flHsh(i * 4.3 + 2) - 0.5) * 2;
+      const x = len * S * u * 1.08, y = side * 20 * S * Math.pow(u, 0.8) + Math.sin(u * 8 + i) * 2 * S;
+      flEmberDot(ctx, x, y, 1.7 * S, flSmooth(u / 0.08) * Math.pow(1 - u, 0.8) * 0.9, FL_BLUE);
+    }
+    flNozzle(ctx, 0, 0, S, lvl, FL_BLUE, 0.9);
+  } else if (kind === 'wideflame') {
+    const len = 168 * 1.08, hwEnd = Math.tan(0.8 / 2) * 168 * 0.98 * wk;
+    flPlume(ctx, { x0: 0, y: 0, S, t, lvl, len, spread: hwEnd, n: 52, life: 0.85, r0: 10, r1: 40, P: FL_FIRE, seed: 21, layers: 2, wob: 1.1 });
+    flPlume(ctx, { x0: 0, y: 0, S, t, lvl, len: len * 0.74, spread: hwEnd * 0.52, n: 24, life: 0.7, r0: 8, r1: 26, P: FL_FIRE, seed: 33, bright: 1.0 });
+    flCoreStream(ctx, { x0: 0, y: 0, S, t, lvl, len: len * 0.52, n: 14, life: 0.55, r0: 7, r1: 16, P: FL_FIRE, seed: 7, spread: 7 * wk });
+    for (let i = 0; i < 12; i++) {
+      const u = flMod(t / 0.9 + i / 12, 1), side = (flHsh(i * 3.1 + 8) - 0.5) * 2;
+      const dd = len * (0.55 + 0.62 * u), x = dd * S, y = side * hwEnd * 0.95 * S * (0.55 + 0.45 * u) + Math.sin(u * 5 + i * 2) * 3 * S;
+      flEmberDot(ctx, x, y, (1.3 + 0.7 * flHsh(i)) * S, flSmooth(u / 0.12) * Math.pow(1 - u, 0.9) * 0.9, FL_FIRE);
+    }
+    flNozzle(ctx, 0, 0, S, lvl, FL_FIRE, 1.15);
+  } else {
+    const len = 150 * 1.10, spread = 36 * wk;
+    flPlume(ctx, { x0: 0, y: 0, S, t, lvl, len, spread, n: 40, life: 0.75, r0: 8, r1: 30, P: FL_FIRE, seed: 3, layers: 2, wob: 1.0 });
+    flCoreStream(ctx, { x0: 0, y: 0, S, t, lvl, len: len * 0.66, n: 16, life: 0.55, r0: 6.5, r1: 14, P: FL_FIRE, seed: 9, spread: 3.5 * wk });
+    for (let i = 0; i < 5; i++) {
+      const u = flMod(t / 0.8 + i / 5, 1), side = (flHsh(i * 6.7 + 1) - 0.5) * 2;
+      const x = len * S * (0.35 + 0.8 * u), y = side * 22 * S * u * wk + Math.sin(u * 6 + i) * 2.5 * S - u * 4 * S;
+      flEmberDot(ctx, x, y, (1.4 + 0.5 * flHsh(i * 2)) * S, flSmooth(u / 0.1) * Math.pow(1 - u, 0.9) * 0.95, FL_FIRE);
+    }
+    flNozzle(ctx, 0, 0, S, lvl, FL_FIRE, 1);
+  }
+  ctx.restore();
+}
+// frame box in mockup units: [back, halfHeight, length]
+const FL_BOX = { base: [34, 92, 240], wideflame: [38, 150, 270], blueflame: [32, 80, 450] };
+const FL_BS = 0.5;   // baked pixels per mockup unit
+function flBakeSheet(kind, wk) {
+  const B = FL_BOX[kind], fw = (B[0] + B[2]) * FL_BS, fh = B[1] * 2 * FL_BS;
+  const c = flCv(fw * FL_NF, fh), x = c.getContext('2d');
+  for (let f = 0; f < FL_NF; f++) {
+    x.save(); x.beginPath(); x.rect(f * fw, 0, fw, fh); x.clip();
+    x.translate(f * fw + B[0] * FL_BS, B[1] * FL_BS);
+    flDrawVariant(x, kind, f / FL_NF * FL_LOOP, FL_BS, wk);
+    x.restore();
+  }
+  return { c, fw, fh, back: B[0], half: B[1] };
+}
+function flBakeRibbon() {   // Fire Trail ribbon strip: tail at left, head at right, mockup colours; drawn stretched along the trail
+  const S = 0.6, L = 440, H = 120, c = flCv(L * S, H * S), ctx = c.getContext('2d');
+  const py = H / 2 * S, xTail = 6 * S, xHead = (L - 6) * S, span = xHead - xTail, hw = 21;
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i <= 46; i++) {
+    const u = i / 46, x = xTail + span * u;
+    const wprof = Math.pow(u, 0.55), fade = flSmooth(u / 0.55) * (0.35 + 0.65 * u);
+    if (pass === 0) flSoftGlow(ctx, x, py, hw * 2.4 * S * Math.max(0.2, wprof), '#ff5a22', 0.11 * fade, 1.5, 1);
+    else flSoftPuff(ctx, x, py, hw * 1.35 * S * Math.max(0.12, wprof), 0.42 * fade, 0.5 + 0.35 * u, FL_FIRE, 1.7, 1);
+  }
+  for (let i = 0; i <= 26; i++) {
+    const u = i / 26, x = xTail + span * u, f = flSmooth((u - 0.25) / 0.6);
+    flSoftGlow(ctx, x, py, 12 * S * Math.max(0.2, Math.pow(u, 0.6)), '#ffe08a', 0.42 * f, 1.9, 1);
+  }
+  return { c, S, L, H };
+}
+function flBakeEmber(P) {   // ember dot sprite incl. its soft glow
+  const S = 32, c = flCv(S, S), x = c.getContext('2d'); flEmberDot(x, S / 2, S / 2, S / 2 / 3.2, 1, P); return c;
+}
+function flBakeWisp() { const S = 32, c = flCv(S, S), x = c.getContext('2d'); flSoftPuff(x, S / 2, S / 2, S / 2, 0.7, 0.75, FL_FIRE, 0.75 / 1, 1.35); return c; }
+function flTint(src, col) {   // hue-shift a baked sprite toward a prism colour, keeping its white-hot core and alpha
+  const c = flCv(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0);
+  const im = x.getImageData(0, 0, c.width, c.height), d = im.data, T = flRgb(col);
+  const tl = (T[0] * 0.3 + T[1] * 0.59 + T[2] * 0.11) || 1;
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11, w = Math.pow(l / 255, 3) * 0.85;
+    for (let k = 0; k < 3; k++) { const t = Math.min(255, l * T[k] / tl); d[i + k] = t + (d[i + k] - t) * w; }
+  }
+  x.putImageData(im, 0, 0); return c;
+}
+const FL_CACHE = new Map();   // key kind|wk|pz -> sheet
+let FL_RIBBON = null, FL_EMB = null, FL_WISP = null;
+const FL_WK = [1, 1.2, 1.44, 1.728];   // cone upgrade steps (x1.2 per tier), nearest is used
+function flSheet(kind, wk, pz) {
+  let best = FL_WK[0]; for (const k of FL_WK) if (Math.abs(k - wk) < Math.abs(best - wk)) best = k;
+  const pi = pz ? prismIdx() : -1, key = kind + '|' + best + '|' + pi;
+  let s = FL_CACHE.get(key);
+  if (!s) {
+    if (pi < 0) s = flBakeSheet(kind, best);
+    else { const b = flSheet(kind, best, false); s = Object.assign({}, b, { c: flTint(b.c, PRISM_PAL[pi]) }); }
+    FL_CACHE.set(key, s);
+  }
+  s.wk = best; return s;
+}
+function flRibbon(pz) {
+  if (!FL_RIBBON) FL_RIBBON = [flBakeRibbon()];
+  if (!pz) return FL_RIBBON[0];
+  const pi = prismIdx() + 1;
+  if (!FL_RIBBON[pi]) { const b = FL_RIBBON[0]; FL_RIBBON[pi] = { c: flTint(b.c, PRISM_PAL[pi - 1]), S: b.S, L: b.L, H: b.H }; }
+  return FL_RIBBON[pi];
+}
+function flEmberSpr(blue, pz) {
+  if (!FL_EMB) FL_EMB = { fire: flBakeEmber(FL_FIRE), blue: flBakeEmber(FL_BLUE), pz: [] };
+  if (!pz) return blue ? FL_EMB.blue : FL_EMB.fire;
+  const pi = prismIdx(); if (!FL_EMB.pz[pi]) FL_EMB.pz[pi] = flTint(FL_EMB.fire, PRISM_PAL[pi]);
+  return FL_EMB.pz[pi];
+}
+let FL_N = 0; window.__rib = () => flRibbon(false); window.__sheet = (k) => flSheet(k, 1, false);
+function flLevel(w) {   // 1 while firing, smooth fade after the last tick / during reload
+  const age = GS.t - (w.firedT == null ? -9 : w.firedT);
+  if (age <= FL_HOLD) return 1;
+  const u = Math.max(0, 1 - (age - FL_HOLD) / FL_FADE); return u * u * (3 - 2 * u);
+}
+function drawFlames(ctx) {
+  if (!GS || !GS.weapons) return;
+  const t = GS.t, pos = shooterPos(), px = sx(pos.x), py = sy(pos.y);
+  FL_N = 0;
+  for (const w of GS.weapons) {
+    if (w.id !== 'flame' || w.inPrism) continue;
+    const lvl = flLevel(w); if (lvl <= 0.01) continue;
+    const d = weaponDef(w), kind = w.craft === 'wideflame' || w.craft === 'blueflame' ? w.craft : 'base', ref = FL_REF[kind];
+    const R = d.range * GS.stats.rangeMul, k = R / ref.R;   // mockup units -> game units for this weapon's range
+    const wk = kind === 'blueflame' ? 1 : d.cone / ref.cone;
+    const sh = flSheet(kind, wk, !!w.prism), yk = wk / sh.wk;
+    const a = w.flA != null ? w.flA : (w.aim || 0);
+    const fi = Math.floor(flMod(t, FL_LOOP) / FL_LOOP * FL_NF) % FL_NF;
+    const S = V.s * FL_VS * k, wdt = (sh.fw / FL_BS) * S, hgt = (sh.fh / FL_BS) * S * yk;
+    ctx.save(); ctx.translate(px, py); ctx.rotate(a); ctx.translate((P.r - 1) * V.s * FL_VS, 0);   // nozzle just past the orb edge, as in the mockup
+    ctx.globalAlpha = lvl;
+    ctx.drawImage(sh.c, fi * sh.fw, 0, sh.fw, sh.fh, -sh.back * S, -sh.half * S * yk, wdt, hgt); FL_N++;
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+/* Fire Trail: smooth glowing ember ribbon along the existing trail patches (drawn on the ground, under enemies) */
+let FL_TZ = [], FL_TP = [];
+function drawFlameTrails(ctx) {
+  let n = 0; for (const z of ZONES) if (z.ft && !z.dead) FL_TZ[n++] = z; FL_TZ.length = n;
+  if (!n) return;
+  const S = V.s * FL_VS, t = GS.t;
+  // order patches head -> tail: newest patch is the head (just behind the player); follow nearest neighbours so walking back over the trail does not zig-zag
+  let hi = 0; for (let i = 1; i < n; i++) if (FL_TZ[i].t < FL_TZ[hi].t) hi = i;
+  const ord = [FL_TZ[hi]], used = FL_TZ_USED.length >= n ? FL_TZ_USED : (FL_TZ_USED = new Uint8Array(Math.max(64, n * 2))); used.fill(0, 0, n); used[hi] = 1;
+  for (let k = 1; k < n; k++) {
+    const last = ord[k - 1]; let bj = -1, bd = Infinity;
+    for (let j = 0; j < n; j++) { if (used[j]) continue; const dd = Math.hypot(FL_TZ[j].x - last.x, FL_TZ[j].y - last.y) + Math.max(0, FL_TZ[j].t - last.t) * 30; if (dd < bd) { bd = dd; bj = j; } }
+    used[bj] = 1; ord.push(FL_TZ[bj]);
+  }
+  for (let i = 0; i < n; i++) FL_TZ[i] = ord[i];
+  const fadeOf = (z) => { const k = z.t / z.life; return k < 0.15 ? k / 0.15 : k > 0.75 ? (1 - k) / 0.25 : 1; };
+  const pz = FL_TZ.some((z) => z.pz), rb = flRibbon(pz);
+  // split into contiguous runs (a gap > 400 units means separate trails), draw each run as overlapping stretched ribbon strips
+  ctx.save();
+  let start = 0;
+  for (let i = 1; i <= n; i++) {
+    const gap = i < n ? Math.hypot(FL_TZ[i].x - FL_TZ[i - 1].x, FL_TZ[i].y - FL_TZ[i - 1].y) > 400 : true;
+    if (!gap) continue;
+    flDrawRun(ctx, start, i - 1, rb, S, t, pz); if (window.__tl) window.__tl.push(['run', start, i - 1, FL_TZ.slice(start, i).map(z => [Math.round(z.x), Math.round(z.y), +z.t.toFixed(2)])]);
+    start = i;
+  }
+  ctx.restore(); ctx.globalAlpha = 1;
+}
+let FL_TZ_USED = new Uint8Array(64);
+function flDrawRun(ctx, a, b, rb, S, t, pz) {
+  const n = b - a + 1;
+  if (n === 1) {   // standing still: one small glowing patch behind the player
+    const z = FL_TZ[a], r = 30 * S; if (!onScreen(z.x, z.y, r * 2)) return;
+    ctx.globalAlpha = fadeOf0(z) * 0.9; ctx.drawImage(rb.c, sx(z.x) - r * 1.4, sy(z.y) - r * 0.7, r * 2.8, r * 1.4); FL_N++; return;
+  }
+  // cumulative arc length from head
+  let acc = 0; FL_TZ[a]._s = 0;
+  for (let i = a + 1; i <= b; i++) { acc += Math.hypot(FL_TZ[i].x - FL_TZ[i - 1].x, FL_TZ[i].y - FL_TZ[i - 1].y); FL_TZ[i]._s = acc; }
+  const total = Math.max(1, acc);
+  // pieces: split the run into up to 6 pieces along arc length; each piece draws the matching slice of the ribbon strip
+  const NP = Math.min(6, Math.max(2, n));
+  for (let p = 0; p < NP; p++) {
+    const s0 = total * p / NP, s1 = total * (p + 1) / NP;   // from head
+    const p0 = flAt(a, b, s0), p1 = flAt(a, b, s1);
+    let dx = p0[0] - p1[0], dy = p0[1] - p1[1], L = Math.hypot(dx, dy);
+    if (L < 0.5) continue;
+    const ux = dx / L, uy = dy / L, ov = p < NP - 1 ? 1.5 : 0;   // overlap the next piece so slice edges never show as seams
+    dx += ux * ov; dy += uy * ov;
+    const mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2;
+    if (!onScreen(mx, my, (L + 120) * V.s)) continue;
+    const u0 = 1 - s0 / total, u1 = 1 - s1 / total;   // ribbon strip param: 0 tail -> 1 head
+    const fade = (p0[2] + p1[2]) / 2;
+    const srcX = (6 + (rb.L - 12) * u1) * rb.S, srcW = (rb.L - 12) * (u0 - u1) * rb.S;
+    const hh = rb.H / 2 * S * 1.0;
+    ctx.save(); ctx.translate(sx(p1[0] - ux * ov), sy(p1[1] - uy * ov)); ctx.rotate(Math.atan2(dy, dx));   // strip tail->head direction
+    ctx.globalAlpha = fade;
+    ctx.drawImage(rb.c, srcX - (ov / (L + ov)) * srcW * 0 , 0, srcW, rb.c.height, 0, -hh, (L + ov) * V.s, hh * 2); FL_N++; if (window.__tl) window.__tl.push([p, a, b, +s0.toFixed(1), +s1.toFixed(1), p0.slice(0,2).map(Math.round), p1.slice(0,2).map(Math.round), +L.toFixed(1), +srcX.toFixed(1), +srcW.toFixed(1), +fade.toFixed(2)]); 
+    ctx.restore();
+  }
+  // tiny flickering embers + rising wisps along the ribbon
+  if (!FL_EMB) flEmberSpr(false, false); if (!FL_WISP) FL_WISP = flBakeWisp();
+  const emb = flEmberSpr(false, pz);
+  const NW = Math.min(12, Math.max(4, n * 2));
+  for (let i = 0; i < NW; i++) {
+    const u0 = (i + 0.5) / NW, drift = flMod(t / 1.5 + flHsh(i * 2.3), 1);
+    const u = clamp(u0 - 0.10 * drift + 0.02, 0.02, 1), q = flAt(a, b, (1 - u) * total), q2 = flAt(a, b, Math.min(total, (1 - u) * total + 2));
+    const dx = q[0] - q2[0], dy = q[1] - q2[1], dl = Math.hypot(dx, dy) || 1;
+    const off = (flHsh(i * 7.7) - 0.5) * 21 * 1.1 * Math.pow(u, 0.5);
+    const x = q[0] + (flHsh(i * 5.1) - 0.5) * 14 - dy / dl * off, y = q[1] + dx / dl * off;
+    if (!onScreen(x, y, 40 * V.s)) continue;
+    const flick = 0.5 + 0.5 * Math.sin(t * TAU * 3 + flHsh(i) * TAU);
+    const vis = q[2] * flSmooth(u / 0.35) * (0.55 + 0.45 * flick);
+    if (i % 3 === 0) {
+      const rise = flMod(t / 1.0 + flHsh(i * 1.9), 1), wy = y - rise * 16, wa = vis * Math.sin(rise * Math.PI), r = (5.5 - 2.5 * rise) * S * (0.4 + 0.6 * u + 0.3);
+      if (wa > 0.01) { ctx.globalAlpha = Math.min(1, wa); ctx.drawImage(FL_WISP, sx(x) - r, sy(wy) - r * 1.35 / 0.75, r * 2, r * 2 * 1.35 / 0.75); FL_N++; }
+    } else { const rr = (1.5 + 0.8 * flHsh(i * 3.3)) * S * 3.2; if (vis > 0.01) { ctx.globalAlpha = Math.min(1, vis * 0.9); ctx.drawImage(emb, sx(x) - rr, sy(y - 3 * flick) - rr, rr * 2, rr * 2); FL_N++; } }
+  }
+}
+const fadeOf0 = (z) => { const k = z.t / z.life; return k < 0.15 ? k / 0.15 : k > 0.75 ? (1 - k) / 0.25 : 1; };
+function flAt(a, b, s) {   // point at arc length s from the head of run [a,b] -> [x, y, fade]
+  let i = a + 1; while (i < b && FL_TZ[i]._s < s) i++;
+  const z0 = FL_TZ[i - 1], z1 = FL_TZ[i], sl = z1._s - z0._s, f = sl > 0 ? clamp((s - z0._s) / sl, 0, 1) : 0;
+  return [z0.x + (z1.x - z0.x) * f, z0.y + (z1.y - z0.y) * f, fadeOf0(z0) + (fadeOf0(z1) - fadeOf0(z0)) * f];
+}
+/* burning enemies: clean warm orange-gold ring + tiny rising embers; tough enemies seared by Blue Flame get a cyan-white sear ring.
+   Rings and embers are baked sprites (one drawImage per ring), so crowds of burning enemies stay cheap. */
+let FL_RING = null;
+function flRings() {
+  if (FL_RING) return FL_RING;
+  const mk = (glow, soft, softA, softW, main, mainA, mainW, ext) => {
+    const S = 128, c = flCv(S, S), x = c.getContext('2d'), R = S / 2 - 2, k = R / ext;
+    if (glow) flSoftGlow(x, S / 2, S / 2, R, glow, 0.16);
+    x.beginPath(); x.arc(S / 2, S / 2, k, 0, TAU); x.strokeStyle = flRgba(soft, softA); x.lineWidth = softW * k; x.stroke();
+    x.beginPath(); x.arc(S / 2, S / 2, k, 0, TAU); x.strokeStyle = flRgba(main, mainA); x.lineWidth = mainW * k; x.stroke();
+    return c;
+  };
+  FL_RING = { warm: mk(null, '#ff8a34', 0.22, 5, '#ffbf62', 0.80, 1.7, 1 + 2.5 + 0.85),
+              sear: mk('#5fb8ff', '#7fd8ff', 0.35, 4.5, '#d6f6ff', 0.85, 1.8, 1 + 2.25 + 0.9) };
+  return FL_RING;
+}
+function drawFlameBurns(ctx) {
+  const S = V.s * FL_VS, t = GS.t;
+  let rings = null, emb = null;
+  for (let ei = 0; ei < EN.length; ei++) {
+    const e = EN[ei];
+    if (e.dead || !e._vis || !e.flB) continue;
+    const blue = e.flB === 2, recent = t - (e.flBT || -9) < 0.3;
+    if (!(e.burnT > 0) && !recent) continue;
+    const b = (e.burnT > 0 ? Math.min(1, e.burnT / 0.3) : 1) * (e._fa == null ? 1 : e._fa);
+    if (b <= 0.01) continue;
+    if (!rings) { rings = flRings(); emb = flEmberSpr(false, false); }
+    const X = sx(e.x), Y = sy(e.y), tough = blue && e.armour > 0;
+    if (tough) {
+      const R = e.r * V.s + 8.15 * S;
+      ctx.globalAlpha = b; ctx.drawImage(rings.sear, X - R, Y - R, R * 2, R * 2); FL_N++;
+    } else {
+      const R = e.r * V.s + 7.85 * S;
+      ctx.globalAlpha = b; ctx.drawImage(rings.warm, X - R, Y - R, R * 2, R * 2); FL_N++;
+      for (let k = 0; k < 2; k++) {
+        const rise = flMod(t / 1.0 + flHsh(ei * 3 + k * 7), 1);
+        const ex = X + ((k ? 0.45 : -0.4) * e.r) * V.s + Math.sin(rise * 5 + k) * 1.5 * S, ey = Y - e.r * 0.6 * V.s - rise * 20 * S;
+        const er = 1.5 * S * 3.2, al = Math.sin(rise * Math.PI) * 0.95 * b;
+        if (al > 0.01) { ctx.globalAlpha = al; ctx.drawImage(emb, ex - er, ey - er, er * 2, er * 2); FL_N++; }
+      }
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+function flBlueGlow() { if (!FL_BG) { const S = 64, c = flCv(S, S), x = c.getContext('2d'); flSoftGlow(x, S / 2, S / 2, S / 2, '#5fb8ff', 0.16); FL_BG = c; } return FL_BG; }
 /* ---------- v197 (Chase): Arc Coil visual rework, exactly as in the approved mockup (visual only; damage, jumps, ranges, rates unchanged) ----------
    Base Arc Coil: soft-glow lavender bolt (layered strokes, white core) that thins a little per jump, white diamond node + coloured ring on each hit.
    Storm Coil: even periwinkle bolt over 5 jumps with small side branches. Overload Coil: bolt thickens and shifts lavender -> pink on each jump, nodes grow.
@@ -8827,6 +9180,7 @@ function drawShots(ctx, part) {   // part: undefined = all, 'pl' = player shots 
   if (part !== 'en') drawRfFx(ctx);   // v195: Rapid Fire hit rings / shell cracks
   if (part !== 'en') { drawRsFx(ctx, true); drawSnMarks(ctx); }   // v196: Rocket / Sniper / Pellet effects + Marker Shot reticle
   if (part !== 'en') drawArcFront(ctx);   // v197: Arc Coil node pings over enemies
+  if (part !== 'en') drawFlames(ctx);   // v198: Flamethrower v3 plumes
   if (part !== 'pl') { drawBossFx(ctx); drawLate(ctx); }
   if (part !== 'en') drawExt(ctx);
   if (part !== 'pl') for (const b of EBUL) {   // Chase 2026-12-18: enemy projectiles match the colour of the enemy that fired them
