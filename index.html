@@ -6869,7 +6869,7 @@ function fireWeapon0(w, d, a, tgt, echo) {
       break;
     }
     case 'flame': {
-      const cone = d.cone, r = range; w.firedT = GS.t; w.flA = a;   // v198: Flamethrower v3 plume is drawn from the weapon state (drawFlames), no per-tick cone FX
+      const cone = d.cone, r = range; w.firedT = GS.t; w.flTickA = a;   // v198: Flamethrower v3 plume is drawn from the weapon state (drawFlames), no per-tick cone FX. v205: the tick no longer snaps the drawn angle w.flA (updateFlames turns it smoothly every frame)
       const src = { ignoreArmour: d.ignoreArmour, blue: !!d.ignoreArmour, blueVuln: d.blueVuln };
       SH.query(o.x, o.y, r, (e) => { const da = Math.abs(((Math.atan2(e.y - o.y, e.x - o.x) - a + Math.PI * 3) % TAU) - Math.PI); if (da > cone / 2 + e.r / Math.max(20, Math.hypot(e.x - o.x, e.y - o.y))) return; const [dm] = rollDmg(d.dmg, scale); hurt(e, dm, src); applyBurn(e, d.burn, d.dmg * scale * (1 + (d.burnBonus || 0)), d.ignoreArmour); e.flB = d.ignoreArmour ? 2 : 1; e.flBT = GS.t;   /* v198 visual tag */ if (d.blueVuln) e.blueFromBlue = true; if (d.burnSpread) e.burnSpread = true; });
       break;
@@ -9495,13 +9495,62 @@ function f4_drawJet(ctx, t, o) {
   ctx.restore();
 }
 
+/* v205 (Chase: "looks staticy and jump"): the Flamethrower plume turns and follows smoothly every frame.
+   Aim: every frame, find the same target the damage tick would pick and ease w.flA toward it along the shortest arc
+   (responsive slew 1 - exp(-14 dt)); the drawn angle never snaps on a damage tick. Level: w.flLvl ramps up over ~0.12 s when
+   firing starts and stays locked at 1 while firing (no pulsing between the ~280 ms damage ticks), fading out over ~0.18 s
+   when firing stops or the weapon reloads. Position: drawn from the current player position, same as the orb. */
+function updateFlames(dt) {
+  if (!GS || !GS.weapons) return;
+  for (const w of GS.weapons) {
+    if (w.id !== 'flame') continue;
+    if (w.inPrism) { w.flOn = false; w.flLvl = 0; w.flW = 0; continue; }
+    const d = weaponDef(w), range = d.range * GS.stats.rangeMul, origin = shooterPos();
+    let tgt = null;
+    const canFire = w.rl <= 0 && !(GS.deck === null && GS.dead);
+    if (canFire) tgt = findTarget(origin.x, origin.y, range, w.target, !GS.deck && !d.lob);
+    // steady aim: a newly closest enemy only takes over the aim once it has stayed closest for ~0.15 s (or the old one is gone),
+    // so the flame never flicks back and forth between two enemies at similar distances
+    const held = w.flTgt;
+    if (tgt && held && held !== tgt && !held.dead && !held.veiled && Math.hypot(held.x - origin.x, held.y - origin.y) <= range + (held.r || 0)) {
+      if (w.flPend === tgt) w.flPendT = (w.flPendT || 0) + dt; else { w.flPend = tgt; w.flPendT = dt; }
+      if (w.flPendT < 0.15) tgt = held;
+    }
+    if (tgt) w.flTgt = tgt; else if (!canFire || !held || held.dead) w.flTgt = null;
+    const on = !!tgt;
+    if (w.flLvl == null) w.flLvl = 0;
+    if (on) {
+      // aim at a point that eases toward the target (~40 ms) and never gets closer than ~1.6 orb radii, so brushing past an enemy
+      // beside you swings the flame smoothly instead of whipping it around
+      if (w.flTX == null || (!w.flOn && w.flLvl <= 0.01)) { w.flTX = tgt.x; w.flTY = tgt.y; }
+      else { const ka = 1 - Math.exp(-25 * dt); w.flTX += (tgt.x - w.flTX) * ka; w.flTY += (tgt.y - w.flTY) * ka; }
+      let ax = w.flTX - origin.x, ay = w.flTY - origin.y; const al = Math.hypot(ax, ay), am = P.r * 1.6;
+      if (al < am) { if (al < 1e-3) { ax = Math.cos(w.flA || 0); ay = Math.sin(w.flA || 0); } else { ax /= al; ay /= al; } ax *= am; ay *= am; }
+      const ta = Math.atan2(ay, ax);
+      if (w.flA == null || (!w.flOn && w.flLvl <= 0.01)) { w.flA = ta; w.flW = 0; }   // fresh start: begin aimed at the target, no sweep-in
+      else {   // critically damped turn (omega 18): eases in and out, angular speed never jumps
+        const diff = Math.atan2(Math.sin(ta - w.flA), Math.cos(ta - w.flA)), om = 18;
+        const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
+        let v = w.flW || 0, A = w.flA, e = diff;
+        const wm = 9.5, vm0 = Math.abs(w.flW || 0);   // turn-rate cap ~9.5 rad/s (~9 deg per 60 fps frame), never below the current speed so speed stays continuous
+        const vm = Math.max(wm, vm0 - 40 * dt);
+        for (let i = 0; i < n; i++) { v += (om * om * e - 2 * om * v) * h; if (v > vm) v = vm; else if (v < -vm) v = -vm; A += v * h; e -= v * h; }
+        w.flA = A; w.flW = v;
+      }
+      w.flLvl = Math.min(1, w.flLvl + dt / 0.12);
+    } else {
+      w.flLvl = Math.max(0, w.flLvl - dt / 0.18); w.flW = 0;
+    }
+    w.flOn = on;
+  }
+}
 function drawFlames(ctx) {
   if (!GS || !GS.weapons) return;
   const t = GS.t, pos = shooterPos(), px = sx(pos.x), py = sy(pos.y);
   FL_N = 0;
   for (const w of GS.weapons) {
     if (w.id !== 'flame' || w.inPrism) continue;
-    const lvl = flLevel(w); if (lvl <= 0.01) continue;
+    const lvl = w.flLvl != null ? w.flLvl : flLevel(w); if (lvl <= 0.01) continue;   // v205: steady per-frame envelope
     const d = weaponDef(w), kind = w.craft === 'wideflame' || w.craft === 'blueflame' ? w.craft : 'base', ref = FL_REF[kind];
     const R = d.range * GS.stats.rangeMul, k = R / ref.R;   // mockup units -> game units for this weapon's range
     const cone = kind === 'blueflame' ? ref.cone : d.cone;
@@ -13342,7 +13391,7 @@ function tick(dt) {
   // movement
   { const [ix, iy] = inputVec(); if ((ix || iy) && !GS.moved) { GS.moved = true; hideHint(); } const spk = (GS._srT > GS.t ? 1 + RC.srush : 1) * RT.mSpd; movePlayer(ix * S.speed * spk * dt, iy * S.speed * spk * dt); }
   deckBarrier();
-  guard('enemies', updateEnemies, dt); guard('portals', updatePortals, dt); guard('weapons', updateWeapons, dt); guard('mounts', updateMounts, dt); guard('drone', updateDrone, dt); guard('towers', twUpdate, dt); guard('events', evUpdate, dt); guard('bullets', updateBullets, dt); guard('ext', updateExt, dt); guard('nw', updateNW, dt);   /* v200 */ guard('lobs', updateLobs, dt); guard('zones', updateZones, dt); guard('loot', updateLoot, dt); guard('timers', updateTimers, dt); guard('trail', updateTrail, dt); guard('save', rsTick, dt);
+  guard('enemies', updateEnemies, dt); guard('portals', updatePortals, dt); guard('weapons', updateWeapons, dt); guard('flames', updateFlames, dt);   /* v205 */ guard('mounts', updateMounts, dt); guard('drone', updateDrone, dt); guard('towers', twUpdate, dt); guard('events', evUpdate, dt); guard('bullets', updateBullets, dt); guard('ext', updateExt, dt); guard('nw', updateNW, dt);   /* v200 */ guard('lobs', updateLobs, dt); guard('zones', updateZones, dt); guard('loot', updateLoot, dt); guard('timers', updateTimers, dt); guard('trail', updateTrail, dt); guard('save', rsTick, dt);
   for (const f of FX) f.t += dt; FX = FX.filter((f) => f.t < f.life); for (const f of WSFX) f.t += dt; for (let i = WSFX.length - 1; i >= 0; i--) if (WSFX[i].t >= WSFX[i].life) WSFX.splice(i, 1); for (const f of RFFX) f.t += dt; for (let i = RFFX.length - 1; i >= 0; i--) if (RFFX[i].t >= RFFX[i].life) RFFX.splice(i, 1); for (const f of SPFX) f.t += dt; for (let i = SPFX.length - 1; i >= 0; i--) if (SPFX[i].t >= SPFX[i].life) SPFX.splice(i, 1);   /* v199 */ for (const f of BLFX) f.t += dt; for (let i = BLFX.length - 1; i >= 0; i--) if (BLFX[i].t >= BLFX[i].life) BLFX.splice(i, 1); for (const f of FPFX) f.t += dt; for (let i = FPFX.length - 1; i >= 0; i--) if (FPFX[i].t >= FPFX[i].life) FPFX.splice(i, 1);   /* v200 */ for (const f of RSFX) f.t += dt; for (let i = RSFX.length - 1; i >= 0; i--) if (RSFX[i].t >= RSFX[i].life) RSFX.splice(i, 1); for (const f of ARCFX) f.t += dt; for (let i = ARCFX.length - 1; i >= 0; i--) if (ARCFX[i].t >= ARCFX[i].life) ARCFX.splice(i, 1); if (FX.length > 420) FX = FX.slice(FX.length - 420);
   for (const s of SHARDS_FX) s.t += dt; SHARDS_FX = SHARDS_FX.filter((s) => s.t < s.life);
 }
