@@ -5149,7 +5149,8 @@ const ALL_ENEMY_SPD = 1.2 * 0.95 * 1.05 * 0.92 * 0.9 * 1.03; // flat +20%, -5%, 
 const WAVE_RAMP = { per10: 0.05086, max: 17.243898 }; // Chase 2026-12-19: in-wave climb +15% again (0.044226 -> 0.05086); cap = new wave-500 starting Ramp after the 5% per-wave cut // Chase 2026-12-18: in-wave ramp 50% faster; cap lifted from +200% to the shared starting Ramp at wave 500
 const BOSS_RAMP = { per10: 0.06804, max: 17.243898 }; // boss/Sovereign climb stays faster; same wave-500 cap
 const CLIMB_CAP = 2; // fire rate and shot speed still follow only the climb inside the wave, capped at the old +200%
-function waveClimb() { return GS.phase === 'wave' ? WAVE_RAMP.per10 * Math.max(0, GS.t - (WV.t0 || 0)) / 10 : 0; }
+const WAVE_RAMP_ACCEL = 2; // Chase 2026-12-21: Medium (+2% faster climb rate per +1% in-wave Ramp)
+function waveClimb() { if (GS.phase !== 'wave') return 0; const dt = Math.max(0, GS.t - (WV.t0 || 0)); return (Math.exp((WAVE_RAMP.per10 / 10) * WAVE_RAMP_ACCEL * dt) - 1) / WAVE_RAMP_ACCEL; }
 function climbRampOf(e) {
   if (e && e.boss) return rageClimb(Math.min(CLIMB_CAP, (e.bornRamp || 0) + BOSS_RAMP.per10 * Math.max(0, GS.t - (e.born === undefined ? GS.t : e.born)) / 10));
   return rageClimb(Math.min(CLIMB_CAP, waveClimb()));
@@ -7934,7 +7935,7 @@ const evRageLive = () => evRage() && EVT.t >= EV_INFO.rage.lead;   // v89: Rage'
 const RAGE_MULT = 1.35;
 const rageMultOn = () => evRageLive();
 const rageElapsed = () => Math.max(0, EVT.t - EV_INFO.rage.lead);   // seconds since the Rage reveal (0..15)
-const rageFloorClimb = () => (RAGE_MULT - 1) + WAVE_RAMP.per10 * rageElapsed() / 10;
+const rageFloorClimb = () => ((1 + WAVE_RAMP_ACCEL * (RAGE_MULT - 1)) * Math.exp((WAVE_RAMP.per10 / 10) * WAVE_RAMP_ACCEL * rageElapsed()) - 1) / WAVE_RAMP_ACCEL;
 const rageClimb = (c) => rageMultOn() ? Math.max(c, rageFloorClimb()) : c;
 let RAGE_PULSE_AT = -1e9;   // GS.t when the current Rage bump began (drives the quick HUD pulse)
 function ragePulseTick() {   // called every event update: fires the pulse once, right when the multiplier jumps to x1.35
